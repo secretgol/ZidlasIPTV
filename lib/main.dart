@@ -16,6 +16,7 @@ import 'views.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FocusManager.instance.highlightStrategy = FocusHighlightStrategy.alwaysTraditional;
   // Limit decoded image GPU/RAM cache to prevent VRAM crashes on integrated GPUs
   PaintingBinding.instance.imageCache.maximumSize = 120;
   PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
@@ -30,12 +31,17 @@ void main() async {
     title: 'Zıdlas IPTV',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
-    // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
+    // Android TV / Google TV / Onvo TV kumanda yön (D-pad) ve OK tuşları desteği
     shortcuts: <ShortcutActivator, Intent>{
       ...WidgetsApp.defaultShortcuts,
       const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
       const SingleActivator(LogicalKeyboardKey.enter): const ActivateIntent(),
+      const SingleActivator(LogicalKeyboardKey.numpadEnter): const ActivateIntent(),
       const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
+      const SingleActivator(LogicalKeyboardKey.arrowUp): const DirectionalFocusIntent(TraversalDirection.up),
+      const SingleActivator(LogicalKeyboardKey.arrowDown): const DirectionalFocusIntent(TraversalDirection.down),
+      const SingleActivator(LogicalKeyboardKey.arrowLeft): const DirectionalFocusIntent(TraversalDirection.left),
+      const SingleActivator(LogicalKeyboardKey.arrowRight): const DirectionalFocusIntent(TraversalDirection.right),
     },
     home: HomeScreen(state),
   ));
@@ -168,62 +174,57 @@ class _HomeScreenState extends State<HomeScreen> {
     final active = tab == index;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: FocusTraversalOrder(
-        order: NumericFocusOrder(index.toDouble()),
-        child: Builder(builder: (ctx) {
-          return StatefulBuilder(builder: (ctx, setLocal) {
-            return InkWell(
-              autofocus: index == 0,
-              borderRadius: BorderRadius.circular(12),
-              focusColor: kCyan.withValues(alpha: 0.24),
-              onFocusChange: (_) => setLocal(() {}),
-              onTap: () => setState(() => tab = index),
-              child: Builder(builder: (innerCtx) {
-                final focused = Focus.of(innerCtx).hasFocus;
-                return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-                  decoration: BoxDecoration(
-                    color: focused
-                        ? kCyan.withValues(alpha: 0.22)
-                        : active
-                            ? kCyan.withValues(alpha: 0.14)
-                            : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: focused
-                          ? kCyan
-                          : active
-                              ? kCyan.withValues(alpha: 0.55)
-                              : Colors.transparent,
-                      width: focused ? 2 : 1,
+      child: StatefulBuilder(builder: (ctx, setLocal) {
+        return InkWell(
+          autofocus: index == 0,
+          borderRadius: BorderRadius.circular(12),
+          focusColor: kCyan.withValues(alpha: 0.28),
+          onFocusChange: (_) => setLocal(() {}),
+          onTap: () => setState(() => tab = index),
+          child: Builder(builder: (innerCtx) {
+            final focused = Focus.of(innerCtx).hasFocus;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: focused
+                    ? kCyan.withValues(alpha: 0.24)
+                    : active
+                        ? kCyan.withValues(alpha: 0.14)
+                        : Colors.transparent,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: focused
+                      ? kCyan
+                      : active
+                          ? kCyan.withValues(alpha: 0.55)
+                          : Colors.transparent,
+                  width: focused ? 2 : 1,
+                ),
+              ),
+              child: Row(children: [
+                Icon(icon, size: 20, color: (active || focused) ? kCyan : kTextMuted),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    label,
+                    style: TextStyle(
+                      color: (active || focused) ? kText : kTextSoft,
+                      fontSize: 13.5,
+                      fontWeight: (active || focused) ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
-                  child: Row(children: [
-                    Icon(icon, size: 20, color: (active || focused) ? kCyan : kTextMuted),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Text(
-                        label,
-                        style: TextStyle(
-                          color: (active || focused) ? kText : kTextSoft,
-                          fontSize: 13.5,
-                          fontWeight: (active || focused) ? FontWeight.w700 : FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                    if (active)
-                      Container(
-                        width: 6,
-                        height: 6,
-                        decoration: const BoxDecoration(color: kCyan, shape: BoxShape.circle),
-                      ),
-                  ]),
-                );
-              }),
+                ),
+                if (active)
+                  Container(
+                    width: 6,
+                    height: 6,
+                    decoration: const BoxDecoration(color: kCyan, shape: BoxShape.circle),
+                  ),
+              ]),
             );
-          });
-        }),
-      ),
+          }),
+        );
+      }),
     );
   }
 
@@ -319,15 +320,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
             body: SafeArea(
-              child: wide
-                  ? FocusTraversalGroup(
-                      policy: ReadingOrderTraversalPolicy(),
-                      child: Row(children: [
-                        FocusTraversalGroup(child: _desktopSidebar(s)),
-                        Expanded(child: FocusTraversalGroup(child: body)),
-                      ]),
-                    )
-                  : body,
+              child: wide ? Row(children: [_desktopSidebar(s), Expanded(child: body)]) : body,
             ),
             bottomNavigationBar: wide
                 ? null

@@ -1,5 +1,9 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.0.7
+### Düzeltmeler
+- **Android TV / Onvo TV Kumanda Yön Tuşları Düzeltildi:** Flutter Android'de varsayılan olarak eksik olan `Yukarı / Aşağı / Sağ / Sol` (`DirectionalFocusIntent`) kısayolları açıkça tanımlandı ve odak geçişini engelleyen iç içe `FocusTraversalGroup` katmanları kaldırıldı. Artık TV kumandasıyla Sol Menü, Kategoriler, Kanallar ve Filmler arasında serbestçe gezilebilir.
+
 ## v1.0.6
 ### Yenilikler
 - **Otomatik Güncelleme Sistemi (Tüm Platformlar):** Uygulama açılışında GitHub Releases üzerinden yeni sürümü cihaz platformuna göre (Windows `.exe`, Android/TV `.apk`, iOS `.ipa`) otomatik kontrol eder ve üstte güncelleme bildirimi gösterir.
