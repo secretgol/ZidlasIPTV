@@ -1,12 +1,18 @@
 # Zıdlas IPTV
 
-IPTV Deck tasarımından ilham alan, **Windows**, **iOS**, **Android** ve **Android TV** için modern, açık kaynaklı Flutter IPTV oynatıcı. Uygulama içerik sağlamaz; kendi playlist'inizi eklersiniz.
+[![Son Sürüm](https://img.shields.io/github/v/release/secretgol/workflows?label=Son%20S%C3%BCr%C3%BCm&color=22D3EE&style=for-the-badge)](https://github.com/secretgol/workflows/releases/latest)
+[![Toplam İndirme](https://img.shields.io/github/downloads/secretgol/workflows/total?label=%C4%B0ndirme&color=D9BC84&style=for-the-badge)](https://github.com/secretgol/workflows/releases/latest)
+[![GitHub Stars](https://img.shields.io/github/stars/secretgol/workflows?label=Y%C4%B1ld%C4%B1z&color=34D399&style=for-the-badge)](https://github.com/secretgol/workflows/stargazers)
+
+IPTV Deck tasarımından ilham alan, **Windows**, **iOS**, **Android**, **Android TV**, **Samsung Tizen** ve **LG webOS** için modern, açık kaynaklı IPTV oynatıcı. Uygulama içerik sağlamaz; kendi playlist'inizi eklersiniz.
+
+> ⭐ **Projeyi beğendiyseniz sağ üstten Star (Yıldız) vererek daha fazla kişiye ulaşmasına destek olabilirsiniz!**
 
 ## İndir (Son Sürüm)
 
 Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) **Releases** sayfasından doğrudan indirebilirsiniz:
 
-- **[Son Sürümü İndir (Windows / iOS / Android / Android TV)](https://github.com/secretgol/workflows/releases/latest)**
+- **[Son Sürümü İndir (Windows / Android / Android TV / iOS / Samsung / LG)](https://github.com/secretgol/workflows/releases/latest)**
 
 | Platform | Dosya | Kurulum |
 | --- | --- | --- |
@@ -14,6 +20,8 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 | **Windows 10 / 11 (Taşınabilir ZIP)** | `ZidlasIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
 | **Android (Mobil & Android TV)** | `ZidlasIPTV-Android-x.x.x.apk` | APK dosyasını indirip doğrudan telefon/tablet/TV'ye kurun. |
 | **iOS (iPhone / iPad)** | `ZidlasIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
+| **Samsung Tizen TV** | `ZidlasIPTV-Samsung-Tizen-x.x.x.wgt` | Tizen Developer Mode ile TV'ye yükleyin. |
+| **LG webOS TV** | `ZidlasIPTV-LG-webOS-x.x.x.ipk` | webOS Dev Manager / Developer Mode ile TV'ye yükleyin. |
 
 ## Ekran Görüntüleri
 
