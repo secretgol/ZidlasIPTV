@@ -153,6 +153,7 @@ class Source {
   });
 
   String get effectiveUa => userAgent.trim().isEmpty ? kUa : userAgent.trim();
+  bool get isManaged => id.startsWith('mac_');
 
   Map<String, dynamic> toJson() => {
         'id': id,

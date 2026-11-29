@@ -1,0 +1,13 @@
+{
+  "id": "com.zidlas.iptv",
+  "version": "1.1.0",
+  "vendor": "Zidlas IPTV",
+  "type": "web",
+  "main": "index.html",
+  "title": "Zıdlas IPTV",
+  "icon": "icon.png",
+  "largeIcon": "icon.png",
+  "bgColor": "#05060B",
+  "resolution": "1920x1080",
+  "disableBackHistoryAPI": true
+}

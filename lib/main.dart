@@ -50,6 +50,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
+  DateTime? _lastBackPress;
 
   static const _desktopNav = [
     (Icons.home_rounded, 'Ana Sayfa'),
@@ -302,7 +303,28 @@ class _HomeScreenState extends State<HomeScreen> {
           // Windows, tablet ve Android TV (yatay geniş ekran >= 800dp) için sol yan menü
           final wide = c.maxWidth >= 800;
           final mobileNavIdx = _mobileTabIndices.indexOf(tab);
-          return Scaffold(
+          return PopScope(
+            canPop: false,
+            onPopInvokedWithResult: (didPop, _) {
+              if (didPop) return;
+              if (tab != 0) {
+                setState(() => tab = 0);
+                return;
+              }
+              final now = DateTime.now();
+              if (_lastBackPress == null || now.difference(_lastBackPress!) > const Duration(seconds: 2)) {
+                _lastBackPress = now;
+                ScaffoldMessenger.of(context).showSnackBar(
+                  const SnackBar(
+                    content: Text('Çıkmak için Geri tuşuna tekrar basın'),
+                    duration: Duration(seconds: 2),
+                  ),
+                );
+                return;
+              }
+              SystemNavigator.pop();
+            },
+            child: Scaffold(
             appBar: wide
                 ? null
                 : AppBar(
@@ -342,6 +364,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ayarlar'),
                     ],
                   ),
+            ),
           );
         });
       },

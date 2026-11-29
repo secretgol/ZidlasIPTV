@@ -530,21 +530,29 @@ class SettingsView extends StatelessWidget {
                     for (final p in s.sources)
                       ListTile(
                         leading: Icon(
-                          p.type == 'xtream'
-                              ? Icons.dns_rounded
-                              : p.type == 'jellyfin'
-                                  ? Icons.video_library_rounded
-                                  : Icons.link_rounded,
+                          p.isManaged
+                              ? Icons.verified_user_rounded
+                              : p.type == 'xtream'
+                                  ? Icons.dns_rounded
+                                  : p.type == 'jellyfin'
+                                      ? Icons.video_library_rounded
+                                      : Icons.link_rounded,
                           color: s.active?.id == p.id ? kCyan : kTextMuted,
                         ),
                         title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                        subtitle: Text('${p.type.toUpperCase()} · ${p.refreshHours}s yenileme${p.epgOffsetMin != 0 ? ' · EPG ${p.epgOffsetMin}dk' : ''}'),
+                        subtitle: Text(
+                          p.isManaged
+                              ? 'MAC Yönetimli Yayın · Gizli Kaynak'
+                              : '${p.type.toUpperCase()} · ${p.refreshHours}s yenileme${p.epgOffsetMin != 0 ? ' · EPG ${p.epgOffsetMin}dk' : ''}',
+                        ),
                         selected: s.active?.id == p.id,
                         onTap: () => s.select(p),
                         trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                          IconButton(icon: const Icon(Icons.edit_outlined), tooltip: 'Düzenle', onPressed: () => _editSource(context, p)),
+                          if (!p.isManaged)
+                            IconButton(icon: const Icon(Icons.edit_outlined), tooltip: 'Düzenle', onPressed: () => _editSource(context, p)),
                           IconButton(icon: const Icon(Icons.refresh), tooltip: 'Yenile', onPressed: () => s.refresh(p)),
-                          IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Sil', onPressed: () => s.removeSource(p)),
+                          if (!p.isManaged)
+                            IconButton(icon: const Icon(Icons.delete_outline), tooltip: 'Sil', onPressed: () => s.removeSource(p)),
                         ]),
                       ),
                   ]),

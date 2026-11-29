@@ -92,6 +92,51 @@ jobs:
                       )
                       gp.write_text(gt, encoding="utf-8")
           PY
+      - name: Configure persistent Android release keystore
+        env:
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          STORE_PASS: ${{ secrets.ANDROID_STORE_PASSWORD }}
+          KEY_PASS: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+        run: |
+          if [ -n "$KEYSTORE_B64" ]; then
+            echo "$KEYSTORE_B64" | base64 -d > android/app/release.jks
+            cat > android/key.properties <<EOF
+          storePassword=$STORE_PASS
+          keyPassword=$KEY_PASS
+          keyAlias=$KEY_ALIAS
+          storeFile=release.jks
+          EOF
+            python3 - <<'PY'
+          from pathlib import Path
+          for gname in ("android/app/build.gradle.kts", "android/app/build.gradle"):
+              gp = Path(gname)
+              if not gp.exists():
+                  continue
+              gt = gp.read_text(encoding="utf-8")
+              if gname.endswith(".kts") and "key.properties" not in gt:
+                  imports = "import java.util.Properties\nimport java.io.FileInputStream\n\n"
+                  props = """val keystoreProperties = Properties()
+          val keystorePropertiesFile = rootProject.file("key.properties")
+          if (keystorePropertiesFile.exists()) {
+              keystoreProperties.load(FileInputStream(keystorePropertiesFile))
+          }
+          """
+                  gt = imports + props + gt
+                  sign_block = """    signingConfigs {
+                  create("release") {
+                      keyAlias = keystoreProperties.getProperty("keyAlias")
+                      keyPassword = keystoreProperties.getProperty("keyPassword")
+                      storeFile = file(keystoreProperties.getProperty("storeFile"))
+                      storePassword = keystoreProperties.getProperty("storePassword")
+                  }
+              }
+              buildTypes {"""
+                  gt = gt.replace("    buildTypes {", sign_block, 1)
+                  gt = gt.replace('signingConfig = signingConfigs.getByName("debug")', 'signingConfig = signingConfigs.getByName("release")')
+                  gp.write_text(gt, encoding="utf-8")
+          PY
+          fi
       - name: Install dependencies and analyze
         run: |
           flutter pub get
@@ -205,10 +250,53 @@ jobs:
           name: open-iptv-windows
           path: open-iptv-windows.zip
 
+  smart_tv:
+    name: Smart TV (Samsung Tizen & LG webOS)
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Package Tizen (.wgt) and webOS (.ipk)
+        run: |
+          VER="${{ needs.version.outputs.version }}"
+          mkdir -p out_tv
+
+          # 1. Samsung Tizen .wgt
+          mkdir -p build_tizen
+          cp smart_tv_app/index.html smart_tv_app/app.js smart_tv_app/icon.png build_tizen/
+          sed "s/version=\"[^\"]*\"/version=\"${VER}\"/" smart_tv_app/tizen/config.xml > build_tizen/config.xml
+          (cd build_tizen && zip -r "../out_tv/ZidlasIPTV-Samsung-Tizen-${VER}.wgt" .)
+
+          # 2. LG webOS .ipk (standard Debian ar package)
+          mkdir -p build_webos/data/usr/palm/applications/com.zidlas.iptv
+          mkdir -p build_webos/control
+          cp smart_tv_app/index.html smart_tv_app/app.js smart_tv_app/icon.png build_webos/data/usr/palm/applications/com.zidlas.iptv/
+          sed "s/\"version\": \"[^\"]*\"/\"version\": \"${VER}\"/" smart_tv_app/webos/appinfo.json > build_webos/data/usr/palm/applications/com.zidlas.iptv/appinfo.json
+          cat > build_webos/control/control <<EOF
+          Package: com.zidlas.iptv
+          Version: ${VER}
+          Section: misc
+          Priority: optional
+          Architecture: all
+          Maintainer: Zidlas IPTV
+          Description: Zidlas IPTV Smart TV Edition for LG webOS
+          webOS-Package-Format-Version: 2
+          webOS-Packager-Version: 1.0
+          EOF
+          echo "2.0" > build_webos/debian-binary
+          (cd build_webos/data && tar -czf ../data.tar.gz .)
+          (cd build_webos/control && tar -czf ../control.tar.gz .)
+          (cd build_webos && ar r "../out_tv/ZidlasIPTV-LG-webOS-${VER}.ipk" debian-binary control.tar.gz data.tar.gz)
+          ls -lh out_tv
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-iptv-smart-tv
+          path: out_tv/*
+
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [version, android, ios, windows]
+    needs: [version, android, ios, windows, smart_tv]
     if: always() && (needs.windows.result == 'success' || needs.ios.result == 'success' || needs.android.result == 'success')
     steps:
       - uses: actions/checkout@v4
@@ -234,6 +322,9 @@ jobs:
           if [ -f dist/open-iptv-apk/app-release.apk ]; then
             cp dist/open-iptv-apk/app-release.apk "release_files/ZidlasIPTV-Android-${VER}.apk"
           fi
+          for f in dist/open-iptv-smart-tv/*; do
+            [ -f "$f" ] && cp "$f" release_files/
+          done
           ls -lh release_files
 
           python3 - "$VER" "$TAG" <<'PY'
@@ -251,6 +342,8 @@ jobs:
           - **Windows Taşınabilir (ZIP):** `ZidlasIPTV-Windows-x64-Portable-{ver}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
           - **Android (Mobil & Android TV):** `ZidlasIPTV-Android-{ver}.apk` — Doğrudan telefon/tablet/TV cihazına kurabilirsiniz.
           - **iOS (iPhone / iPad):** `ZidlasIPTV-iOS-unsigned-{ver}.ipa` — Sideloadly veya AltStore ile imzalayıp kurabilirsiniz.
+          - **Samsung Tizen TV:** `ZidlasIPTV-Samsung-Tizen-{ver}.wgt` — Tizen Developer Mode ile kurulur.
+          - **LG webOS TV:** `ZidlasIPTV-LG-webOS-{ver}.ipk` — webOS Dev Manager / Developer Mode ile kurulur.
 
           ## Uygulama Görünümü
           | Ana Sayfa | Canlı TV & Kategori Paneli |

@@ -1,0 +1,87 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Zıdlas IPTV Smart TV</title>
+<style>
+  :root{--bg:#05060B;--panel:#0C0E16;--surf:#141826;--line:rgba(255,255,255,.10);--cyan:#22D3EE;--gold:#D9BC84;--live:#EF4444;--txt:#EDEFF7;--muted:#8B93A7}
+  *{box-sizing:border-box;user-select:none}
+  html,body{margin:0;padding:0;width:100%;height:100%;overflow:hidden;background:var(--bg);color:var(--txt);font:22px/1.4 'Segoe UI',system-ui,sans-serif}
+  .app{display:flex;width:100%;height:100%}
+  .nav{width:260px;background:var(--panel);border-right:1px solid var(--line);display:flex;flex-direction:column;padding:24px 16px}
+  .brand{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;margin-bottom:28px;padding:0 10px}
+  .dot{width:12px;height:12px;border-radius:50%;background:var(--gold)}
+  .nav-item{padding:16px 18px;border-radius:14px;margin-bottom:8px;color:var(--muted);font-weight:600;border:2px solid transparent}
+  .nav-item.active{background:rgba(34,211,238,.14);color:var(--txt);border-color:rgba(34,211,238,.45)}
+  .nav-item.focused{background:rgba(34,211,238,.25);color:#fff;border-color:var(--cyan)}
+  .mac-foot{margin-top:auto;padding:14px;background:var(--surf);border-radius:14px;border:1px solid var(--line);font-size:15px}
+  .mac-val{color:var(--gold);font-weight:800;font-size:18px;letter-spacing:.6px;margin-top:4px}
+  .cats{width:320px;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto;padding:16px 12px}
+  .cat-item{padding:13px 16px;border-radius:11px;margin-bottom:4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#C6CCDA;border:2px solid transparent}
+  .cat-item.active{background:rgba(34,211,238,.14);color:#fff;border-color:rgba(34,211,238,.45)}
+  .cat-item.focused{background:rgba(34,211,238,.26);color:#fff;border-color:var(--cyan)}
+  .main{flex:1;overflow-y:auto;padding:20px 26px}
+  .hdr{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+  .hdr h2{margin:0;font-size:28px}
+  .status{font-size:16px;color:var(--cyan)}
+  .chan-row{display:flex;align-items:center;gap:16px;padding:14px 18px;border-radius:14px;margin-bottom:8px;background:var(--panel);border:2px solid var(--line)}
+  .chan-row.focused{background:rgba(34,211,238,.22);border-color:var(--cyan)}
+  .logo{width:64px;height:46px;border-radius:10px;background:var(--surf);object-fit:contain;padding:4px}
+  .vod-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:18px}
+  .vod-card{background:var(--panel);border-radius:14px;overflow:hidden;border:2px solid var(--line)}
+  .vod-card.focused{border-color:var(--cyan);transform:scale(1.03)}
+  .vod-card img{width:100%;aspect-ratio:2/3;object-fit:cover;display:block;background:var(--surf)}
+  .vod-title{padding:10px 12px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .mac-screen{max-width:780px;margin:60px auto;background:var(--panel);border:1px solid var(--line);border-radius:24px;padding:40px}
+  .mac-big{font-size:44px;font-weight:800;color:var(--gold);letter-spacing:2px;margin:18px 0}
+  .player-wrap{position:fixed;inset:0;background:#000;display:none;z-index:50}
+  .player-wrap.show{display:block}
+  #videoEl,#avplayObj{width:100%;height:100%;background:#000}
+  .hud{position:fixed;top:0;left:0;right:0;padding:24px 36px;background:linear-gradient(to bottom,rgba(5,6,11,.9),transparent);display:flex;align-items:center;gap:16px}
+  .live-pill{background:var(--live);color:#fff;font-size:15px;font-weight:800;padding:4px 12px;border-radius:8px}
+  .drawer{position:fixed;top:0;left:0;bottom:0;width:440px;background:rgba(12,14,22,.94);border-right:1px solid var(--line);padding:20px 14px;overflow-y:auto;display:none}
+  .drawer.show{display:block}
+  .hint{position:fixed;bottom:18px;right:28px;font-size:15px;color:var(--muted);background:rgba(12,14,22,.82);padding:8px 16px;border-radius:10px;border:1px solid var(--line)}
+</style>
+<script src="https://cdn.jsdelivr.net/npm/hls.js@1.5.15/dist/hls.min.js"></script>
+</head>
+<body>
+<div class="app" id="appRoot">
+  <aside class="nav" id="navCol">
+    <div class="brand"><span class="dot"></span>Zıdlas IPTV</div>
+    <div class="nav-item active" data-tab="live">Canlı TV</div>
+    <div class="nav-item" data-tab="movie">Filmler</div>
+    <div class="nav-item" data-tab="series">Diziler</div>
+    <div class="nav-item" data-tab="mac">Cihaz MAC Bilgisi</div>
+    <div class="mac-foot">
+      <div style="color:var(--muted)">Cihaz MAC Adresi</div>
+      <div class="mac-val" id="sideMac">00:1A:79:--:--:--</div>
+    </div>
+  </aside>
+  <aside class="cats" id="catCol"></aside>
+  <main class="main" id="mainCol">
+    <div class="hdr">
+      <h2 id="mainTitle">Canlı TV</h2>
+      <div class="status" id="statusText">MAC paneli kontrol ediliyor…</div>
+    </div>
+    <div id="contentArea"></div>
+  </main>
+</div>
+
+<div class="player-wrap" id="playerWrap">
+  <video id="videoEl" autoplay playsinline></video>
+  <object id="avplayObj" type="application/avplayer" style="display:none"></object>
+  <div class="hud" id="playerHud">
+    <span class="live-pill">CANLI</span>
+    <strong id="playerTitle" style="font-size:26px"></strong>
+    <span style="flex:1"></span>
+    <span style="color:var(--muted);font-size:16px">SOL: Kanal Listesi · YUKARI/AŞAĞI: Kanal Değiştir · GERİ: Çık</span>
+  </div>
+  <div class="drawer" id="quickDrawer"></div>
+</div>
+
+<div class="hint">Kumanda: Yön Tuşları · OK Seç · GERİ Dön</div>
+<script src="app.js"></script>
+</body>
+</html>

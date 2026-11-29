@@ -1,7 +1,15 @@
-const kAppVersion = '1.0.7';
-const kUa = 'ZidlasIPTV/1.0.7';
+const kAppVersion = '1.1.0';
+const kUa = 'ZidlasIPTV/1.1.0';
 const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 const kGithubRepo = 'secretgol/workflows';
+
+/// Hata mesajlarından URL, kullanıcı adı ve şifre gibi hassas bilgileri temizler.
+String sanitizeError(Object err) {
+  var s = '$err';
+  s = s.replaceAll(RegExp(r'https?://[^\s,)"\x27]+', caseSensitive: false), '[sunucu]');
+  s = s.replaceAll(RegExp(r'(username|password|user|pass|token)=[^&\s]+', caseSensitive: false), r'$1=***');
+  return s;
+}
 
 const _from = 'àáâãäåçèéêëìíîïñòóôõöøùúûüýÿğışčšž';
 const _to = 'aaaaaa' 'c' 'eeee' 'iiii' 'n' 'oooooo' 'uuuu' 'yy' 'gis' 'csz';

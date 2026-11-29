@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.1.0
+### Yenilikler & Düzeltmeler
+- **Android TV / Mobil Geri Tuşu Düzeltmesi:** Yayın izlerken `Geri` tuşuna basıldığında uygulamadan atma (çift geri) hatası giderildi — artık doğrudan kanal listesine döner; ana ekranda ise yanlışlıkla çıkmayı önleyen *"Çıkmak için Geri tuşuna tekrar basın"* koruması eklendi.
+- **Yayın İzlerken Hızlı Kanal Listesi:** Canlı yayın izlerken kumandada **`Sol`** tuşuna (veya üst bardaki Liste butonuna) basınca yayın arkada kesilmeden sol yanda yarı saydam kanal listesi açılır; anında kanal değiştirilebilir.
+- **Otomatik Gizlenen Oynatıcı Üst Barı & Zap OSD Kartı:** İzleme sırasında üst bar 4 saniye sonra otomatik gizlenir (`OK` veya fareyle geri gelir); `Yukarı/Aşağı` (`CH+/CH-`) ile kanal değiştirirken alt köşede kanal + program bilgi kartı görünür.
+- **MAC Yönetimli Yayın Gizliliği:** MAC panelinden gönderilen yayınların sunucu URL'si, kullanıcı adı, şifresi ve uzantısı Ayarlar, JSON Yedekleme ve hata mesajlarında tamamen gizlendi.
+- **Sabit Android İmza Anahtarı:** Bundan sonraki tüm Android / Android TV güncellemeleri eski sürümü silmeden, MAC adresi ve favoriler kaybolmadan doğrudan üzerine kurulur.
+- **Samsung Tizen (`.wgt`) & LG webOS (`.ipk`) Smart TV Sürümü:** 7/24 Global Cloudflare MAC Paneli ile tam uyumlu Smart TV paketleri ilk kez eklendi!
+
 ## v1.0.7
 ### Düzeltmeler
 - **Canlı yayın açılmama (`--load-unsafe-playlists`) hatası giderildi:** Oynatıcı, Çoklu İzleme ve EPG önizlemede `libmpv` için `load-unsafe-playlists=yes`, `tls-verify=no` ve otomatik yeniden bağlanma (`reconnect`) ayarları aktif edildi — yönlendirmeli/token'lı HLS (`.m3u8`) IPTV yayınları Android TV, Android, Windows ve iOS'ta sorunsuz açılır.

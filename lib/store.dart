@@ -399,7 +399,7 @@ class AppState extends ChangeNotifier {
       dataVersion++;
       notifyListeners();
     } catch (e) {
-      error = 'Playlist yüklenemedi: $e';
+      error = 'Playlist yüklenemedi: ${sanitizeError(e)}';
       loading = false;
       notifyListeners();
       return;
@@ -463,7 +463,8 @@ class AppState extends ChangeNotifier {
   String exportBackupJson() => const JsonEncoder.withIndent('  ').convert({
         'version': 1,
         'exportedAt': DateTime.now().toIso8601String(),
-        'sources': [for (final s in sources) s.toJson()],
+        // MAC panelinden gönderilen yönetimli yayınlar güvenlik için yedeğe dahil edilmez
+        'sources': [for (final s in sources) if (!s.isManaged) s.toJson()],
         'profiles': [for (final x in profiles) x.toJson()],
         'groupVariants': groupVariants,
         'tmdbApiKey': tmdbApiKey,
