@@ -70,6 +70,7 @@ jobs:
               txt = txt.replace("<application", f"{missing}\n    <application", 1)
           if 'android:usesCleartextTraffic=' not in txt:
               txt = txt.replace("<application", '<application\n        android:usesCleartextTraffic="true"', 1)
+          txt = txt.replace('android:label="open_iptv"', 'android:label="Zıdlas IPTV"')
           if 'android.intent.category.LEANBACK_LAUNCHER' not in txt:
               txt = txt.replace(
                   '<category android:name="android.intent.category.LAUNCHER"/>',
@@ -124,6 +125,7 @@ jobs:
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" ios/Runner/Info.plist 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Yerel ağdaki IPTV yayınlarına bağlanmak için gereklidir.'" ios/Runner/Info.plist
+          /usr/libexec/PlistBuddy -c "Set :CFBundleDisplayName 'Zıdlas IPTV'" ios/Runner/Info.plist 2>/dev/null || /usr/libexec/PlistBuddy -c "Add :CFBundleDisplayName string 'Zıdlas IPTV'" ios/Runner/Info.plist
 
           sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/g" ios/Runner.xcodeproj/project.pbxproj
 
@@ -173,7 +175,7 @@ jobs:
           $mainCpp = "windows/runner/main.cpp"
           if (Test-Path $mainCpp) {
             $content = Get-Content $mainCpp -Raw
-            $content = $content -replace 'L"open_iptv"', 'L"Open IPTV"'
+            $content = $content -replace 'L"open_iptv"', 'L"Z\u0131dlas IPTV"'
             Set-Content $mainCpp $content -NoNewline
           }
       - name: Install dependencies
@@ -197,7 +199,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: open-iptv-windows-setup
-          path: dist_installer/OpenIPTV-Setup-*.exe
+          path: dist_installer/ZidlasIPTV-Setup-*.exe
       - uses: actions/upload-artifact@v4
         with:
           name: open-iptv-windows
@@ -219,16 +221,16 @@ jobs:
           VER="${{ needs.version.outputs.version }}"
           mkdir -p release_files
           for f in dist/open-iptv-windows-setup/*.exe; do
-            [ -f "$f" ] && cp "$f" "release_files/OpenIPTV-Setup-${VER}.exe"
+            [ -f "$f" ] && cp "$f" "release_files/ZidlasIPTV-Setup-${VER}.exe"
           done
           if [ -f dist/open-iptv-windows/open-iptv-windows.zip ]; then
-            cp dist/open-iptv-windows/open-iptv-windows.zip "release_files/OpenIPTV-Windows-x64-Portable-${VER}.zip"
+            cp dist/open-iptv-windows/open-iptv-windows.zip "release_files/ZidlasIPTV-Windows-x64-Portable-${VER}.zip"
           fi
           if [ -f dist/open-iptv-ipa/open-iptv-unsigned.ipa ]; then
-            cp dist/open-iptv-ipa/open-iptv-unsigned.ipa "release_files/OpenIPTV-iOS-unsigned-${VER}.ipa"
+            cp dist/open-iptv-ipa/open-iptv-unsigned.ipa "release_files/ZidlasIPTV-iOS-unsigned-${VER}.ipa"
           fi
           if [ -f dist/open-iptv-apk/app-release.apk ]; then
-            cp dist/open-iptv-apk/app-release.apk "release_files/OpenIPTV-Android-${VER}.apk"
+            cp dist/open-iptv-apk/app-release.apk "release_files/ZidlasIPTV-Android-${VER}.apk"
           fi
           ls -lh release_files
 
@@ -236,15 +238,15 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ needs.version.outputs.tag }}
-          name: "Open IPTV ${{ needs.version.outputs.tag }}"
+          name: "Zıdlas IPTV ${{ needs.version.outputs.tag }}"
           make_latest: true
           generate_release_notes: true
           body: |
-            ## Open IPTV ${{ needs.version.outputs.tag }} — İndirme Dosyaları
-            - **Windows Kurulum (Önerilen):** `OpenIPTV-Setup-${{ needs.version.outputs.version }}.exe` — Çift tıklayıp kurun (Başlat Menüsü ve Masaüstü kısayolu oluşturur).
-            - **Windows Taşınabilir (ZIP):** `OpenIPTV-Windows-x64-Portable-${{ needs.version.outputs.version }}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
-            - **Android:** `OpenIPTV-Android-${{ needs.version.outputs.version }}.apk` — Doğrudan telefon/tablet/TV cihazına kurabilirsiniz.
-            - **iOS (iPhone / iPad):** `OpenIPTV-iOS-unsigned-${{ needs.version.outputs.version }}.ipa` — Sideloadly veya AltStore ile imzalayıp kurabilirsiniz.
+            ## Zıdlas IPTV ${{ needs.version.outputs.tag }} — İndirme Dosyaları
+            - **Windows Kurulum (Önerilen):** `ZidlasIPTV-Setup-${{ needs.version.outputs.version }}.exe` — Çift tıklayıp kurun (Başlat Menüsü ve Masaüstü kısayolu oluşturur).
+            - **Windows Taşınabilir (ZIP):** `ZidlasIPTV-Windows-x64-Portable-${{ needs.version.outputs.version }}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
+            - **Android (Mobil & Android TV):** `ZidlasIPTV-Android-${{ needs.version.outputs.version }}.apk` — Doğrudan telefon/tablet/TV cihazına kurabilirsiniz.
+            - **iOS (iPhone / iPad):** `ZidlasIPTV-iOS-unsigned-${{ needs.version.outputs.version }}.ipa` — Sideloadly veya AltStore ile imzalayıp kurabilirsiniz.
 
             ## Uygulama Görünümü
             | Ana Sayfa | Canlı TV |

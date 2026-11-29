@@ -7,4 +7,6 @@ ios/
 .idea/
 windows/
 mac_admin_panel/mac_panel.db
+mac_admin_panel/__pycache__/
+cloudflare_mac_panel/node_modules/
 dist_installer/

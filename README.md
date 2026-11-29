@@ -1,19 +1,19 @@
-# Open IPTV
+# Zıdlas IPTV
 
-IPTV Deck tasarımından ilham alan, **Windows**, **iOS** ve **Android** için modern, açık kaynaklı Flutter IPTV oynatıcı. Uygulama içerik sağlamaz; kendi playlist'inizi eklersiniz.
+IPTV Deck tasarımından ilham alan, **Windows**, **iOS**, **Android** ve **Android TV** için modern, açık kaynaklı Flutter IPTV oynatıcı. Uygulama içerik sağlamaz; kendi playlist'inizi eklersiniz.
 
 ## İndir (Son Sürüm)
 
 Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) **Releases** sayfasından doğrudan indirebilirsiniz:
 
-- **[Son Sürümü İndir (Windows / iOS / Android)](https://github.com/secretgol/workflows/releases/latest)**
+- **[Son Sürümü İndir (Windows / iOS / Android / Android TV)](https://github.com/secretgol/workflows/releases/latest)**
 
 | Platform | Dosya | Kurulum |
 | --- | --- | --- |
-| **Windows 10 / 11 (Kurulum - Önerilen)** | `OpenIPTV-Setup-x.x.x.exe` | Çift tıklayıp standart Windows kurulumunu tamamlayın (Başlat Menüsü ve Masaüstü kısayolu ekler). |
-| **Windows 10 / 11 (Taşınabilir ZIP)** | `OpenIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
-| **Android (Telefon / Tablet / TV)** | `OpenIPTV-Android-x.x.x.apk` | APK dosyasını indirip doğrudan kurun. |
-| **iOS (iPhone / iPad)** | `OpenIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
+| **Windows 10 / 11 (Kurulum - Önerilen)** | `ZidlasIPTV-Setup-x.x.x.exe` | Çift tıklayıp standart Windows kurulumunu tamamlayın (Başlat Menüsü ve Masaüstü kısayolu ekler). |
+| **Windows 10 / 11 (Taşınabilir ZIP)** | `ZidlasIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
+| **Android (Mobil & Android TV)** | `ZidlasIPTV-Android-x.x.x.apk` | APK dosyasını indirip doğrudan telefon/tablet/TV'ye kurun. |
+| **iOS (iPhone / iPad)** | `ZidlasIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
 
 ## Ekran Görüntüleri
 

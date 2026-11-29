@@ -144,7 +144,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           border: Border.all(color: kBorder),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          const TagPill('OPEN IPTV', color: Color(0x26D9BC84), textColor: kGold),
+          const TagPill('ZIDLAS IPTV', color: Color(0x26D9BC84), textColor: kGold),
           const SizedBox(height: 12),
           Text('Kendi IPTV Merkeziniz', style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 6),

@@ -1,0 +1,7 @@
+name = "open-iptv-mac"
+main = "worker.js"
+compatibility_date = "2025-01-01"
+
+[[kv_namespaces]]
+binding = "MAC_KV"
+id = "a5144d1152934a6d833e8201a1fc5eca"

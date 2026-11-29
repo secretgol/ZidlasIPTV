@@ -1,4 +1,5 @@
-const kUa = 'OpenIPTV/1.0';
+const kUa = 'ZidlasIPTV/1.0';
+const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 
 const _from = 'àáâãäåçèéêëìíîïñòóôõöøùúûüýÿğışčšž';
 const _to = 'aaaaaa' 'c' 'eeee' 'iiii' 'n' 'oooooo' 'uuuu' 'yy' 'gis' 'csz';

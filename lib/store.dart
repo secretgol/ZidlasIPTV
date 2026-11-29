@@ -12,6 +12,7 @@ import 'm3u.dart';
 import 'media_manager.dart';
 import 'models.dart';
 import 'stalker.dart';
+import 'util.dart';
 import 'xtream.dart';
 
 class AppState extends ChangeNotifier {
@@ -69,6 +70,9 @@ class AppState extends ChangeNotifier {
       await _prefs.setString('device_mac', deviceMac);
     }
     macPanelUrl = _prefs.getString('mac_panel_url') ?? '';
+    if (macPanelUrl.isEmpty) {
+      macPanelUrl = kDefaultMacPanelUrl;
+    }
     _lastMacSyncAt = _prefs.getInt('mac_panel_updated_at') ?? 0;
 
     dataVersion++;

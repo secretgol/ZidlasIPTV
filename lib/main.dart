@@ -26,7 +26,7 @@ void main() async {
   final state = AppState();
   await state.init();
   runApp(MaterialApp(
-    title: 'Open IPTV',
+    title: 'Zıdlas IPTV',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
     // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
@@ -119,7 +119,7 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
               const SizedBox(width: 10),
               const Text(
-                'Open IPTV',
+                'Zıdlas IPTV',
                 style: TextStyle(fontSize: 17, fontWeight: FontWeight.w800, letterSpacing: -0.4),
               ),
               const Spacer(),
@@ -294,7 +294,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     title: Row(children: [
                       Container(width: 8, height: 8, decoration: const BoxDecoration(color: kGold, shape: BoxShape.circle)),
                       const SizedBox(width: 8),
-                      const Text('Open IPTV'),
+                      const Text('Zıdlas IPTV'),
                     ]),
                     actions: [
                       _playlistSwitcher(s),
