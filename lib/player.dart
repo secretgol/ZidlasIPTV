@@ -301,25 +301,33 @@ class _PlayerScreenState extends State<PlayerScreen> {
   KeyEventResult _handleKey(FocusNode node, KeyEvent ev) {
     if (ev is! KeyDownEvent) return KeyEventResult.ignored;
     final k = ev.logicalKey;
-    if (k == LogicalKeyboardKey.space) {
+    if (k == LogicalKeyboardKey.space ||
+        k == LogicalKeyboardKey.select ||
+        k == LogicalKeyboardKey.enter ||
+        k == LogicalKeyboardKey.mediaPlayPause) {
       player.playOrPause();
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.arrowRight) {
+    } else if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.mediaFastForward) {
       _seekBy(10);
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.arrowLeft) {
+    } else if (k == LogicalKeyboardKey.arrowLeft || k == LogicalKeyboardKey.mediaRewind) {
       _seekBy(-10);
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.arrowUp && _cur.isLive) {
+    } else if ((k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.channelUp || k == LogicalKeyboardKey.pageUp) &&
+        _cur.isLive) {
       _zap(-1);
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.arrowDown && _cur.isLive) {
+    } else if ((k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.channelDown || k == LogicalKeyboardKey.pageDown) &&
+        _cur.isLive) {
       _zap(1);
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.keyM) {
+    } else if (k == LogicalKeyboardKey.keyM || k == LogicalKeyboardKey.audioVolumeMute) {
       player.setVolume(player.state.volume > 0 ? 0 : 100);
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.escape) {
+    } else if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.info) {
+      _showOptionsSheet();
+      return KeyEventResult.handled;
+    } else if (k == LogicalKeyboardKey.escape || k == LogicalKeyboardKey.goBack) {
       Navigator.maybePop(context);
       return KeyEventResult.handled;
     }

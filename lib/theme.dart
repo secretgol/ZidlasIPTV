@@ -41,6 +41,13 @@ ThemeData buildTheme() {
     scaffoldBackgroundColor: kBg,
     canvasColor: kPanel,
     dividerColor: kBorderSoft,
+    focusColor: kCyan.withValues(alpha: 0.24),
+    hoverColor: kCyan.withValues(alpha: 0.10),
+    highlightColor: kCyan.withValues(alpha: 0.16),
+    listTileTheme: ListTileThemeData(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+      selectedTileColor: kCyan.withValues(alpha: 0.14),
+    ),
     appBarTheme: const AppBarTheme(
       backgroundColor: kBg,
       surfaceTintColor: Colors.transparent,

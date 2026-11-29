@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'epg_view.dart';
@@ -28,6 +29,13 @@ void main() async {
     title: 'Open IPTV',
     debugShowCheckedModeBanner: false,
     theme: buildTheme(),
+    // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
+    shortcuts: <ShortcutActivator, Intent>{
+      ...WidgetsApp.defaultShortcuts,
+      const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
+      const SingleActivator(LogicalKeyboardKey.enter): const ActivateIntent(),
+      const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
+    },
     home: HomeScreen(state),
   ));
 }
@@ -159,37 +167,61 @@ class _HomeScreenState extends State<HomeScreen> {
     final active = tab == index;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(12),
-        onTap: () => setState(() => tab = index),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-          decoration: BoxDecoration(
-            color: active ? kCyan.withValues(alpha: 0.14) : Colors.transparent,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: active ? kCyan.withValues(alpha: 0.55) : Colors.transparent),
-          ),
-          child: Row(children: [
-            Icon(icon, size: 20, color: active ? kCyan : kTextMuted),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                label,
-                style: TextStyle(
-                  color: active ? kText : kTextSoft,
-                  fontSize: 13.5,
-                  fontWeight: active ? FontWeight.w700 : FontWeight.w500,
-                ),
-              ),
-            ),
-            if (active)
-              Container(
-                width: 6,
-                height: 6,
-                decoration: const BoxDecoration(color: kCyan, shape: BoxShape.circle),
-              ),
-          ]),
-        ),
+      child: FocusTraversalOrder(
+        order: NumericFocusOrder(index.toDouble()),
+        child: Builder(builder: (ctx) {
+          return StatefulBuilder(builder: (ctx, setLocal) {
+            return InkWell(
+              autofocus: index == 0,
+              borderRadius: BorderRadius.circular(12),
+              focusColor: kCyan.withValues(alpha: 0.24),
+              onFocusChange: (_) => setLocal(() {}),
+              onTap: () => setState(() => tab = index),
+              child: Builder(builder: (innerCtx) {
+                final focused = Focus.of(innerCtx).hasFocus;
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                  decoration: BoxDecoration(
+                    color: focused
+                        ? kCyan.withValues(alpha: 0.22)
+                        : active
+                            ? kCyan.withValues(alpha: 0.14)
+                            : Colors.transparent,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: focused
+                          ? kCyan
+                          : active
+                              ? kCyan.withValues(alpha: 0.55)
+                              : Colors.transparent,
+                      width: focused ? 2 : 1,
+                    ),
+                  ),
+                  child: Row(children: [
+                    Icon(icon, size: 20, color: (active || focused) ? kCyan : kTextMuted),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Text(
+                        label,
+                        style: TextStyle(
+                          color: (active || focused) ? kText : kTextSoft,
+                          fontSize: 13.5,
+                          fontWeight: (active || focused) ? FontWeight.w700 : FontWeight.w500,
+                        ),
+                      ),
+                    ),
+                    if (active)
+                      Container(
+                        width: 6,
+                        height: 6,
+                        decoration: const BoxDecoration(color: kCyan, shape: BoxShape.circle),
+                      ),
+                  ]),
+                );
+              }),
+            );
+          });
+        }),
       ),
     );
   }
@@ -252,7 +284,8 @@ class _HomeScreenState extends State<HomeScreen> {
         ]);
 
         return LayoutBuilder(builder: (context, c) {
-          final wide = c.maxWidth >= 900;
+          // Windows, tablet ve Android TV (yatay geniş ekran >= 800dp) için sol yan menü
+          final wide = c.maxWidth >= 800;
           final mobileNavIdx = _mobileTabIndices.indexOf(tab);
           return Scaffold(
             appBar: wide
@@ -271,7 +304,15 @@ class _HomeScreenState extends State<HomeScreen> {
                     ],
                   ),
             body: SafeArea(
-              child: wide ? Row(children: [_desktopSidebar(s), Expanded(child: body)]) : body,
+              child: wide
+                  ? FocusTraversalGroup(
+                      policy: ReadingOrderTraversalPolicy(),
+                      child: Row(children: [
+                        FocusTraversalGroup(child: _desktopSidebar(s)),
+                        Expanded(child: FocusTraversalGroup(child: body)),
+                      ]),
+                    )
+                  : body,
             ),
             bottomNavigationBar: wide
                 ? null

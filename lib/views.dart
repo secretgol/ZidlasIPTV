@@ -188,36 +188,54 @@ class _CategorySidebarState extends State<_CategorySidebar> {
                   final sel = e.id == widget.selectedId && e.isCustom == widget.selectedIsCustom;
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 1.5),
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(9),
-                      onTap: () => widget.onSelect(e.id, e.isCustom),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                        decoration: BoxDecoration(
-                          color: sel ? kCyan.withValues(alpha: 0.16) : Colors.transparent,
-                          borderRadius: BorderRadius.circular(9),
-                          border: Border.all(color: sel ? kCyan.withValues(alpha: 0.55) : Colors.transparent),
-                        ),
-                        child: Row(children: [
-                          if (e.isCustom) ...[
-                            const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
-                            const SizedBox(width: 6),
-                          ],
-                          Expanded(
-                            child: Text(
-                              e.label,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 12.5,
-                                color: sel ? kText : kTextSoft,
-                                fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                    child: StatefulBuilder(builder: (ctx, setLocal) {
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(9),
+                        focusColor: kCyan.withValues(alpha: 0.24),
+                        onFocusChange: (_) => setLocal(() {}),
+                        onTap: () => widget.onSelect(e.id, e.isCustom),
+                        child: Builder(builder: (innerCtx) {
+                          final focused = Focus.of(innerCtx).hasFocus;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: focused
+                                  ? kCyan.withValues(alpha: 0.24)
+                                  : sel
+                                      ? kCyan.withValues(alpha: 0.16)
+                                      : Colors.transparent,
+                              borderRadius: BorderRadius.circular(9),
+                              border: Border.all(
+                                color: focused
+                                    ? kCyan
+                                    : sel
+                                        ? kCyan.withValues(alpha: 0.55)
+                                        : Colors.transparent,
+                                width: focused ? 2 : 1,
                               ),
                             ),
-                          ),
-                        ]),
-                      ),
-                    ),
+                            child: Row(children: [
+                              if (e.isCustom) ...[
+                                const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
+                                const SizedBox(width: 6),
+                              ],
+                              Expanded(
+                                child: Text(
+                                  e.label,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    color: (sel || focused) ? kText : kTextSoft,
+                                    fontWeight: (sel || focused) ? FontWeight.w700 : FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            ]),
+                          );
+                        }),
+                      );
+                    }),
                   );
                 },
               ),
@@ -619,23 +637,25 @@ class _ChannelsViewState extends State<ChannelsView> {
       for (final g in groups) (id: g, label: g, isCustom: false),
     ];
     return Row(children: [
-      _CategorySidebar(
-        title: 'KATEGORİLER',
-        entries: entries,
-        selectedId: customGroupId.isNotEmpty ? customGroupId : group,
-        selectedIsCustom: customGroupId.isNotEmpty,
-        onSelect: (id, isCustom) {
-          if (isCustom) {
-            customGroupId = id;
-            group = '';
-          } else {
-            group = id;
-            customGroupId = '';
-          }
-          _filterChanged();
-        },
+      FocusTraversalGroup(
+        child: _CategorySidebar(
+          title: 'KATEGORİLER',
+          entries: entries,
+          selectedId: customGroupId.isNotEmpty ? customGroupId : group,
+          selectedIsCustom: customGroupId.isNotEmpty,
+          onSelect: (id, isCustom) {
+            if (isCustom) {
+              customGroupId = id;
+              group = '';
+            } else {
+              group = id;
+              customGroupId = '';
+            }
+            _filterChanged();
+          },
+        ),
       ),
-      Expanded(child: mainCol),
+      Expanded(child: FocusTraversalGroup(child: mainCol)),
     ]);
   }
 }
@@ -876,48 +896,61 @@ class _VodViewState extends State<VodView> {
 
   Widget _tile(MediaItem it, bool wide) {
     final sel = wide && _selected?.key == it.key;
-    return InkWell(
-      borderRadius: BorderRadius.circular(12),
-      onTap: () => wide ? _selectItem(it) : _open(it),
-      onDoubleTap: () => _open(it),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Expanded(
-          child: Container(
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(12),
-              border: Border.all(color: sel ? kCyan : kBorderSoft, width: sel ? 2 : 1),
-            ),
-            clipBehavior: Clip.antiAlias,
-            child: Stack(fit: StackFit.expand, children: [
-              it.poster.isEmpty
-                  ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36, color: kTextMuted))
-                  : Image.network(
-                      it.poster,
-                      fit: BoxFit.cover,
-                      cacheWidth: 260,
-                      filterQuality: FilterQuality.low,
-                      errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36)),
-                    ),
-              Positioned(
-                top: 0,
-                right: 0,
-                child: IconButton(
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(it.watch ? Icons.bookmark : Icons.bookmark_border, color: it.watch ? kCyan : Colors.white),
-                  onPressed: () {
-                    setState(() => it.watch = !it.watch);
-                    s.toggleWatch(it.key);
-                  },
+    return StatefulBuilder(builder: (ctx, setLocal) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        focusColor: kCyan.withValues(alpha: 0.24),
+        onFocusChange: (f) {
+          setLocal(() {});
+          if (f && wide && _selected?.key != it.key) _selectItem(it);
+        },
+        onTap: () => (wide && _selected?.key != it.key) ? _selectItem(it) : _open(it),
+        onDoubleTap: () => _open(it),
+        child: Builder(builder: (innerCtx) {
+          final focused = Focus.of(innerCtx).hasFocus;
+          return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Expanded(
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: (focused || sel) ? kCyan : kBorderSoft,
+                    width: (focused || sel) ? 2.2 : 1,
+                  ),
                 ),
+                clipBehavior: Clip.antiAlias,
+                child: Stack(fit: StackFit.expand, children: [
+                  it.poster.isEmpty
+                      ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36, color: kTextMuted))
+                      : Image.network(
+                          it.poster,
+                          fit: BoxFit.cover,
+                          cacheWidth: 260,
+                          filterQuality: FilterQuality.low,
+                          errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36)),
+                        ),
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: IconButton(
+                      visualDensity: VisualDensity.compact,
+                      icon: Icon(it.watch ? Icons.bookmark : Icons.bookmark_border, color: it.watch ? kCyan : Colors.white),
+                      onPressed: () {
+                        setState(() => it.watch = !it.watch);
+                        s.toggleWatch(it.key);
+                      },
+                    ),
+                  ),
+                  Positioned(right: 6, bottom: 6, child: RatingBadge(it.rating)),
+                ]),
               ),
-              Positioned(right: 6, bottom: 6, child: RatingBadge(it.rating)),
-            ]),
-          ),
-        ),
-        const SizedBox(height: 5),
-        Text(it.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: kTextSoft)),
-      ]),
-    );
+            ),
+            const SizedBox(height: 5),
+            Text(it.name, maxLines: 2, overflow: TextOverflow.ellipsis, style: Theme.of(context).textTheme.bodySmall?.copyWith(color: focused ? kText : kTextSoft)),
+          ]);
+        }),
+      );
+    });
   }
 
   Widget _inspectorPanel(MediaItem it) => Container(
@@ -1074,18 +1107,20 @@ class _VodViewState extends State<VodView> {
       for (final c in cats) (id: c, label: c, isCustom: false),
     ];
     return Row(children: [
-      _CategorySidebar(
-        title: 'KATEGORİLER',
-        entries: entries,
-        selectedId: cat,
-        selectedIsCustom: false,
-        onSelect: (id, _) {
-          cat = id;
-          _filterChanged();
-        },
+      FocusTraversalGroup(
+        child: _CategorySidebar(
+          title: 'KATEGORİLER',
+          entries: entries,
+          selectedId: cat,
+          selectedIsCustom: false,
+          onSelect: (id, _) {
+            cat = id;
+            _filterChanged();
+          },
+        ),
       ),
-      Expanded(child: gridArea),
-      if (wide && _selected != null) _inspectorPanel(_selected!),
+      Expanded(child: FocusTraversalGroup(child: gridArea)),
+      if (wide && _selected != null) FocusTraversalGroup(child: _inspectorPanel(_selected!)),
     ]);
   }
 }
