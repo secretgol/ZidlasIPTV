@@ -10,9 +10,10 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 | Platform | Dosya | Kurulum |
 | --- | --- | --- |
-| **Windows 10 / 11 (64-bit)** | `OpenIPTV-Windows-x64.zip` | ZIP'i bir klasöre çıkarın ve `open_iptv.exe` dosyasını çalıştırın *(tüm dosyalar aynı klasörde kalmalıdır)*. |
-| **Android (Telefon / Tablet / TV)** | `OpenIPTV-Android.apk` | APK dosyasını indirip doğrudan kurun. |
-| **iOS (iPhone / iPad)** | `OpenIPTV-iOS-unsigned.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
+| **Windows 10 / 11 (Kurulum - Önerilen)** | `OpenIPTV-Setup-x.x.x.exe` | Çift tıklayıp standart Windows kurulumunu tamamlayın (Başlat Menüsü ve Masaüstü kısayolu ekler). |
+| **Windows 10 / 11 (Taşınabilir ZIP)** | `OpenIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
+| **Android (Telefon / Tablet / TV)** | `OpenIPTV-Android-x.x.x.apk` | APK dosyasını indirip doğrudan kurun. |
+| **iOS (iPhone / iPad)** | `OpenIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
 
 ## Özellikler
 - **IPTV Deck Teması**: Sinema koyu obsidyen (`#05060B`) arayüz, elektrik camgöbeği (`#22D3EE`) odak/aksiyon vurguları ve şampanya altın (`#D9BC84`) rozetler

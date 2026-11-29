@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: 'Sürüm etiketi (boş bırakılırsa latest güncellenir, örn: v1.0.0)'
+        description: 'Özel sürüm etiketi (boş bırakılırsa pubspec.yaml sürümü kullanılır, örn: v1.0.0)'
         required: false
         default: ''
 
@@ -15,8 +15,31 @@ permissions:
   contents: write
 
 jobs:
+  version:
+    name: Read Version
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: v
+        run: |
+          VER=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:\s*([^+[:space:]]+).*/\1/')
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif [ -n "${{ github.event.inputs.release_tag }}" ]; then
+            TAG="${{ github.event.inputs.release_tag }}"
+          else
+            TAG="v${VER}"
+          fi
+          echo "version=${VER}" >> "$GITHUB_OUTPUT"
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "Detected version=${VER}, tag=${TAG}"
+
   android:
     name: Android (APK)
+    needs: version
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -73,6 +96,7 @@ jobs:
 
   ios:
     name: iOS (Unsigned IPA)
+    needs: version
     runs-on: macos-latest
     steps:
       - uses: actions/checkout@v4
@@ -87,14 +111,12 @@ jobs:
           flutter pub get
           flutter build ios --config-only --no-codesign || true
 
-          # Allow HTTP IPTV streams and local network playback
           /usr/libexec/PlistBuddy -c "Delete :NSAppTransportSecurity" ios/Runner/Info.plist 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity dict" ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c "Add :NSAppTransportSecurity:NSAllowsArbitraryLoads bool true" ios/Runner/Info.plist
           /usr/libexec/PlistBuddy -c "Delete :NSLocalNetworkUsageDescription" ios/Runner/Info.plist 2>/dev/null || true
           /usr/libexec/PlistBuddy -c "Add :NSLocalNetworkUsageDescription string 'Yerel ağdaki IPTV yayınlarına bağlanmak için gereklidir.'" ios/Runner/Info.plist
 
-          # Enforce minimum iOS 13.0 for media_kit_libs_ios_video
           sed -i '' "s/IPHONEOS_DEPLOYMENT_TARGET = [0-9.]*;/IPHONEOS_DEPLOYMENT_TARGET = 13.0;/g" ios/Runner.xcodeproj/project.pbxproj
 
           if [ -f ios/Podfile ]; then
@@ -126,7 +148,8 @@ jobs:
           path: open-iptv-unsigned.ipa
 
   windows:
-    name: Windows (x64 ZIP)
+    name: Windows (Setup EXE & ZIP)
+    needs: version
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -149,11 +172,24 @@ jobs:
         run: flutter pub get
       - name: Build Windows release
         run: flutter build windows --release
-      - name: Package Windows ZIP
+      - name: Build Windows Setup Installer (Inno Setup)
+        shell: pwsh
+        run: |
+          $iscc = "C:\Program Files (x86)\Inno Setup 6\ISCC.exe"
+          if (-not (Test-Path $iscc)) {
+            choco install innosetup -y --no-progress
+          }
+          & $iscc "/DAppVersion=${{ needs.version.outputs.version }}" "installer\open_iptv.iss"
+          Get-ChildItem dist_installer
+      - name: Package Portable Windows ZIP
         shell: pwsh
         run: |
           if (Test-Path open-iptv-windows.zip) { Remove-Item open-iptv-windows.zip -Force }
           Compress-Archive -Path "build/windows/x64/runner/Release/*" -DestinationPath "open-iptv-windows.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-iptv-windows-setup
+          path: dist_installer/OpenIPTV-Setup-*.exe
       - uses: actions/upload-artifact@v4
         with:
           name: open-iptv-windows
@@ -162,7 +198,7 @@ jobs:
   release:
     name: Publish GitHub Release
     runs-on: ubuntu-latest
-    needs: [android, ios, windows]
+    needs: [version, android, ios, windows]
     if: always() && (needs.windows.result == 'success' || needs.ios.result == 'success' || needs.android.result == 'success')
     steps:
       - name: Download build artifacts
@@ -171,38 +207,34 @@ jobs:
           path: dist
 
       - name: Prepare release files
-        id: prep
         run: |
+          VER="${{ needs.version.outputs.version }}"
           mkdir -p release_files
+          for f in dist/open-iptv-windows-setup/*.exe; do
+            [ -f "$f" ] && cp "$f" "release_files/OpenIPTV-Setup-${VER}.exe"
+          done
           if [ -f dist/open-iptv-windows/open-iptv-windows.zip ]; then
-            cp dist/open-iptv-windows/open-iptv-windows.zip release_files/OpenIPTV-Windows-x64.zip
+            cp dist/open-iptv-windows/open-iptv-windows.zip "release_files/OpenIPTV-Windows-x64-Portable-${VER}.zip"
           fi
           if [ -f dist/open-iptv-ipa/open-iptv-unsigned.ipa ]; then
-            cp dist/open-iptv-ipa/open-iptv-unsigned.ipa release_files/OpenIPTV-iOS-unsigned.ipa
+            cp dist/open-iptv-ipa/open-iptv-unsigned.ipa "release_files/OpenIPTV-iOS-unsigned-${VER}.ipa"
           fi
           if [ -f dist/open-iptv-apk/app-release.apk ]; then
-            cp dist/open-iptv-apk/app-release.apk release_files/OpenIPTV-Android.apk
+            cp dist/open-iptv-apk/app-release.apk "release_files/OpenIPTV-Android-${VER}.apk"
           fi
           ls -lh release_files
-
-          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-            TAG="${GITHUB_REF#refs/tags/}"
-          elif [ -n "${{ github.event.inputs.release_tag }}" ]; then
-            TAG="${{ github.event.inputs.release_tag }}"
-          else
-            TAG="latest"
-          fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
 
       - name: Publish Release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: ${{ steps.prep.outputs.tag }}
-          name: "Open IPTV (${{ steps.prep.outputs.tag }})"
+          tag_name: ${{ needs.version.outputs.tag }}
+          name: "Open IPTV ${{ needs.version.outputs.tag }}"
           make_latest: true
+          generate_release_notes: true
           body: |
-            ## İndirme Dosyaları
-            - **Windows (64-bit):** `OpenIPTV-Windows-x64.zip` — ZIP'i bir klasöre çıkarıp `open_iptv.exe` dosyasını çalıştırın (klasörün tamamı birlikte kalmalıdır).
-            - **Android:** `OpenIPTV-Android.apk` — Doğrudan telefon/tablet/TV cihazına kurabilirsiniz.
-            - **iOS (iPhone / iPad):** `OpenIPTV-iOS-unsigned.ipa` — Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurabilirsiniz.
+            ## Open IPTV ${{ needs.version.outputs.tag }} — İndirme Dosyaları
+            - **Windows Kurulum (Önerilen):** `OpenIPTV-Setup-${{ needs.version.outputs.version }}.exe` — Çift tıklayıp kurun (Başlat Menüsü ve Masaüstü kısayolu oluşturur).
+            - **Windows Taşınabilir (ZIP):** `OpenIPTV-Windows-x64-Portable-${{ needs.version.outputs.version }}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
+            - **Android:** `OpenIPTV-Android-${{ needs.version.outputs.version }}.apk` — Doğrudan telefon/tablet/TV cihazına kurabilirsiniz.
+            - **iOS (iPhone / iPad):** `OpenIPTV-iOS-unsigned-${{ needs.version.outputs.version }}.ipa` — Sideloadly veya AltStore ile imzalayıp kurabilirsiniz.
           files: release_files/*
