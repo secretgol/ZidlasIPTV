@@ -26,6 +26,7 @@ class AppState extends ChangeNotifier {
   bool groupVariants = true;
   String tmdbApiKey = '';
   String deviceMac = '';
+  String macPanelUrl = '';
 
   bool loading = false;
   String? error;
@@ -64,13 +65,17 @@ class AppState extends ChangeNotifier {
       deviceMac = generateDeviceMac();
       await _prefs.setString('device_mac', deviceMac);
     }
+    macPanelUrl = _prefs.getString('mac_panel_url') ?? '';
 
     dataVersion++;
     final a = active;
     if (a != null) {
-      final last = _prefs.getInt('last_${a.id}') ?? 0;
+      final last = _p_last(a.id);
       final stale = DateTime.now().millisecondsSinceEpoch - last > a.refreshHours * 3600 * 1000;
       if (stale || await Db.countChannels(a.id) == 0) refresh(a);
+    }
+    if (macPanelUrl.isNotEmpty) {
+      unawaited(syncFromMacPanel(silent: true));
     }
 
     _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkReminders());
@@ -119,6 +124,46 @@ class AppState extends ChangeNotifier {
     tmdbApiKey = key.trim();
     await _prefs.setString('tmdb_key', tmdbApiKey);
     notifyListeners();
+  }
+
+  int _p_last(String id) => _prefs.getInt('last_$id') ?? 0;
+
+  Future<void> setMacPanelUrl(String url) async {
+    macPanelUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
+    await _prefs.setString('mac_panel_url', macPanelUrl);
+    notifyListeners();
+  }
+
+  /// Admin MAC Yönetim Panelinden bu cihazın MAC adresine atanmış listeleri çeker.
+  Future<String> syncFromMacPanel({bool silent = false}) async {
+    if (macPanelUrl.isEmpty) return 'Önce MAC Yönetim Sunucusu adresini girin.';
+    try {
+      final uri = Uri.parse('$macPanelUrl/api/device/${Uri.encodeComponent(deviceMac)}');
+      final r = await http.get(uri).timeout(const Duration(seconds: 20));
+      final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+      if (r.statusCode < 200 || r.statusCode >= 300) {
+        final msg = (j is Map && j['error'] != null) ? '${j['error']}' : 'HTTP ${r.statusCode}';
+        return msg;
+      }
+      final rawList = (j is Map && j['sources'] is List) ? j['sources'] as List : const [];
+      if (rawList.isEmpty) return 'Bu MAC adresine henüz liste atanmamış.';
+
+      final incoming = [for (final x in rawList) if (x is Map) Source.fromJson(Map<String, dynamic>.from(x))];
+      // Önceki MAC panelinden gelen listeleri güncelle, kullanıcının elle eklediklerini koru
+      sources.removeWhere((x) => x.id.startsWith('mac_'));
+      sources.insertAll(0, incoming);
+      await _saveSources();
+      active = incoming.first;
+      await _prefs.setString('active', active!.id);
+      dataVersion++;
+      vodVersion++;
+      notifyListeners();
+      unawaited(refresh(active!));
+      return '${incoming.length} yayın listesi MAC panelinden yüklendi.';
+    } catch (e) {
+      if (silent) return '';
+      return 'Panel bağlantısı kurulamadı: $e';
+    }
   }
 
   Future<void> regenerateDeviceMac() async {

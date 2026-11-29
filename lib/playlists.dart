@@ -377,6 +377,36 @@ class SettingsView extends StatelessWidget {
     if (val != null) await s.setTmdbKey(val);
   }
 
+  Future<void> _editMacPanel(BuildContext context) async {
+    final ctrl = TextEditingController(text: s.macPanelUrl);
+    final val = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('MAC Yönetim Sunucusu'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            labelText: 'Sunucu Adresi',
+            hintText: 'http://192.168.1.50:8787',
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (val != null) {
+      await s.setMacPanelUrl(val.isEmpty ? '' : normalizeUrl(val));
+      if (val.isNotEmpty && context.mounted) {
+        final msg = await s.syncFromMacPanel();
+        if (context.mounted && msg.isNotEmpty) _snack(context, msg);
+      }
+    }
+  }
+
   Future<void> _importBackup(BuildContext context) async {
     final ctrl = TextEditingController();
     final raw = await showDialog<String>(
@@ -437,29 +467,49 @@ class SettingsView extends StatelessWidget {
           ),
           const SizedBox(height: 14),
           Card(
-            child: ListTile(
-              leading: const Icon(Icons.router_rounded, color: kGold),
-              title: Text('Cihaz MAC Adresi: ${s.deviceMac}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
-              subtitle: const Text('MAC / Stalker (Ministra) sağlayıcınıza bu adresi verip aşağıdan "MAC / Stalker" kaynağı ekleyin.'),
-              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                IconButton(
-                  icon: const Icon(Icons.copy_rounded, color: kCyan),
-                  tooltip: 'MAC adresini kopyala',
+            child: Column(children: [
+              ListTile(
+                leading: const Icon(Icons.router_rounded, color: kGold),
+                title: Text('Cihaz MAC Adresi: ${s.deviceMac}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                subtitle: const Text('Bu MAC adresini yöneticiye veya MAC/Stalker sağlayıcınıza vererek yayın yükletebilirsiniz.'),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    icon: const Icon(Icons.copy_rounded, color: kCyan),
+                    tooltip: 'MAC adresini kopyala',
+                    onPressed: () async {
+                      await Clipboard.setData(ClipboardData(text: s.deviceMac));
+                      if (context.mounted) _snack(context, 'MAC adresi kopyalandı: ${s.deviceMac}');
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.refresh_rounded),
+                    tooltip: 'Yeni MAC üret',
+                    onPressed: () async {
+                      await s.regenerateDeviceMac();
+                      if (context.mounted) _snack(context, 'Yeni MAC üretildi: ${s.deviceMac}');
+                    },
+                  ),
+                ]),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.cloud_sync_rounded, color: kCyan),
+                title: const Text('MAC Yönetim Sunucusu'),
+                subtitle: Text(s.macPanelUrl.isEmpty ? 'Ayarlı değil (ör. http://192.168.1.50:8787)' : s.macPanelUrl),
+                onTap: () => _editMacPanel(context),
+                trailing: FilledButton(
                   onPressed: () async {
-                    await Clipboard.setData(ClipboardData(text: s.deviceMac));
-                    if (context.mounted) _snack(context, 'MAC adresi kopyalandı: ${s.deviceMac}');
+                    if (s.macPanelUrl.isEmpty) {
+                      await _editMacPanel(context);
+                      return;
+                    }
+                    final msg = await s.syncFromMacPanel();
+                    if (context.mounted && msg.isNotEmpty) _snack(context, msg);
                   },
+                  child: const Text('Listeyi Çek'),
                 ),
-                IconButton(
-                  icon: const Icon(Icons.refresh_rounded),
-                  tooltip: 'Yeni MAC üret',
-                  onPressed: () async {
-                    await s.regenerateDeviceMac();
-                    if (context.mounted) _snack(context, 'Yeni MAC üretildi: ${s.deviceMac}');
-                  },
-                ),
-              ]),
-            ),
+              ),
+            ]),
           ),
           const SizedBox(height: 16),
           Row(children: [

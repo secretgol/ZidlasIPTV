@@ -6,3 +6,5 @@ ios/
 *.iml
 .idea/
 windows/
+mac_admin_panel/mac_panel.db
+dist_installer/
