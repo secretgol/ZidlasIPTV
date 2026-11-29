@@ -46,7 +46,13 @@ class ChannelLogo extends StatelessWidget {
         ),
         child: url.isEmpty
             ? const Icon(Icons.tv_rounded, size: 18, color: kTextMuted)
-            : Image.network(url, fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.tv_rounded, size: 18, color: kTextMuted)),
+            : Image.network(
+                url,
+                fit: BoxFit.contain,
+                cacheWidth: 120,
+                filterQuality: FilterQuality.low,
+                errorBuilder: (_, __, ___) => const Icon(Icons.tv_rounded, size: 18, color: kTextMuted),
+              ),
       );
 }
 
@@ -679,8 +685,13 @@ class _VodViewState extends State<VodView> {
             child: Stack(fit: StackFit.expand, children: [
               it.poster.isEmpty
                   ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36, color: kTextMuted))
-                  : Image.network(it.poster, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36))),
+                  : Image.network(
+                      it.poster,
+                      fit: BoxFit.cover,
+                      cacheWidth: 260,
+                      filterQuality: FilterQuality.low,
+                      errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36)),
+                    ),
               Positioned(
                 top: 0,
                 right: 0,
@@ -717,8 +728,13 @@ class _VodViewState extends State<VodView> {
               aspectRatio: 2 / 3,
               child: it.poster.isEmpty
                   ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 48))
-                  : Image.network(it.poster, fit: BoxFit.cover,
-                      errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 48))),
+                  : Image.network(
+                      it.poster,
+                      fit: BoxFit.cover,
+                      cacheWidth: 420,
+                      filterQuality: FilterQuality.low,
+                      errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 48)),
+                    ),
             ),
           ),
           const SizedBox(height: 14),
@@ -829,6 +845,7 @@ class _VodViewState extends State<VodView> {
               )
             : GridView.builder(
                 controller: scroll,
+                cacheExtent: 300,
                 padding: const EdgeInsets.all(14),
                 gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                   maxCrossAxisExtent: 155,
@@ -1016,7 +1033,7 @@ class _ContinueListState extends State<_ContinueList> {
               borderRadius: BorderRadius.circular(6),
               child: h.poster.isEmpty
                   ? const Icon(Icons.movie_outlined)
-                  : Image.network(h.poster, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const Icon(Icons.movie_outlined)),
+                  : Image.network(h.poster, fit: BoxFit.cover, cacheWidth: 120, filterQuality: FilterQuality.low, errorBuilder: (_, __, ___) => const Icon(Icons.movie_outlined)),
             ),
           ),
           title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),

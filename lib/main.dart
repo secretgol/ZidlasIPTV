@@ -14,6 +14,9 @@ import 'views.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Limit decoded image GPU/RAM cache to prevent VRAM crashes on integrated GPUs
+  PaintingBinding.instance.imageCache.maximumSize = 120;
+  PaintingBinding.instance.imageCache.maximumSizeBytes = 40 << 20;
   if (Platform.isWindows || Platform.isLinux) {
     sqfliteFfiInit();
     databaseFactory = databaseFactoryFfi;

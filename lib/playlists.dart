@@ -155,6 +155,21 @@ class SettingsView extends StatelessWidget {
                 const SizedBox(height: 10),
                 TextField(
                   controller: url,
+                  onChanged: (val) {
+                    final uri = Uri.tryParse(val.trim());
+                    if (uri != null &&
+                        uri.path.toLowerCase().contains('get.php') &&
+                        uri.queryParameters.containsKey('username') &&
+                        uri.queryParameters.containsKey('password')) {
+                      final hostUrl = '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+                      set(() {
+                        type = 'xtream';
+                        url.text = hostUrl;
+                        user.text = uri.queryParameters['username'] ?? '';
+                        pass.text = uri.queryParameters['password'] ?? '';
+                      });
+                    }
+                  },
                   decoration: InputDecoration(
                     labelText: switch (type) {
                       'm3u' => 'M3U bağlantısı (http://...)',

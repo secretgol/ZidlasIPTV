@@ -175,7 +175,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         if (imageUrl.isNotEmpty)
           Opacity(
             opacity: 0.28,
-            child: Image.network(imageUrl, fit: BoxFit.cover, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
+            child: Image.network(imageUrl, fit: BoxFit.cover, cacheWidth: 640, filterQuality: FilterQuality.low, errorBuilder: (_, __, ___) => const SizedBox.shrink()),
           ),
         Container(
           decoration: const BoxDecoration(
@@ -275,7 +275,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         child: Stack(fit: StackFit.expand, children: [
                           h.poster.isEmpty
                               ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, color: kTextMuted, size: 32))
-                              : Image.network(h.poster, fit: BoxFit.cover,
+                              : Image.network(h.poster, fit: BoxFit.cover, cacheWidth: 320, filterQuality: FilterQuality.low,
                                   errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined))),
                           const Center(
                             child: CircleAvatar(
@@ -389,7 +389,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         borderRadius: BorderRadius.circular(12),
                         child: it.poster.isEmpty
                             ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, color: kTextMuted))
-                            : Image.network(it.poster, fit: BoxFit.cover,
+                            : Image.network(it.poster, fit: BoxFit.cover, cacheWidth: 240, filterQuality: FilterQuality.low,
                                 errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined))),
                       ),
                       Positioned(right: 6, bottom: 6, child: RatingBadge(it.rating)),

@@ -11,8 +11,11 @@ class M3uResult {
 
 M3uResult parseM3uBytes(Uint8List b) => parseM3u(utf8.decode(b, allowMalformed: true));
 
+bool _isSeriesUrl(String url) => url.toLowerCase().contains('/series/');
+
 bool _isMovieUrl(String url) {
   final l = url.toLowerCase();
+  if (l.contains('/series/')) return false;
   if (l.contains('/movie/')) return true;
   final pathOnly = l.split('?').first;
   return pathOnly.endsWith('.mp4') || pathOnly.endsWith('.mkv') || pathOnly.endsWith('.avi') || pathOnly.endsWith('.mov');
@@ -43,7 +46,7 @@ M3uResult parseM3u(String text) {
     } else if (!line.startsWith('#')) {
       if (name != null) {
         final finalName = name.isNotEmpty ? name : (group?.isNotEmpty == true ? group! : 'Kanal');
-        if (_isMovieUrl(line)) {
+        if (_isMovieUrl(line) || _isSeriesUrl(line)) {
           movies.add(MediaItem(
             sourceId: '',
             kind: 'movie',
