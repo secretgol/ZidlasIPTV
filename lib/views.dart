@@ -637,23 +637,25 @@ class _ChannelsViewState extends State<ChannelsView> {
       for (final g in groups) (id: g, label: g, isCustom: false),
     ];
     return Row(children: [
-      _CategorySidebar(
-        title: 'KATEGORİLER',
-        entries: entries,
-        selectedId: customGroupId.isNotEmpty ? customGroupId : group,
-        selectedIsCustom: customGroupId.isNotEmpty,
-        onSelect: (id, isCustom) {
-          if (isCustom) {
-            customGroupId = id;
-            group = '';
-          } else {
-            group = id;
-            customGroupId = '';
-          }
-          _filterChanged();
-        },
+      FocusTraversalGroup(
+        child: _CategorySidebar(
+          title: 'KATEGORİLER',
+          entries: entries,
+          selectedId: customGroupId.isNotEmpty ? customGroupId : group,
+          selectedIsCustom: customGroupId.isNotEmpty,
+          onSelect: (id, isCustom) {
+            if (isCustom) {
+              customGroupId = id;
+              group = '';
+            } else {
+              group = id;
+              customGroupId = '';
+            }
+            _filterChanged();
+          },
+        ),
       ),
-      Expanded(child: mainCol),
+      Expanded(child: FocusTraversalGroup(child: mainCol)),
     ]);
   }
 }
@@ -1105,18 +1107,20 @@ class _VodViewState extends State<VodView> {
       for (final c in cats) (id: c, label: c, isCustom: false),
     ];
     return Row(children: [
-      _CategorySidebar(
-        title: 'KATEGORİLER',
-        entries: entries,
-        selectedId: cat,
-        selectedIsCustom: false,
-        onSelect: (id, _) {
-          cat = id;
-          _filterChanged();
-        },
+      FocusTraversalGroup(
+        child: _CategorySidebar(
+          title: 'KATEGORİLER',
+          entries: entries,
+          selectedId: cat,
+          selectedIsCustom: false,
+          onSelect: (id, _) {
+            cat = id;
+            _filterChanged();
+          },
+        ),
       ),
-      Expanded(child: gridArea),
-      if (wide && _selected != null) _inspectorPanel(_selected!),
+      Expanded(child: FocusTraversalGroup(child: gridArea)),
+      if (wide && _selected != null) FocusTraversalGroup(child: _inspectorPanel(_selected!)),
     ]);
   }
 }

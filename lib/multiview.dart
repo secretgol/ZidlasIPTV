@@ -132,6 +132,12 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     await players[i]?.dispose();
     if (!mounted) return;
     final p = Player();
+    final native = p.platform;
+    if (native is NativePlayer) {
+      await native.setProperty('load-unsafe-playlists', 'yes');
+      await native.setProperty('tls-verify', 'no');
+      await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+    }
     final vc = VideoController(p);
     players[i] = p;
     ctrls[i] = vc;

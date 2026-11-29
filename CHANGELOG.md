@@ -2,7 +2,7 @@
 
 ## v1.0.7
 ### Düzeltmeler
-- **Android TV / Onvo TV Kumanda Yön Tuşları Düzeltildi:** Flutter Android'de varsayılan olarak eksik olan `Yukarı / Aşağı / Sağ / Sol` (`DirectionalFocusIntent`) kısayolları açıkça tanımlandı ve odak geçişini engelleyen iç içe `FocusTraversalGroup` katmanları kaldırıldı. Artık TV kumandasıyla Sol Menü, Kategoriler, Kanallar ve Filmler arasında serbestçe gezilebilir.
+- **Canlı yayın açılmama (`--load-unsafe-playlists`) hatası giderildi:** Oynatıcı, Çoklu İzleme ve EPG önizlemede `libmpv` için `load-unsafe-playlists=yes`, `tls-verify=no` ve otomatik yeniden bağlanma (`reconnect`) ayarları aktif edildi — yönlendirmeli/token'lı HLS (`.m3u8`) IPTV yayınları Android TV, Android, Windows ve iOS'ta sorunsuz açılır.
 
 ## v1.0.6
 ### Yenilikler

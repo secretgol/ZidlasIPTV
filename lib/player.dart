@@ -54,8 +54,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _start();
   }
 
+  Future<void> _configureMpv(Player p) async {
+    final native = p.platform;
+    if (native is NativePlayer) {
+      await native.setProperty('load-unsafe-playlists', 'yes');
+      await native.setProperty('tls-verify', 'no');
+      await native.setProperty('network-timeout', '30');
+      await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+    }
+  }
+
   Future<void> _start({String? overrideUrl}) async {
     if (mounted && _error != null) setState(() => _error = null);
+    await _configureMpv(player);
     Duration? start;
     if (!_cur.isLive && overrideUrl == null) {
       final h = await Db.progress(widget.state.profile.id, _cur.key);
