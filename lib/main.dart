@@ -212,8 +212,18 @@ class _HomeScreenState extends State<HomeScreen> {
       listenable: s,
       builder: (context, _) {
         final rem = s.dueReminder;
+        final notice = s.syncNotice;
         final body = Column(children: [
           if (s.loading) const LinearProgressIndicator(minHeight: 2, color: kCyan),
+          if (notice != null)
+            MaterialBanner(
+              backgroundColor: kPanel,
+              leading: const Icon(Icons.cloud_done_rounded, color: kCyan),
+              content: Text(notice),
+              actions: [
+                TextButton(onPressed: s.dismissSyncNotice, child: const Text('Tamam', style: TextStyle(color: kCyan))),
+              ],
+            ),
           if (rem != null)
             MaterialBanner(
               backgroundColor: kPanel,

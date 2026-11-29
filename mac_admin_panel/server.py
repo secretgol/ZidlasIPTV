@@ -11,6 +11,7 @@ import re
 import secrets
 import socket
 import sqlite3
+import threading
 import time
 import urllib.parse
 import webbrowser
@@ -418,13 +419,13 @@ class Handler(BaseHTTPRequestHandler):
             mac = norm_mac(urllib.parse.unquote(path[len("/api/device/") :]))
             with sqlite3.connect(DB_PATH) as con:
                 row = con.execute(
-                    "SELECT label, active, expires_at, sources_json FROM devices WHERE mac=?",
+                    "SELECT label, active, expires_at, sources_json, updated_at FROM devices WHERE mac=?",
                     (mac,),
                 ).fetchone()
                 if not row:
                     self._json(404, {"error": "Bu MAC adresine tanımlı yayın bulunamadı."})
                     return
-                label, active, expires_at, sources_json = row
+                label, active, expires_at, sources_json, updated_at = row
                 if not active:
                     self._json(403, {"error": "Bu cihazın aboneliği pasif durumda."})
                     return
@@ -433,7 +434,15 @@ class Handler(BaseHTTPRequestHandler):
                     return
                 con.execute("UPDATE devices SET last_seen=? WHERE mac=?", (int(time.time()), mac))
                 con.commit()
-            self._json(200, {"mac": mac, "label": label, "sources": json.loads(sources_json or "[]")})
+            self._json(
+                200,
+                {
+                    "mac": mac,
+                    "label": label,
+                    "updated_at": updated_at or 0,
+                    "sources": json.loads(sources_json or "[]"),
+                },
+            )
             return
         if path == "/api/admin/devices":
             if not check_token(self.headers):
@@ -530,13 +539,30 @@ class Handler(BaseHTTPRequestHandler):
         self._json(404, {"error": "Bulunamadı"})
 
 
+def _udp_discovery_loop():
+    """Aynı ağdaki Open IPTV cihazlarının paneli otomatik bulması için UDP 8788 dinleyici."""
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        sock.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        sock.bind(("", 8788))
+        while True:
+            data, addr = sock.recvfrom(256)
+            if data.strip() == b"OPEN_IPTV_DISCOVER":
+                reply = f"OPEN_IPTV_PANEL|http://{get_lan_ip()}:{PORT}".encode("utf-8")
+                sock.sendto(reply, addr)
+    except Exception:
+        pass
+
+
 def main():
     init_db()
+    threading.Thread(target=_udp_discovery_loop, daemon=True).start()
     lan = get_lan_ip()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
     print(f"Open IPTV MAC Admin Paneli calisiyor:")
     print(f"  Bu bilgisayar : http://localhost:{PORT}")
     print(f"  Yerel ag (LAN): http://{lan}:{PORT}")
+    print(f"  Otomatik kesif: UDP 8788 aktif")
     if os.environ.get("OPEN_IPTV_NO_BROWSER") != "1":
         try:
             webbrowser.open(f"http://localhost:{PORT}")

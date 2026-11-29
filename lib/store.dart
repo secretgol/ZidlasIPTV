@@ -31,10 +31,13 @@ class AppState extends ChangeNotifier {
   bool loading = false;
   String? error;
   String epgStatus = '', vodStatus = '';
+  String? syncNotice;
   ReminderItem? dueReminder;
 
   int dataVersion = 0, favVersion = 0, vodVersion = 0, watchVersion = 0, histVersion = 0, mediaVersion = 0;
+  int _lastMacSyncAt = 0;
   Timer? _reminderTimer;
+  Timer? _macSyncTimer;
   final Set<int> _firedReminders = {};
 
   Future<void> init() async {
@@ -66,6 +69,7 @@ class AppState extends ChangeNotifier {
       await _prefs.setString('device_mac', deviceMac);
     }
     macPanelUrl = _prefs.getString('mac_panel_url') ?? '';
+    _lastMacSyncAt = _prefs.getInt('mac_panel_updated_at') ?? 0;
 
     dataVersion++;
     final a = active;
@@ -74,12 +78,13 @@ class AppState extends ChangeNotifier {
       final stale = DateTime.now().millisecondsSinceEpoch - last > a.refreshHours * 3600 * 1000;
       if (stale || await Db.countChannels(a.id) == 0) refresh(a);
     }
-    if (macPanelUrl.isNotEmpty) {
-      unawaited(syncFromMacPanel(silent: true));
-    }
 
     _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkReminders());
     _checkReminders();
+
+    // Otomatik MAC panel keşfi ve her 15 saniyede bir arka plan senkronizasyonu
+    _macSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) => _autoMacTick());
+    unawaited(_autoMacTick());
   }
 
   void _onMediaChanged() {
@@ -90,8 +95,14 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _reminderTimer?.cancel();
+    _macSyncTimer?.cancel();
     media.removeListener(_onMediaChanged);
     super.dispose();
+  }
+
+  void dismissSyncNotice() {
+    syncNotice = null;
+    notifyListeners();
   }
 
   Future<void> _checkReminders() async {
@@ -134,32 +145,95 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _autoMacTick() async {
+    if (macPanelUrl.isEmpty) {
+      final found = await _discoverMacPanel();
+      if (found != null && found.isNotEmpty) {
+        await setMacPanelUrl(found);
+      } else {
+        return;
+      }
+    }
+    await syncFromMacPanel(silent: true);
+  }
+
+  /// Aynı yerel ağdaki MAC Admin Panelini UDP 8788 yayınıyla otomatik bulur.
+  Future<String?> _discoverMacPanel() async {
+    // 1. Aynı bilgisayarda çalışıyorsa localhost kontrolü
+    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
+      try {
+        final r = await http.get(Uri.parse('http://127.0.0.1:8787/api/status')).timeout(const Duration(milliseconds: 600));
+        if (r.statusCode == 200) return 'http://127.0.0.1:8787';
+      } catch (_) {}
+    }
+    // 2. Yerel ağda UDP broadcast ile paneli ara
+    RawDatagramSocket? sock;
+    try {
+      sock = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
+      sock.broadcastEnabled = true;
+      final comp = Completer<String?>();
+      sock.listen((ev) {
+        if (ev == RawSocketEvent.read && !comp.isCompleted) {
+          final dg = sock?.receive();
+          if (dg != null) {
+            final msg = utf8.decode(dg.data, allowMalformed: true).trim();
+            if (msg.startsWith('OPEN_IPTV_PANEL|')) {
+              comp.complete(msg.substring('OPEN_IPTV_PANEL|'.length).trim());
+            }
+          }
+        }
+      });
+      sock.send(utf8.encode('OPEN_IPTV_DISCOVER'), InternetAddress('255.255.255.255'), 8788);
+      return await comp.future.timeout(const Duration(milliseconds: 900), onTimeout: () => null);
+    } catch (_) {
+      return null;
+    } finally {
+      sock?.close();
+    }
+  }
+
   /// Admin MAC Yönetim Panelinden bu cihazın MAC adresine atanmış listeleri çeker.
   Future<String> syncFromMacPanel({bool silent = false}) async {
-    if (macPanelUrl.isEmpty) return 'Önce MAC Yönetim Sunucusu adresini girin.';
+    if (macPanelUrl.isEmpty) {
+      final found = await _discoverMacPanel();
+      if (found != null && found.isNotEmpty) {
+        await setMacPanelUrl(found);
+      } else {
+        return 'MAC Yönetim Sunucusu bulunamadı. Adresi Ayarlardan girebilirsiniz.';
+      }
+    }
     try {
       final uri = Uri.parse('$macPanelUrl/api/device/${Uri.encodeComponent(deviceMac)}');
-      final r = await http.get(uri).timeout(const Duration(seconds: 20));
+      final r = await http.get(uri).timeout(const Duration(seconds: 12));
       final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
       if (r.statusCode < 200 || r.statusCode >= 300) {
+        if (silent) return '';
         final msg = (j is Map && j['error'] != null) ? '${j['error']}' : 'HTTP ${r.statusCode}';
         return msg;
       }
+      final remoteUpdated = (j is Map && j['updated_at'] is int) ? j['updated_at'] as int : 0;
+      if (silent && remoteUpdated > 0 && remoteUpdated == _lastMacSyncAt) {
+        return '';
+      }
       final rawList = (j is Map && j['sources'] is List) ? j['sources'] as List : const [];
-      if (rawList.isEmpty) return 'Bu MAC adresine henüz liste atanmamış.';
+      if (rawList.isEmpty) return silent ? '' : 'Bu MAC adresine henüz liste atanmamış.';
 
       final incoming = [for (final x in rawList) if (x is Map) Source.fromJson(Map<String, dynamic>.from(x))];
-      // Önceki MAC panelinden gelen listeleri güncelle, kullanıcının elle eklediklerini koru
       sources.removeWhere((x) => x.id.startsWith('mac_'));
       sources.insertAll(0, incoming);
       await _saveSources();
+      if (remoteUpdated > 0) {
+        _lastMacSyncAt = remoteUpdated;
+        await _prefs.setInt('mac_panel_updated_at', remoteUpdated);
+      }
       active = incoming.first;
       await _prefs.setString('active', active!.id);
       dataVersion++;
       vodVersion++;
+      syncNotice = 'MAC panelinden ${incoming.length} yayın listesi otomatik yüklendi!';
       notifyListeners();
       unawaited(refresh(active!));
-      return '${incoming.length} yayın listesi MAC panelinden yüklendi.';
+      return syncNotice!;
     } catch (e) {
       if (silent) return '';
       return 'Panel bağlantısı kurulamadı: $e';
