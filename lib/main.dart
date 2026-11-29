@@ -11,6 +11,7 @@ import 'player.dart';
 import 'playlists.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'updater.dart';
 import 'views.dart';
 
 void main() async {
@@ -245,8 +246,22 @@ class _HomeScreenState extends State<HomeScreen> {
       builder: (context, _) {
         final rem = s.dueReminder;
         final notice = s.syncNotice;
+        final upd = s.availableUpdate;
         final body = Column(children: [
           if (s.loading) const LinearProgressIndicator(minHeight: 2, color: kCyan),
+          if (upd != null)
+            MaterialBanner(
+              backgroundColor: kPanel,
+              leading: const Icon(Icons.system_update_alt_rounded, color: kGold),
+              content: Text('Yeni sürüm mevcut: ${upd.tag} (Zıdlas IPTV)'),
+              actions: [
+                TextButton(
+                  onPressed: () => showUpdateDialog(context, upd),
+                  child: const Text('Güncelle', style: TextStyle(color: kCyan, fontWeight: FontWeight.w700)),
+                ),
+                TextButton(onPressed: s.dismissUpdate, child: const Text('Kapat')),
+              ],
+            ),
           if (notice != null)
             MaterialBanner(
               backgroundColor: kPanel,

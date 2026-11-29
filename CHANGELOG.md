@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.0.6
+### Yenilikler
+- **Otomatik Güncelleme Sistemi (Tüm Platformlar):** Uygulama açılışında GitHub Releases üzerinden yeni sürümü cihaz platformuna göre (Windows `.exe`, Android/TV `.apk`, iOS `.ipa`) otomatik kontrol eder ve üstte güncelleme bildirimi gösterir.
+- **Windows Tek Tıkla Otomatik Güncelleme:** Windows'ta "İndir ve Güncelle" seçildiğinde yeni `Setup.exe` canlı ilerleme çubuğuyla indirilir, kurulum sessizce tamamlanır ve yeni sürüm otomatik yeniden başlatılır.
+- **Ayarlar → Uygulama Güncelleme:** Mevcut sürüm bilgisi ve elle "Kontrol Et" düğmesi eklendi.
+
 ## v1.0.5
 ### Yenilikler
 - Uygulama adı tüm platformlarda (Windows, Android, Android TV, iOS) **Zıdlas IPTV** olarak güncellendi.

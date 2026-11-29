@@ -12,6 +12,7 @@ import 'm3u.dart';
 import 'media_manager.dart';
 import 'models.dart';
 import 'stalker.dart';
+import 'updater.dart';
 import 'util.dart';
 import 'xtream.dart';
 
@@ -33,6 +34,7 @@ class AppState extends ChangeNotifier {
   String? error;
   String epgStatus = '', vodStatus = '';
   String? syncNotice;
+  UpdateInfo? availableUpdate;
   ReminderItem? dueReminder;
 
   int dataVersion = 0, favVersion = 0, vodVersion = 0, watchVersion = 0, histVersion = 0, mediaVersion = 0;
@@ -89,6 +91,21 @@ class AppState extends ChangeNotifier {
     // Otomatik MAC panel keşfi ve her 15 saniyede bir arka plan senkronizasyonu
     _macSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) => _autoMacTick());
     unawaited(_autoMacTick());
+    unawaited(checkUpdateSilent());
+  }
+
+  Future<UpdateInfo?> checkUpdateSilent() async {
+    final info = await checkForUpdate();
+    if (info != null) {
+      availableUpdate = info;
+      notifyListeners();
+    }
+    return info;
+  }
+
+  void dismissUpdate() {
+    availableUpdate = null;
+    notifyListeners();
   }
 
   void _onMediaChanged() {

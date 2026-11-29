@@ -8,6 +8,7 @@ import 'models.dart';
 import 'stalker.dart';
 import 'store.dart';
 import 'theme.dart';
+import 'updater.dart';
 import 'util.dart';
 
 /// Ayarlar: Profiller, Playlist & Medya Sunucuları (M3U / Yerel M3U / Xtream / Jellyfin-Emby),
@@ -617,6 +618,30 @@ class SettingsView extends StatelessWidget {
                 onTap: () => _importBackup(context),
               ),
             ]),
+          ),
+          const SizedBox(height: 16),
+          const Text('UYGULAMA GÜNCELLEME', style: TextStyle(color: kTextMuted, fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.system_update_alt_rounded, color: kCyan),
+              title: const Text('Zıdlas IPTV · v$kAppVersion', style: const TextStyle(fontWeight: FontWeight.w700)),
+              subtitle: Text(
+                s.availableUpdate != null ? 'Yeni sürüm hazır: ${s.availableUpdate!.tag}' : 'Güncel sürüm kontrolü (GitHub Releases)',
+              ),
+              trailing: FilledButton(
+                onPressed: () async {
+                  final info = await s.checkUpdateSilent();
+                  if (!context.mounted) return;
+                  if (info != null) {
+                    await showUpdateDialog(context, info);
+                  } else {
+                    _snack(context, 'Zıdlas IPTV güncel (v$kAppVersion).');
+                  }
+                },
+                child: const Text('Kontrol Et'),
+              ),
+            ),
           ),
         ],
       ),
