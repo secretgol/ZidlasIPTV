@@ -15,6 +15,24 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 | **Android (Telefon / Tablet / TV)** | `OpenIPTV-Android-x.x.x.apk` | APK dosyasını indirip doğrudan kurun. |
 | **iOS (iPhone / iPad)** | `OpenIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
 
+## Ekran Görüntüleri
+
+| Ana Sayfa | Canlı TV & Kategori Paneli |
+| :---: | :---: |
+| ![Ana Sayfa](docs/screenshots/home.jpg) | ![Canlı TV](docs/screenshots/live.png) |
+
+| Film / Dizi Duvarı & Detay Paneli | Çoklu İzleme (2x2 / 1+3 / 6 / 9) |
+| :---: | :---: |
+| ![Diziler](docs/screenshots/series.jpg) | ![Çoklu İzleme](docs/screenshots/multiview.jpg) |
+
+| Tam Ekran Oynatıcı | Ayarlar & MAC Yönetim Paneli |
+| :---: | :---: |
+| ![Oynatıcı](docs/screenshots/player.jpg) | ![Ayarlar](docs/screenshots/settings.jpg) |
+
+| Kaynak Ekleme (M3U / Xtream / MAC / Yerel / Jellyfin) |
+| :---: |
+| ![Kaynak Ekle](docs/screenshots/add-source.png) |
+
 ## Özellikler
 - **IPTV Deck Teması**: Sinema koyu obsidyen (`#05060B`) arayüz, elektrik camgöbeği (`#22D3EE`) odak/aksiyon vurguları ve şampanya altın (`#D9BC84`) rozetler
 - **Windows & iOS Uyarlanabilir Arayüz**: Windows'ta sol navigasyon paneli, sağ film/dizi detay önizleme paneli ve klavye kısayolları; iOS'ta mobil alt gezinme çubuğu

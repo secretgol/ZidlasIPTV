@@ -237,4 +237,11 @@ jobs:
             - **Windows Taşınabilir (ZIP):** `OpenIPTV-Windows-x64-Portable-${{ needs.version.outputs.version }}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
             - **Android:** `OpenIPTV-Android-${{ needs.version.outputs.version }}.apk` — Doğrudan telefon/tablet/TV cihazına kurabilirsiniz.
             - **iOS (iPhone / iPad):** `OpenIPTV-iOS-unsigned-${{ needs.version.outputs.version }}.ipa` — Sideloadly veya AltStore ile imzalayıp kurabilirsiniz.
+
+            ## Uygulama Görünümü
+            | Ana Sayfa | Canlı TV |
+            | :---: | :---: |
+            | ![Ana Sayfa](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/home.jpg) | ![Canlı TV](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/live.png) |
+            | **Film / Dizi & Detay Paneli** | **Çoklu İzleme (Multiview)** |
+            | ![Diziler](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/series.jpg) | ![Çoklu İzleme](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/multiview.jpg) |
           files: release_files/*
