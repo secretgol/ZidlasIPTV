@@ -11,6 +11,7 @@ import 'epg.dart';
 import 'm3u.dart';
 import 'media_manager.dart';
 import 'models.dart';
+import 'stalker.dart';
 import 'xtream.dart';
 
 class AppState extends ChangeNotifier {
@@ -24,6 +25,7 @@ class AppState extends ChangeNotifier {
 
   bool groupVariants = true;
   String tmdbApiKey = '';
+  String deviceMac = '';
 
   bool loading = false;
   String? error;
@@ -57,6 +59,11 @@ class AppState extends ChangeNotifier {
 
     groupVariants = _prefs.getBool('group_variants') ?? true;
     tmdbApiKey = _prefs.getString('tmdb_key') ?? '';
+    deviceMac = _prefs.getString('device_mac') ?? '';
+    if (deviceMac.isEmpty) {
+      deviceMac = generateDeviceMac();
+      await _prefs.setString('device_mac', deviceMac);
+    }
 
     dataVersion++;
     final a = active;
@@ -112,6 +119,22 @@ class AppState extends ChangeNotifier {
     tmdbApiKey = key.trim();
     await _prefs.setString('tmdb_key', tmdbApiKey);
     notifyListeners();
+  }
+
+  Future<void> regenerateDeviceMac() async {
+    deviceMac = generateDeviceMac();
+    await _prefs.setString('device_mac', deviceMac);
+    notifyListeners();
+  }
+
+  Future<String> resolvePlayUrl(String url) async {
+    if (!url.startsWith('stalker://') && !url.startsWith('stalker_vod://')) return url;
+    final rest = url.startsWith('stalker_vod://') ? url.substring(14) : url.substring(10);
+    final slash = rest.indexOf('/');
+    final srcId = slash > 0 ? rest.substring(0, slash) : '';
+    final src = sources.where((x) => x.id == srcId).firstOrNull ?? active;
+    if (src == null) return url;
+    return resolveStalkerUrl(src, url);
   }
 
   // ---------- Profiller ----------
@@ -194,6 +217,8 @@ class AppState extends ChangeNotifier {
       if (s.type == 'xtream') {
         list = await loadXtream(s);
         epg ??= xtreamEpgUrl(s);
+      } else if (s.type == 'stalker') {
+        list = await loadStalkerChannels(s);
       } else if (s.type == 'jellyfin') {
         list = await loadJellyfinChannels(s);
       } else if (s.type == 'local_m3u') {
@@ -240,6 +265,21 @@ class AppState extends ChangeNotifier {
       return;
     }
     if (s.type == 'xtream' || s.type == 'jellyfin') await _loadVod(s);
+    if (s.type == 'stalker') {
+      try {
+        vodStatus = 'Filmler yükleniyor…';
+        notifyListeners();
+        final stMovies = await loadStalkerMovies(s);
+        if (stMovies.isNotEmpty) {
+          await Db.replaceItems(s.id, 'movie', stMovies);
+          vodVersion++;
+        }
+        vodStatus = '';
+      } catch (_) {
+        vodStatus = '';
+      }
+      notifyListeners();
+    }
     if (epg != null && epg.isNotEmpty) await _loadEpg(s, epg);
   }
 

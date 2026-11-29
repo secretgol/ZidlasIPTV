@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'models.dart';
+import 'stalker.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'util.dart';
@@ -143,11 +144,22 @@ class SettingsView extends StatelessWidget {
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Wrap(spacing: 6, runSpacing: 6, children: [
-                  for (final t in [('m3u', 'M3U URL'), ('xtream', 'Xtream'), ('local_m3u', 'Yerel M3U'), ('jellyfin', 'Jellyfin/Emby')])
+                  for (final t in [
+                    ('m3u', 'M3U URL'),
+                    ('xtream', 'Xtream'),
+                    ('stalker', 'MAC / Stalker'),
+                    ('local_m3u', 'Yerel M3U'),
+                    ('jellyfin', 'Jellyfin/Emby'),
+                  ])
                     ChoiceChip(
                       label: Text(t.$2),
                       selected: type == t.$1,
-                      onSelected: (_) => set(() => type = t.$1),
+                      onSelected: (_) => set(() {
+                        type = t.$1;
+                        if (type == 'stalker' && user.text.trim().isEmpty) {
+                          user.text = s.deviceMac;
+                        }
+                      }),
                     ),
                 ]),
                 const SizedBox(height: 12),
@@ -174,6 +186,7 @@ class SettingsView extends StatelessWidget {
                     labelText: switch (type) {
                       'm3u' => 'M3U bağlantısı (http://...)',
                       'local_m3u' => 'Dosya yolu (C:\\...\\liste.m3u)',
+                      'stalker' => 'Portal adresi (http://portal.site/c)',
                       'jellyfin' => 'Sunucu adresi (http://host:8096)',
                       _ => 'Sunucu (http://host:port)',
                     },
@@ -235,6 +248,22 @@ class SettingsView extends StatelessWidget {
                     ),
                   ),
                 ],
+                if (type == 'stalker') ...[
+                  const SizedBox(height: 10),
+                  TextField(
+                    controller: user,
+                    decoration: InputDecoration(
+                      labelText: 'MAC Adresi (00:1A:79:...)',
+                      suffixIcon: IconButton(
+                        icon: const Icon(Icons.copy_rounded, size: 18, color: kCyan),
+                        tooltip: 'MAC adresini kopyala',
+                        onPressed: () {
+                          Clipboard.setData(ClipboardData(text: user.text.trim()));
+                        },
+                      ),
+                    ),
+                  ),
+                ],
                 if (type == 'xtream') ...[
                   const SizedBox(height: 10),
                   TextField(controller: user, decoration: const InputDecoration(labelText: 'Kullanıcı adı')),
@@ -293,7 +322,7 @@ class SettingsView extends StatelessWidget {
 
     final sName = name.text.trim();
     final sUrl = type == 'local_m3u' ? url.text.trim() : normalizeUrl(url.text);
-    final sUser = user.text.trim();
+    final sUser = type == 'stalker' ? normalizeMac(user.text) : user.text.trim();
     final sPass = pass.text.trim();
     final sEpg = normalizeUrl(epg.text);
     final sUa = ua.text.trim();
@@ -405,6 +434,32 @@ class SettingsView extends StatelessWidget {
                 onTap: () => _addProfile(context),
               ),
             ]),
+          ),
+          const SizedBox(height: 14),
+          Card(
+            child: ListTile(
+              leading: const Icon(Icons.router_rounded, color: kGold),
+              title: Text('Cihaz MAC Adresi: ${s.deviceMac}', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+              subtitle: const Text('MAC / Stalker (Ministra) sağlayıcınıza bu adresi verip aşağıdan "MAC / Stalker" kaynağı ekleyin.'),
+              trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                  icon: const Icon(Icons.copy_rounded, color: kCyan),
+                  tooltip: 'MAC adresini kopyala',
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: s.deviceMac));
+                    if (context.mounted) _snack(context, 'MAC adresi kopyalandı: ${s.deviceMac}');
+                  },
+                ),
+                IconButton(
+                  icon: const Icon(Icons.refresh_rounded),
+                  tooltip: 'Yeni MAC üret',
+                  onPressed: () async {
+                    await s.regenerateDeviceMac();
+                    if (context.mounted) _snack(context, 'Yeni MAC üretildi: ${s.deviceMac}');
+                  },
+                ),
+              ]),
+            ),
           ),
           const SizedBox(height: 16),
           Row(children: [

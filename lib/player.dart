@@ -62,7 +62,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (h != null && h.pos > 10 && (h.dur == 0 || h.pos < h.dur * 0.95)) start = Duration(seconds: h.pos);
     }
     if (!mounted) return;
-    final url = overrideUrl ?? _cur.url;
+    final rawUrl = overrideUrl ?? _cur.url;
+    String url = rawUrl;
+    if (rawUrl.startsWith('stalker://') || rawUrl.startsWith('stalker_vod://')) {
+      try {
+        url = await widget.state.resolvePlayUrl(rawUrl);
+      } catch (e) {
+        if (mounted) setState(() => _error = 'MAC Portal bağlantı hatası: $e');
+        return;
+      }
+    }
+    if (!mounted) return;
     await player.open(Media(url, start: start, httpHeaders: {'User-Agent': _cur.userAgent}));
     _saveTimer?.cancel();
     if (!_cur.isLive) {

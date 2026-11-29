@@ -67,6 +67,183 @@ InputDecoration searchDecoration(String hint) => InputDecoration(
       contentPadding: EdgeInsets.zero,
     );
 
+/// Geniş ekranda (Windows / tablet) aşağı-yukarı kaydırılabilir, sürükleyerek genişletilip daraltılabilir kategori paneli.
+class _CategorySidebar extends StatefulWidget {
+  final String title;
+  final List<({String id, String label, bool isCustom})> entries;
+  final String selectedId;
+  final bool selectedIsCustom;
+  final void Function(String id, bool isCustom) onSelect;
+
+  const _CategorySidebar({
+    required this.title,
+    required this.entries,
+    required this.selectedId,
+    required this.selectedIsCustom,
+    required this.onSelect,
+  });
+
+  @override
+  State<_CategorySidebar> createState() => _CategorySidebarState();
+}
+
+class _CategorySidebarState extends State<_CategorySidebar> {
+  final ScrollController _sc = ScrollController();
+  double _width = 232;
+  bool _collapsed = false;
+  String _filter = '';
+
+  @override
+  void dispose() {
+    _sc.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_collapsed) {
+      return Container(
+        width: 44,
+        decoration: const BoxDecoration(
+          color: kPanel,
+          border: Border(right: BorderSide(color: kBorder)),
+        ),
+        child: Column(children: [
+          const SizedBox(height: 8),
+          IconButton(
+            tooltip: 'Kategorileri genişlet',
+            icon: const Icon(Icons.chevron_right_rounded, color: kCyan),
+            onPressed: () => setState(() => _collapsed = false),
+          ),
+          const SizedBox(height: 8),
+          const RotatedBox(
+            quarterTurns: 3,
+            child: Text('KATEGORİLER', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+          ),
+        ]),
+      );
+    }
+
+    final q = _filter.trim().toLowerCase();
+    final filtered = q.isEmpty
+        ? widget.entries
+        : [for (final e in widget.entries) if (e.id.isEmpty || e.label.toLowerCase().contains(q)) e];
+
+    return Row(mainAxisSize: MainAxisSize.min, children: [
+      Container(
+        width: _width,
+        color: kPanel,
+        child: Column(children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(12, 10, 6, 6),
+            child: Row(children: [
+              Expanded(
+                child: Text(
+                  '${widget.title} (${widget.entries.length - 1})',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: kTextMuted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+                ),
+              ),
+              IconButton(
+                visualDensity: VisualDensity.compact,
+                tooltip: 'Kategorileri daralt',
+                icon: const Icon(Icons.chevron_left_rounded, size: 20, color: kTextSoft),
+                onPressed: () => setState(() => _collapsed = true),
+              ),
+            ]),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
+            child: SizedBox(
+              height: 34,
+              child: TextField(
+                style: const TextStyle(fontSize: 12.5),
+                decoration: InputDecoration(
+                  prefixIcon: const Icon(Icons.filter_list_rounded, size: 16, color: kTextMuted),
+                  hintText: 'Kategori filtrele…',
+                  hintStyle: const TextStyle(fontSize: 12, color: kTextMuted),
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
+                  filled: true,
+                  fillColor: kSurface2,
+                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kBorderSoft)),
+                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kBorderSoft)),
+                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kCyan)),
+                ),
+                onChanged: (v) => setState(() => _filter = v),
+              ),
+            ),
+          ),
+          const Divider(height: 1),
+          Expanded(
+            child: Scrollbar(
+              controller: _sc,
+              thumbVisibility: true,
+              child: ListView.builder(
+                controller: _sc,
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+                itemCount: filtered.length,
+                itemBuilder: (_, i) {
+                  final e = filtered[i];
+                  final sel = e.id == widget.selectedId && e.isCustom == widget.selectedIsCustom;
+                  return Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 1.5),
+                    child: InkWell(
+                      borderRadius: BorderRadius.circular(9),
+                      onTap: () => widget.onSelect(e.id, e.isCustom),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: sel ? kCyan.withValues(alpha: 0.16) : Colors.transparent,
+                          borderRadius: BorderRadius.circular(9),
+                          border: Border.all(color: sel ? kCyan.withValues(alpha: 0.55) : Colors.transparent),
+                        ),
+                        child: Row(children: [
+                          if (e.isCustom) ...[
+                            const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
+                            const SizedBox(width: 6),
+                          ],
+                          Expanded(
+                            child: Text(
+                              e.label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12.5,
+                                color: sel ? kText : kTextSoft,
+                                fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ),
+          ),
+        ]),
+      ),
+      // Sürüklenebilir genişlik tutamacı
+      MouseRegion(
+        cursor: SystemMouseCursors.resizeColumn,
+        child: GestureDetector(
+          behavior: HitTestBehavior.translucent,
+          onHorizontalDragUpdate: (d) {
+            setState(() => _width = (_width + d.delta.dx).clamp(160.0, 420.0));
+          },
+          child: Container(
+            width: 6,
+            color: Colors.transparent,
+            child: Center(child: Container(width: 1, color: kBorder)),
+          ),
+        ),
+      ),
+    ]);
+  }
+}
+
 // ===================== Canlı Kanallar / Mobil Rehber / Favoriler =====================
 class ChannelsView extends StatefulWidget {
   final AppState state;
@@ -305,7 +482,9 @@ class _ChannelsViewState extends State<ChannelsView> {
   @override
   Widget build(BuildContext context) {
     if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
-    return Column(children: [
+    final wideCats = MediaQuery.of(context).size.width >= 800;
+
+    final mainCol = Column(children: [
       if (s.error != null)
         Padding(
           padding: const EdgeInsets.all(12),
@@ -314,7 +493,7 @@ class _ChannelsViewState extends State<ChannelsView> {
       if (widget.mode == ViewMode.guide && s.epgStatus.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(s.epgStatus, style: Theme.of(context).textTheme.bodySmall)),
       Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 4),
+        padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
         child: Row(children: [
           Expanded(
             child: TextField(
@@ -342,50 +521,51 @@ class _ChannelsViewState extends State<ChannelsView> {
           ],
         ]),
       ),
-      SizedBox(
-        height: 50,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-            child: ChoiceChip(
-              label: const Text('Tümü'),
-              selected: group.isEmpty && customGroupId.isEmpty,
-              onSelected: (_) {
-                group = '';
-                customGroupId = '';
-                _filterChanged();
-              },
-            ),
-          ),
-          for (final cg in customGroups)
+      if (!wideCats)
+        SizedBox(
+          height: 50,
+          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
               child: ChoiceChip(
-                avatar: const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
-                label: Text('${cg.name} (${cg.count})'),
-                selected: customGroupId == cg.id,
+                label: const Text('Tümü'),
+                selected: group.isEmpty && customGroupId.isEmpty,
                 onSelected: (_) {
-                  customGroupId = cg.id;
                   group = '';
-                  _filterChanged();
-                },
-              ),
-            ),
-          for (final g in groups)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-              child: ChoiceChip(
-                label: Text(g),
-                selected: group == g && customGroupId.isEmpty,
-                onSelected: (_) {
-                  group = g;
                   customGroupId = '';
                   _filterChanged();
                 },
               ),
             ),
-        ]),
-      ),
+            for (final cg in customGroups)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: ChoiceChip(
+                  avatar: const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
+                  label: Text('${cg.name} (${cg.count})'),
+                  selected: customGroupId == cg.id,
+                  onSelected: (_) {
+                    customGroupId = cg.id;
+                    group = '';
+                    _filterChanged();
+                  },
+                ),
+              ),
+            for (final g in groups)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                child: ChoiceChip(
+                  label: Text(g),
+                  selected: group == g && customGroupId.isEmpty,
+                  onSelected: (_) {
+                    group = g;
+                    customGroupId = '';
+                    _filterChanged();
+                  },
+                ),
+              ),
+          ]),
+        ),
       Expanded(
         child: items.isEmpty && !busy
             ? const Center(child: Text('Gösterilecek kanal yok.'))
@@ -430,6 +610,32 @@ class _ChannelsViewState extends State<ChannelsView> {
                 },
               ),
       ),
+    ]);
+
+    if (!wideCats) return mainCol;
+    final entries = <({String id, String label, bool isCustom})>[
+      (id: '', label: 'Tümü', isCustom: false),
+      for (final cg in customGroups) (id: cg.id, label: '${cg.name} (${cg.count})', isCustom: true),
+      for (final g in groups) (id: g, label: g, isCustom: false),
+    ];
+    return Row(children: [
+      _CategorySidebar(
+        title: 'KATEGORİLER',
+        entries: entries,
+        selectedId: customGroupId.isNotEmpty ? customGroupId : group,
+        selectedIsCustom: customGroupId.isNotEmpty,
+        onSelect: (id, isCustom) {
+          if (isCustom) {
+            customGroupId = id;
+            group = '';
+          } else {
+            group = id;
+            customGroupId = '';
+          }
+          _filterChanged();
+        },
+      ),
+      Expanded(child: mainCol),
     ]);
   }
 }
@@ -778,14 +984,16 @@ class _VodViewState extends State<VodView> {
   @override
   Widget build(BuildContext context) {
     if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
-    final wide = MediaQuery.of(context).size.width >= 1020 && !widget.watchOnly;
+    final w = MediaQuery.of(context).size.width;
+    final wideCats = w >= 800 && !widget.watchOnly;
+    final wide = w >= 1020 && !widget.watchOnly;
 
     final gridArea = Column(children: [
       if (s.vodStatus.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(s.vodStatus, style: Theme.of(context).textTheme.bodySmall)),
       if (!widget.watchOnly) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
           child: Row(children: [
             Expanded(
               child: TextField(
@@ -815,23 +1023,24 @@ class _VodViewState extends State<VodView> {
             ),
           ]),
         ),
-        SizedBox(
-          height: 50,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-            for (final c in ['', ...cats])
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                child: ChoiceChip(
-                  label: Text(c.isEmpty ? 'Tümü' : c),
-                  selected: cat == c,
-                  onSelected: (_) {
-                    cat = c;
-                    _filterChanged();
-                  },
+        if (!wideCats)
+          SizedBox(
+            height: 50,
+            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+              for (final c in ['', ...cats])
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  child: ChoiceChip(
+                    label: Text(c.isEmpty ? 'Tümü' : c),
+                    selected: cat == c,
+                    onSelected: (_) {
+                      cat = c;
+                      _filterChanged();
+                    },
+                  ),
                 ),
-              ),
-          ]),
-        ),
+            ]),
+          ),
       ],
       Expanded(
         child: items.isEmpty && !busy
@@ -840,7 +1049,7 @@ class _VodViewState extends State<VodView> {
                   padding: const EdgeInsets.all(24),
                   child: Text(widget.watchOnly
                       ? 'İzleme listeniz boş. Bir filmde yer imi simgesine dokunun.'
-                      : 'Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin kaynaklarından gelir.'),
+                      : 'Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
                 ),
               )
             : GridView.builder(
@@ -859,10 +1068,24 @@ class _VodViewState extends State<VodView> {
       ),
     ]);
 
-    if (!wide) return gridArea;
+    if (!wideCats) return gridArea;
+    final entries = <({String id, String label, bool isCustom})>[
+      (id: '', label: 'Tümü', isCustom: false),
+      for (final c in cats) (id: c, label: c, isCustom: false),
+    ];
     return Row(children: [
+      _CategorySidebar(
+        title: 'KATEGORİLER',
+        entries: entries,
+        selectedId: cat,
+        selectedIsCustom: false,
+        onSelect: (id, _) {
+          cat = id;
+          _filterChanged();
+        },
+      ),
       Expanded(child: gridArea),
-      if (_selected != null) _inspectorPanel(_selected!),
+      if (wide && _selected != null) _inspectorPanel(_selected!),
     ]);
   }
 }
