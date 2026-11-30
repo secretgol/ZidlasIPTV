@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.4.1
+### Düzeltmeler
+- **Tekrar Dene & Yeniden Bağlanma ExoPlayer Sıfırlaması:** Anlık bağlantı kesintisi sonrası **`Tekrar dene`** veya otomatik yeniden bağlanma artık `libmpv`'de takılı kalmadan doğrudan **ExoPlayer** ile yeniden bağlanır.
+- **Arka Plana Alınınca Soket Serbest Bırakma:** Başka uygulamaya veya TV ana ekranına geçildiğinde canlı yayın bağlantısı anında serbest bırakılır (tek bağlantılı IPTV hatlarında çakışmayı önler), geri dönüldüğünde otomatik devam eder.
+- **Anlaşılır Türkçe Bağlantı Hatası Mesajı:** Teknik `Failed to open` yerine anlaşılır Türkçe yönlendirme gösterilir.
+
 ## v1.4.0
 ### Büyük Arayüz, Oynatıcı & Yerel Ağ QR Güncellemesi
 - **Yeni Varsayılan `Zümrüt Gece` Teması + 4 Tema Seçici:** İnce `60dp` sol ikon şeridi, üstte arama hapı + canlı saat/tarih ve canlı sayılarla **5 renkli degrade kart** (*Canlı TV, Filmler, Diziler, Favoriler, Listem*). Ayarlar'dan *Zümrüt Gece*, *Crimson Cinema*, *Midnight Indigo* ve orijinal *Obsidian Cyan* arasında anında geçiş yapılabilir.

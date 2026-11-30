@@ -29,7 +29,7 @@ class PlayerScreen extends StatefulWidget {
   State<PlayerScreen> createState() => _PlayerScreenState();
 }
 
-class _PlayerScreenState extends State<PlayerScreen> {
+class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver {
   Player? _mpv;
   VideoController? _mpvCtrl;
   VideoPlayerController? _exo;
@@ -71,12 +71,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
           return;
         }
       }
-      if (mounted) setState(() => _error = sanitizeError(e));
+      if (mounted) setState(() => _error = _friendlyError(e));
       if (_cur.isLive && _reconnectAttempts < 15) {
         _reconnectTimer?.cancel();
         _reconnectAttempts++;
         _reconnectTimer = Timer(const Duration(seconds: 4), () {
-          if (mounted && _error != null) _start();
+          if (mounted && _error != null && !_pausedByLifecycle) _retryFromStart();
         });
       }
     });
@@ -140,6 +140,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _showChannelDrawer = false;
   bool _showZapOsd = false;
   bool _triedTsFallback = false;
+  bool _pausedByLifecycle = false;
   int _reconnectAttempts = 0;
 
   static const _langNames = {
@@ -184,13 +185,44 @@ class _PlayerScreenState extends State<PlayerScreen> {
     'und': 'Belirsiz',
   };
 
+  String _friendlyError(Object e) {
+    final s = sanitizeError(e);
+    if (s.toLowerCase().contains('failed to open')) {
+      return 'Yayın sunucusu bağlantıyı kabul etmedi (aynı hat başka cihazda açık olabilir veya kanal geçici kapalı).';
+    }
+    return s;
+  }
+
+  void _retryFromStart() {
+    _exoFailed = false;
+    _triedTsFallback = false;
+    _start();
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _cur = widget.item;
     _zapIdx = widget.item.zapIndex;
     _bumpHud();
     _start();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.hidden) {
+      if (!_pausedByLifecycle) {
+        _pausedByLifecycle = true;
+        _reconnectTimer?.cancel();
+        _save();
+        unawaited(_disposeExo());
+        _mpv?.stop();
+      }
+    } else if (state == AppLifecycleState.resumed && _pausedByLifecycle) {
+      _pausedByLifecycle = false;
+      _retryFromStart();
+    }
   }
 
   void _bumpHud({bool focusControls = false}) {
@@ -667,6 +699,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _errSub?.cancel();
     _playSub?.cancel();
     _posSub?.cancel();
@@ -1463,7 +1496,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             backgroundColor: kPanel,
                             content: Text('Yayın hatası: $_error', maxLines: 2, overflow: TextOverflow.ellipsis),
                             actions: [
-                              TextButton(onPressed: _start, child: const Text('Tekrar dene', style: TextStyle(color: kCyan))),
+                              TextButton(onPressed: _retryFromStart, child: const Text('Tekrar dene', style: TextStyle(color: kCyan))),
                               TextButton(onPressed: () => setState(() => _error = null), child: const Text('Kapat')),
                             ],
                           ),
