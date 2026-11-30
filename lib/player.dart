@@ -11,10 +11,11 @@ import 'util.dart';
 import 'views.dart';
 
 /// Zıdlas IPTV tam ekran oynatıcı:
-/// - Otomatik gizlenen üst HUD bar + TV kumanda uyumu (çift geri hatası yok)
+/// - Sade üst başlık barı + tam donanımlı alt kontrol barı (Oynat/Durdur, ±10sn, sahne kaydırma çubuğu,
+///   Ses/Dil seçici, Altyazı + Boyut + Senkron, Hız, En-Boy, Ayarlar)
+/// - Otomatik Türkçe ses/altyazı önceliği (alang/slang) ve okunaklı Türkçe dil adları
 /// - Yayın izlerken çıkmadan sol yanda açılan Hızlı Kanal Listesi (Sol tuşu veya Kanallar butonu)
-/// - Kanal zap (Yukarı/Aşağı / CH+ / CH-) + kısa OSD bilgi kartı
-/// - Kalite varyant seçici, ±10sn sarma, uyku zamanlayıcı, ses/altyazı, canlı kayıt
+/// - TV kumanda uyumu (D-pad ile alt bar gezinme, çift geri hatası yok)
 class PlayerScreen extends StatefulWidget {
   final AppState state;
   final PlayItem item;
@@ -27,6 +28,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   late final Player player = Player();
   late final VideoController controller = VideoController(player);
   final FocusNode _focus = FocusNode();
+  final FocusNode _playBtnFocus = FocusNode();
 
   late PlayItem _cur;
   late int _zapIdx;
@@ -34,19 +36,73 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   StreamSubscription<String>? _errSub;
   StreamSubscription<bool>? _playSub;
+  StreamSubscription<Duration>? _posSub;
+  StreamSubscription<Duration>? _durSub;
+  StreamSubscription<Tracks>? _tracksSub;
+  StreamSubscription<Track>? _trackSub;
+
   Timer? _saveTimer;
   Timer? _sleepTimer;
   Timer? _hudTimer;
   Timer? _osdTimer;
 
+  bool _playing = true;
+  Duration _pos = Duration.zero;
+  Duration _dur = Duration.zero;
+  double? _dragPosSec;
+
   int _sleepMinutes = 0;
   double _rate = 1.0;
+  double _subScale = 1.0;
+  double _subDelay = 0.0;
   BoxFit _fit = BoxFit.contain;
   String? _error;
 
   bool _hudVisible = true;
   bool _showChannelDrawer = false;
   bool _showZapOsd = false;
+
+  static const _langNames = {
+    'tur': 'Türkçe',
+    'tr': 'Türkçe',
+    'eng': 'İngilizce',
+    'en': 'İngilizce',
+    'deu': 'Almanca',
+    'ger': 'Almanca',
+    'de': 'Almanca',
+    'fra': 'Fransızca',
+    'fre': 'Fransızca',
+    'fr': 'Fransızca',
+    'spa': 'İspanyolca',
+    'es': 'İspanyolca',
+    'ita': 'İtalyanca',
+    'it': 'İtalyanca',
+    'rus': 'Rusça',
+    'ru': 'Rusça',
+    'ara': 'Arapça',
+    'ar': 'Arapça',
+    'por': 'Portekizce',
+    'pt': 'Portekizce',
+    'jpn': 'Japonca',
+    'ja': 'Japonca',
+    'kor': 'Korece',
+    'ko': 'Korece',
+    'zho': 'Çince',
+    'chi': 'Çince',
+    'zh': 'Çince',
+    'nld': 'Felemenkçe',
+    'dut': 'Felemenkçe',
+    'nl': 'Felemenkçe',
+    'pol': 'Lehçe',
+    'pl': 'Lehçe',
+    'hin': 'Hintçe',
+    'hi': 'Hintçe',
+    'kur': 'Kürtçe',
+    'ku': 'Kürtçe',
+    'aze': 'Azerice',
+    'az': 'Azerice',
+    'und': 'Belirsiz',
+  };
 
   @override
   void initState() {
@@ -59,18 +115,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (mounted) setState(() => _error = sanitizeError(e));
     });
     _playSub = player.stream.playing.listen((isPlaying) {
-      if (isPlaying && _error != null && mounted) setState(() => _error = null);
+      if (!mounted) return;
+      setState(() {
+        _playing = isPlaying;
+        if (isPlaying && _error != null) _error = null;
+      });
+    });
+    _posSub = player.stream.position.listen((d) {
+      if (mounted && _dragPosSec == null) setState(() => _pos = d);
+    });
+    _durSub = player.stream.duration.listen((d) {
+      if (mounted) setState(() => _dur = d);
+    });
+    _tracksSub = player.stream.tracks.listen((_) {
+      if (mounted) setState(() {});
+    });
+    _trackSub = player.stream.track.listen((_) {
+      if (mounted) setState(() {});
     });
     _bumpHud();
     _start();
   }
 
-  void _bumpHud() {
+  void _bumpHud({bool focusControls = false}) {
     _hudTimer?.cancel();
     if (!_hudVisible && mounted) setState(() => _hudVisible = true);
-    _hudTimer = Timer(const Duration(seconds: 4), () {
-      if (mounted && !_showChannelDrawer && _error == null) {
+    if (focusControls) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && _hudVisible) _playBtnFocus.requestFocus();
+      });
+    }
+    _hudTimer = Timer(const Duration(seconds: 5), () {
+      if (mounted && !_showChannelDrawer && _error == null && _dragPosSec == null) {
         setState(() => _hudVisible = false);
+        _focus.requestFocus();
       }
     });
   }
@@ -90,6 +168,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await native.setProperty('tls-verify', 'no');
       await native.setProperty('network-timeout', '30');
       await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+      await native.setProperty('alang', 'tur,tr,eng,en');
+      await native.setProperty('slang', 'tur,tr,eng,en');
+      await native.setProperty('sub-scale', _subScale.toStringAsFixed(2));
+      await native.setProperty('sub-delay', _subDelay.toStringAsFixed(2));
+    }
+  }
+
+  Future<void> _setMpvProp(String key, String value) async {
+    final native = player.platform;
+    if (native is NativePlayer) {
+      await native.setProperty(key, value);
     }
   }
 
@@ -171,7 +260,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void _seekBy(int sec) {
     if (_cur.isLive) return;
     final target = player.state.position + Duration(seconds: sec);
-    player.seek(target.isNegative ? Duration.zero : target);
+    final clamped = target.isNegative
+        ? Duration.zero
+        : (_dur > Duration.zero && target > _dur ? _dur : target);
+    player.seek(clamped);
+    _bumpHud();
   }
 
   void _toggleFit() {
@@ -182,6 +275,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         _ => BoxFit.contain,
       };
     });
+    _bumpHud();
   }
 
   void _setSleepTimer(int mins) {
@@ -209,6 +303,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kayıt başladı: ${_cur.title}')));
     }
     setState(() {});
+    _bumpHud();
   }
 
   Future<void> _addExternalSubtitle() async {
@@ -238,29 +333,176 @@ class _PlayerScreenState extends State<PlayerScreen> {
   void dispose() {
     _errSub?.cancel();
     _playSub?.cancel();
+    _posSub?.cancel();
+    _durSub?.cancel();
+    _tracksSub?.cancel();
+    _trackSub?.cancel();
     _saveTimer?.cancel();
     _sleepTimer?.cancel();
     _hudTimer?.cancel();
     _osdTimer?.cancel();
     _focus.dispose();
+    _playBtnFocus.dispose();
     _save();
     player.dispose();
     super.dispose();
   }
 
+  String _langLabel(String? lang) {
+    if (lang == null || lang.trim().isEmpty) return '';
+    final key = lang.trim().toLowerCase();
+    return _langNames[key] ?? lang.toUpperCase();
+  }
+
   String _name(String? title, String? lang, String id) {
     if (id == 'auto') return 'Otomatik';
     if (id == 'no') return 'Kapalı';
-    final label = [if (title != null && title.isNotEmpty) title, if (lang != null && lang.isNotEmpty) lang].join(' · ');
-    return label.isEmpty ? 'Parça $id' : label;
+    final l = _langLabel(lang);
+    final t = (title ?? '').trim();
+    if (t.isNotEmpty && l.isNotEmpty && !t.toLowerCase().contains(l.toLowerCase())) {
+      return '$l · $t';
+    }
+    if (l.isNotEmpty) return l;
+    if (t.isNotEmpty) return t;
+    return 'Parça $id';
+  }
+
+  void _showAudioSheet() {
+    _bumpHud();
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => StreamBuilder<Tracks>(
+        stream: player.stream.tracks,
+        initialData: player.state.tracks,
+        builder: (ctx, snap) {
+          final tracks = snap.data?.audio ?? player.state.tracks.audio;
+          final cur = player.state.track.audio;
+          return ListView(
+            shrinkWrap: true,
+            padding: const EdgeInsets.only(bottom: 24),
+            children: [
+              const ListTile(
+                leading: Icon(Icons.audiotrack_rounded, color: kCyan),
+                title: Text('Ses Dili / Ses Parçaları', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
+              ),
+              const Divider(height: 1),
+              for (final a in tracks)
+                ListTile(
+                  title: Text(_name(a.title, a.language, a.id)),
+                  trailing: a == cur ? const Icon(Icons.check_rounded, color: kCyan) : null,
+                  onTap: () {
+                    player.setAudioTrack(a);
+                    Navigator.pop(ctx);
+                  },
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  void _showSubtitleSheet() {
+    _bumpHud();
+    showModalBottomSheet(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheet) => StreamBuilder<Tracks>(
+          stream: player.stream.tracks,
+          initialData: player.state.tracks,
+          builder: (ctx, snap) {
+            final tracks = snap.data?.subtitle ?? player.state.tracks.subtitle;
+            final cur = player.state.track.subtitle;
+            return ListView(
+              shrinkWrap: true,
+              padding: const EdgeInsets.only(bottom: 24),
+              children: [
+                const ListTile(
+                  leading: Icon(Icons.subtitles_rounded, color: kCyan),
+                  title: Text('Altyazı Seçimi', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
+                ),
+                const Divider(height: 1),
+                for (final s in tracks)
+                  ListTile(
+                    title: Text(_name(s.title, s.language, s.id)),
+                    trailing: s == cur ? const Icon(Icons.check_rounded, color: kCyan) : null,
+                    onTap: () {
+                      player.setSubtitleTrack(s);
+                      Navigator.pop(ctx);
+                    },
+                  ),
+                ListTile(
+                  leading: const Icon(Icons.link, color: kGold),
+                  title: const Text('Harici altyazı URL ekle (.srt / .vtt)'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _addExternalSubtitle();
+                  },
+                ),
+                const Divider(),
+                const ListTile(title: Text('Altyazı Boyutu', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan, fontSize: 13.5))),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: Wrap(spacing: 8, children: [
+                    for (final opt in [(0.75, 'Küçük'), (1.0, 'Normal'), (1.35, 'Büyük'), (1.65, 'Çok Büyük')])
+                      ChoiceChip(
+                        label: Text(opt.$2),
+                        selected: (_subScale - opt.$1).abs() < 0.05,
+                        onSelected: (_) async {
+                          setState(() => _subScale = opt.$1);
+                          setSheet(() {});
+                          await _setMpvProp('sub-scale', opt.$1.toStringAsFixed(2));
+                        },
+                      ),
+                  ]),
+                ),
+                const SizedBox(height: 8),
+                ListTile(
+                  title: Text('Altyazı Senkronu: ${_subDelay >= 0 ? '+${_subDelay.toStringAsFixed(1)}' : _subDelay.toStringAsFixed(1)} sn',
+                      style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
+                  trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                    IconButton(
+                      icon: const Icon(Icons.remove_circle_outline, color: kCyan),
+                      tooltip: '-0.5 sn',
+                      onPressed: () async {
+                        setState(() => _subDelay -= 0.5);
+                        setSheet(() {});
+                        await _setMpvProp('sub-delay', _subDelay.toStringAsFixed(2));
+                      },
+                    ),
+                    TextButton(
+                      onPressed: () async {
+                        setState(() => _subDelay = 0.0);
+                        setSheet(() {});
+                        await _setMpvProp('sub-delay', '0.00');
+                      },
+                      child: const Text('Sıfırla'),
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.add_circle_outline, color: kCyan),
+                      tooltip: '+0.5 sn',
+                      onPressed: () async {
+                        setState(() => _subDelay += 0.5);
+                        setSheet(() {});
+                        await _setMpvProp('sub-delay', _subDelay.toStringAsFixed(2));
+                      },
+                    ),
+                  ]),
+                ),
+              ],
+            );
+          },
+        ),
+      ),
+    );
   }
 
   void _showOptionsSheet() {
-    final t = player.state.tracks;
-    final cur = player.state.track;
+    _bumpHud();
     showModalBottomSheet(
       context: context,
       builder: (ctx) => ListView(
+        shrinkWrap: true,
         padding: const EdgeInsets.only(bottom: 24),
         children: [
           if (_cur.variants.length > 1) ...[
@@ -281,32 +523,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
             ),
             const Divider(),
           ],
-          const ListTile(title: Text('Ses Parçaları', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan))),
-          for (final a in t.audio)
-            ListTile(
-              title: Text(_name(a.title, a.language, a.id)),
-              trailing: a == cur.audio ? const Icon(Icons.check, color: kCyan) : null,
-              onTap: () {
-                player.setAudioTrack(a);
-                Navigator.pop(ctx);
-              },
-            ),
-          const ListTile(title: Text('Altyazılar', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan))),
-          for (final s in t.subtitle)
-            ListTile(
-              title: Text(_name(s.title, s.language, s.id)),
-              trailing: s == cur.subtitle ? const Icon(Icons.check, color: kCyan) : null,
-              onTap: () {
-                player.setSubtitleTrack(s);
-                Navigator.pop(ctx);
-              },
-            ),
           ListTile(
-            leading: const Icon(Icons.link, color: kGold),
-            title: const Text('Harici altyazı URL ekle (.srt / .vtt)'),
+            leading: const Icon(Icons.audiotrack_rounded, color: kCyan),
+            title: const Text('Ses Dili / Ses Parçaları'),
+            trailing: const Icon(Icons.chevron_right),
             onTap: () {
               Navigator.pop(ctx);
-              _addExternalSubtitle();
+              _showAudioSheet();
+            },
+          ),
+          ListTile(
+            leading: const Icon(Icons.subtitles_rounded, color: kCyan),
+            title: const Text('Altyazılar & Boyut / Senkron'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () {
+              Navigator.pop(ctx);
+              _showSubtitleSheet();
             },
           ),
           const Divider(),
@@ -353,7 +585,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (ev is! KeyDownEvent) return KeyEventResult.ignored;
     final k = ev.logicalKey;
 
-    // Kanal çekmecesi açıkken D-pad tuşlarını çekmeceye bırak, Sağ tuşuyla kapat
     if (_showChannelDrawer) {
       if (k == LogicalKeyboardKey.arrowRight) {
         setState(() => _showChannelDrawer = false);
@@ -363,13 +594,38 @@ class _PlayerScreenState extends State<PlayerScreen> {
       return KeyEventResult.ignored;
     }
 
+    // Alt bardaki bir düğmede odak varsa D-pad gezinmesini ve OK'i düğmelere bırak
+    final onCanvas = _focus.hasPrimaryFocus;
+
     if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.mediaPlayPause) {
       player.playOrPause();
       _bumpHud();
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) {
+    } else if (k == LogicalKeyboardKey.mediaFastForward) {
+      _seekBy(10);
+      return KeyEventResult.handled;
+    } else if (k == LogicalKeyboardKey.mediaRewind) {
+      _seekBy(-10);
+      return KeyEventResult.handled;
+    } else if (k == LogicalKeyboardKey.keyM || k == LogicalKeyboardKey.audioVolumeMute) {
+      player.setVolume(player.state.volume > 0 ? 0 : 100);
+      return KeyEventResult.handled;
+    } else if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.info) {
+      _showOptionsSheet();
+      return KeyEventResult.handled;
+    } else if (k == LogicalKeyboardKey.escape) {
+      Navigator.maybePop(context);
+      return KeyEventResult.handled;
+    }
+
+    if (!onCanvas) {
+      _bumpHud();
+      return KeyEventResult.ignored;
+    }
+
+    if (k == LogicalKeyboardKey.select || k == LogicalKeyboardKey.enter) {
       if (!_hudVisible) {
-        _bumpHud();
+        _bumpHud(focusControls: true);
       } else {
         player.playOrPause();
         _bumpHud();
@@ -385,29 +641,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
       _seekBy(-10);
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.arrowRight || k == LogicalKeyboardKey.mediaFastForward) {
+    } else if (k == LogicalKeyboardKey.arrowRight) {
       _seekBy(10);
       return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.mediaRewind) {
-      _seekBy(-10);
+    } else if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.channelUp || k == LogicalKeyboardKey.pageUp) {
+      if (_cur.isLive) {
+        _zap(-1);
+      } else {
+        _bumpHud(focusControls: true);
+      }
       return KeyEventResult.handled;
-    } else if ((k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.channelUp || k == LogicalKeyboardKey.pageUp) &&
-        _cur.isLive) {
-      _zap(-1);
-      return KeyEventResult.handled;
-    } else if ((k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.channelDown || k == LogicalKeyboardKey.pageDown) &&
-        _cur.isLive) {
-      _zap(1);
-      return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.keyM || k == LogicalKeyboardKey.audioVolumeMute) {
-      player.setVolume(player.state.volume > 0 ? 0 : 100);
-      return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.info) {
-      _showOptionsSheet();
-      return KeyEventResult.handled;
-    } else if (k == LogicalKeyboardKey.escape) {
-      // Yalnızca masaüstü ESC; Android TV Geri tuşu PopScope tarafından tek seferde yönetilir
-      Navigator.maybePop(context);
+    } else if (k == LogicalKeyboardKey.arrowDown || k == LogicalKeyboardKey.channelDown || k == LogicalKeyboardKey.pageDown) {
+      if (_cur.isLive) {
+        _zap(1);
+      } else {
+        _bumpHud(focusControls: true);
+      }
       return KeyEventResult.handled;
     }
     return KeyEventResult.ignored;
@@ -498,6 +747,186 @@ class _PlayerScreenState extends State<PlayerScreen> {
     );
   }
 
+  Widget _bottomBar(bool isRec, bool canZap) {
+    final totalSec = _dur.inSeconds.toDouble();
+    final curSec = (_dragPosSec ?? _pos.inSeconds.toDouble()).clamp(0.0, totalSec > 0 ? totalSec : 1.0);
+    final realAudioCount = player.state.tracks.audio.where((a) => a.id != 'auto' && a.id != 'no').length;
+    final realSubCount = player.state.tracks.subtitle.where((s) => s.id != 'auto' && s.id != 'no').length;
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: FocusTraversalGroup(
+        child: Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0x0005060B), Color(0xCC070910), Color(0xF5070910)],
+            ),
+          ),
+          padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+          child: SafeArea(
+            top: false,
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Film / Dizi sahne kaydırma (timeline) çubuğu
+              if (!_cur.isLive)
+                Row(children: [
+                  Text(
+                    formatDuration(curSec.round()),
+                    style: const TextStyle(color: kText, fontSize: 12, fontWeight: FontWeight.w600),
+                  ),
+                  Expanded(
+                    child: SliderTheme(
+                      data: SliderTheme.of(context).copyWith(
+                        trackHeight: 4,
+                        thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 7),
+                        overlayShape: const RoundSliderOverlayShape(overlayRadius: 14),
+                        activeTrackColor: kCyan,
+                        inactiveTrackColor: Colors.white24,
+                        thumbColor: kCyan,
+                      ),
+                      child: Slider(
+                        value: totalSec > 0 ? curSec : 0.0,
+                        max: totalSec > 0 ? totalSec : 1.0,
+                        onChangeStart: (v) {
+                          _hudTimer?.cancel();
+                          setState(() => _dragPosSec = v);
+                        },
+                        onChanged: (v) => setState(() => _dragPosSec = v),
+                        onChangeEnd: (v) {
+                          player.seek(Duration(seconds: v.round()));
+                          setState(() {
+                            _pos = Duration(seconds: v.round());
+                            _dragPosSec = null;
+                          });
+                          _bumpHud();
+                        },
+                      ),
+                    ),
+                  ),
+                  Text(
+                    totalSec > 0 ? formatDuration(totalSec.round()) : '--:--',
+                    style: const TextStyle(color: kTextMuted, fontSize: 12),
+                  ),
+                ]),
+              const SizedBox(height: 4),
+              // Tüm oynatma, dil, altyazı ve ayar kontrolleri alt barda
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                  if (canZap) ...[
+                    IconButton(
+                      icon: Icon(Icons.list_rounded, color: _showChannelDrawer ? kCyan : kText),
+                      tooltip: 'Hızlı Kanal Listesi',
+                      onPressed: () {
+                        setState(() => _showChannelDrawer = !_showChannelDrawer);
+                        _bumpHud();
+                      },
+                    ),
+                    IconButton(
+                      icon: const Icon(Icons.skip_previous_rounded),
+                      tooltip: 'Önceki kanal',
+                      onPressed: () => _zap(-1),
+                    ),
+                  ],
+                  if (!_cur.isLive)
+                    IconButton(
+                      icon: const Icon(Icons.replay_10_rounded, size: 26),
+                      tooltip: '10 sn geri',
+                      onPressed: () => _seekBy(-10),
+                    ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 6),
+                    child: IconButton.filled(
+                      focusNode: _playBtnFocus,
+                      style: IconButton.styleFrom(
+                        backgroundColor: kCyan,
+                        foregroundColor: Colors.black,
+                      ),
+                      icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 28),
+                      tooltip: _playing ? 'Durdur' : 'Oynat',
+                      onPressed: () {
+                        player.playOrPause();
+                        _bumpHud();
+                      },
+                    ),
+                  ),
+                  if (!_cur.isLive)
+                    IconButton(
+                      icon: const Icon(Icons.forward_10_rounded, size: 26),
+                      tooltip: '10 sn ileri',
+                      onPressed: () => _seekBy(10),
+                    ),
+                  if (canZap)
+                    IconButton(
+                      icon: const Icon(Icons.skip_next_rounded),
+                      tooltip: 'Sonraki kanal',
+                      onPressed: () => _zap(1),
+                    ),
+                  const SizedBox(width: 12),
+                  // Ses / Dil Seçici
+                  ActionChip(
+                    avatar: Icon(Icons.audiotrack_rounded, size: 16, color: realAudioCount > 1 ? kGold : kCyan),
+                    label: Text(
+                      realAudioCount > 1 ? 'Dil ($realAudioCount)' : 'Ses / Dil',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: _showAudioSheet,
+                  ),
+                  const SizedBox(width: 6),
+                  // Altyazı Seçici
+                  ActionChip(
+                    avatar: Icon(Icons.subtitles_rounded, size: 16, color: realSubCount > 0 ? kGold : kCyan),
+                    label: Text(
+                      realSubCount > 0 ? 'Altyazı ($realSubCount)' : 'Altyazı',
+                      style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+                    ),
+                    onPressed: _showSubtitleSheet,
+                  ),
+                  if (!_cur.isLive) ...[
+                    const SizedBox(width: 6),
+                    ActionChip(
+                      avatar: const Icon(Icons.speed_rounded, size: 16, color: kCyan),
+                      label: Text('${_rate}x', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                      onPressed: _showOptionsSheet,
+                    ),
+                  ],
+                  if (_cur.variants.length > 1) ...[
+                    const SizedBox(width: 6),
+                    ActionChip(
+                      label: Text(_cur.variants[_variantIdx].label, style: const TextStyle(color: kCyan, fontSize: 12, fontWeight: FontWeight.w700)),
+                      onPressed: _showOptionsSheet,
+                    ),
+                  ],
+                  if (_cur.isLive) ...[
+                    const SizedBox(width: 4),
+                    IconButton(
+                      icon: Icon(isRec ? Icons.stop_circle : Icons.fiber_manual_record, color: isRec ? kLive : kTextSoft),
+                      tooltip: isRec ? 'Kaydı durdur' : 'Canlı kaydet',
+                      onPressed: _toggleRecord,
+                    ),
+                  ],
+                  IconButton(
+                    icon: const Icon(Icons.aspect_ratio_rounded),
+                    tooltip: 'En-boy oranı',
+                    onPressed: _toggleFit,
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.tune_rounded),
+                    tooltip: 'Diğer ayarlar (Uyku / Kalite)',
+                    onPressed: _showOptionsSheet,
+                  ),
+                ]),
+              ),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final isRec = widget.state.media.isRecordingChannel(_cur.title);
@@ -524,9 +953,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
               behavior: HitTestBehavior.translucent,
               onTap: _bumpHud,
               child: Stack(fit: StackFit.expand, children: [
-                Center(child: Video(controller: controller, fit: _fit)),
+                Center(child: Video(controller: controller, fit: _fit, controls: NoVideoControls)),
 
-                // Otomatik gizlenen üst HUD bar
+                // Sade üst başlık barı
                 if (_hudVisible || _error != null)
                   Positioned(
                     top: 0,
@@ -536,13 +965,19 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       bottom: false,
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         Container(
-                          height: 56,
+                          height: 54,
                           padding: const EdgeInsets.symmetric(horizontal: 6),
-                          color: kPanel.withValues(alpha: 0.88),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Color(0xE605060B), Color(0x0005060B)],
+                            ),
+                          ),
                           child: Row(children: [
                             IconButton(
                               icon: const Icon(Icons.arrow_back_rounded),
-                              tooltip: 'Kanal listesine dön',
+                              tooltip: 'Geri dön',
                               onPressed: () => Navigator.pop(context),
                             ),
                             if (_cur.isLive) ...[const LiveBadge(), const SizedBox(width: 10)],
@@ -557,36 +992,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
                                 ],
                               ),
                             ),
-                            if (canZap)
-                              IconButton(
-                                icon: Icon(Icons.list_rounded, color: _showChannelDrawer ? kCyan : kText),
-                                tooltip: 'Hızlı Kanal Listesi (Sol tuş)',
-                                onPressed: () => setState(() => _showChannelDrawer = !_showChannelDrawer),
-                              ),
-                            if (_cur.variants.length > 1)
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 4),
-                                child: ActionChip(
-                                  label: Text(_cur.variants[_variantIdx].label, style: const TextStyle(color: kCyan, fontSize: 11.5, fontWeight: FontWeight.w700)),
-                                  onPressed: _showOptionsSheet,
-                                ),
-                              ),
-                            if (canZap) ...[
-                              IconButton(icon: const Icon(Icons.keyboard_arrow_up_rounded), tooltip: 'Önceki kanal', onPressed: () => _zap(-1)),
-                              IconButton(icon: const Icon(Icons.keyboard_arrow_down_rounded), tooltip: 'Sonraki kanal', onPressed: () => _zap(1)),
-                            ],
-                            if (!_cur.isLive) ...[
-                              IconButton(icon: const Icon(Icons.replay_10_rounded), tooltip: '-10 sn', onPressed: () => _seekBy(-10)),
-                              IconButton(icon: const Icon(Icons.forward_10_rounded), tooltip: '+10 sn', onPressed: () => _seekBy(10)),
-                            ],
-                            if (_cur.isLive)
-                              IconButton(
-                                icon: Icon(isRec ? Icons.stop_circle : Icons.fiber_manual_record, color: isRec ? kLive : kTextSoft),
-                                tooltip: isRec ? 'Kaydı durdur' : 'Canlı kaydet',
-                                onPressed: _toggleRecord,
-                              ),
-                            IconButton(icon: const Icon(Icons.aspect_ratio_rounded), tooltip: 'En-boy oranı', onPressed: _toggleFit),
-                            IconButton(icon: const Icon(Icons.tune_rounded), tooltip: 'Ses / Altyazı / Uyku / Kalite', onPressed: _showOptionsSheet),
                           ]),
                         ),
                         if (_error != null)
@@ -601,6 +1006,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       ]),
                     ),
                   ),
+
+                // Alt kontrol barı (Oynat/Durdur, ±10sn, sahne kaydırma, Ses/Dil, Altyazı, Hız, Ayarlar)
+                if (_hudVisible && !_showChannelDrawer) _bottomBar(isRec, canZap),
 
                 // Hızlı Kanal Çekmecesi (yayın arkada oynarken sol yanda)
                 if (_showChannelDrawer && canZap) _quickChannelDrawer(),

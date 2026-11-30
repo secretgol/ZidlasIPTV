@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.1.3
+### Yenilikler & İyileştirmeler
+- **Yeni Alt Oynatıcı Kontrol Barı:** Oynat/Durdur, `-10 sn` / `+10 sn` ileri-geri sarma, film/dizi **sahne kaydırma (timeline) çubuğu**, **Ses / Dil**, **Altyazı**, Oynatma Hızı, En-Boy Oranı ve Ayarlar artık tek ve şık bir alt kontrol barında toplandı; üst bar sadeleştirildi.
+- **Gelişmiş Ses Dili & Altyazı Seçici:** Okunaklı Türkçe dil adları (`Türkçe`, `İngilizce`, `Almanca`, `Fransızca`, `Rusça` vb.), otomatik Türkçe ses/altyazı önceliği (`alang/slang`), canlı güncellenen parça listesi, **Altyazı Boyutu** (Küçük / Normal / Büyük / Çok Büyük) ve **`±0.5 sn` Altyazı Senkron** ayarı eklendi.
+
 ## v1.1.2
 ### Yenilikler
 - **İlk Kurulumda Hazır Ücretsiz Ulusal Kanallar (TR):** Uygulama ilk kez kurulduğunda açık kaynaklı ve sürekli güncel tutulan ücretsiz Türkiye ulusal TV kanalları (`iptv-org` TR listesi) otomatik olarak yüklenir — kullanıcı ister doğrudan bu kanalları izleyebilir, ister Ayarlar'dan kendi M3U / Xtream / MAC hattını ekleyebilir.

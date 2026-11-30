@@ -1,5 +1,5 @@
-const kAppVersion = '1.1.2';
-const kUa = 'ZidlasIPTV/1.1.2';
+const kAppVersion = '1.1.3';
+const kUa = 'ZidlasIPTV/1.1.3';
 const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 const kGithubRepo = 'secretgol/workflows';
 const kFreeTrSourceId = 'free_tr_national';
