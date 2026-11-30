@@ -10,7 +10,10 @@ const kFreeTrPlaylistUrl = 'https://iptv-org.github.io/iptv/countries/tr.m3u';
 String sanitizeError(Object err) {
   var s = '$err';
   s = s.replaceAll(RegExp(r'https?://[^\s,)"\x27]+', caseSensitive: false), '[sunucu]');
-  s = s.replaceAll(RegExp(r'(username|password|user|pass|token)=[^&\s]+', caseSensitive: false), r'$1=***');
+  s = s.replaceAllMapped(
+    RegExp(r'(username|password|user|pass|token)=[^&\s]+', caseSensitive: false),
+    (m) => '${m.group(1)}=***',
+  );
   return s;
 }
 

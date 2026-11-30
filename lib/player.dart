@@ -61,6 +61,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _hudVisible = true;
   bool _showChannelDrawer = false;
   bool _showZapOsd = false;
+  bool _triedTsFallback = false;
 
   static const _langNames = {
     'tur': 'Türkçe',
@@ -112,6 +113,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _errSub = player.stream.error.listen((e) {
       final low = e.toLowerCase();
       if (e.isEmpty || low.contains('force-seekable') || low.contains('cannot seek')) return;
+      if (_cur.isLive && !_triedTsFallback && _cur.url.toLowerCase().contains('.m3u8') && low.contains('failed to open')) {
+        _triedTsFallback = true;
+        final tsUrl = _cur.url.replaceFirst(RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false), '.ts');
+        _start(overrideUrl: tsUrl);
+        return;
+      }
       if (mounted) setState(() => _error = sanitizeError(e));
     });
     _playSub = player.stream.playing.listen((isPlaying) {
@@ -164,10 +171,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _configureMpv(Player p) async {
     final native = p.platform;
     if (native is NativePlayer) {
+      await native.setProperty('demuxer', 'lavf');
       await native.setProperty('load-unsafe-playlists', 'yes');
       await native.setProperty('tls-verify', 'no');
       await native.setProperty('network-timeout', '30');
-      await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+      await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,allowed_extensions=ALL');
       await native.setProperty('alang', 'tur,tr,eng,en');
       await native.setProperty('slang', 'tur,tr,eng,en');
       await native.setProperty('sub-scale', _subScale.toStringAsFixed(2));
@@ -225,6 +233,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     setState(() {
       _zapIdx = idx;
       _variantIdx = 0;
+      _triedTsFallback = false;
       _showChannelDrawer = false;
       _cur = PlayItem(
         title: c.displayName,

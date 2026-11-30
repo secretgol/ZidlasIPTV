@@ -4,6 +4,7 @@
 ### Yenilikler & İyileştirmeler
 - **Yeni Alt Oynatıcı Kontrol Barı:** Oynat/Durdur, `-10 sn` / `+10 sn` ileri-geri sarma, film/dizi **sahne kaydırma (timeline) çubuğu**, **Ses / Dil**, **Altyazı**, Oynatma Hızı, En-Boy Oranı ve Ayarlar artık tek ve şık bir alt kontrol barında toplandı; üst bar sadeleştirildi.
 - **Gelişmiş Ses Dili & Altyazı Seçici:** Okunaklı Türkçe dil adları (`Türkçe`, `İngilizce`, `Almanca`, `Fransızca`, `Rusça` vb.), otomatik Türkçe ses/altyazı önceliği (`alang/slang`), canlı güncellenen parça listesi, **Altyazı Boyutu** (Küçük / Normal / Büyük / Çok Büyük) ve **`±0.5 sn` Altyazı Senkron** ayarı eklendi.
+- **IPTV HLS `Failed to open /hls/...ts` Hatası Giderildi:** `libmpv` için doğrudan FFmpeg `demuxer=lavf` ve `allowed_extensions=ALL` aktif edildi (göreli `/hls/...` segment yolları artık yerel dosya sanılmaz), ayrıca `.m3u8` açılmazsa otomatik `.ts` yayına geçiş (fallback) eklendi.
 
 ## v1.1.2
 ### Yenilikler
