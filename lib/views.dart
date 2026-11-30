@@ -459,15 +459,26 @@ class ChannelsView extends StatefulWidget {
 class _ChannelsViewState extends State<ChannelsView> {
   final scroll = ScrollController();
   final List<Channel> items = [];
-  List<String> groups = [];
+  List<({String name, int count})> groupCounts = [];
+  Map<String, int> smartCounts = {};
   List<CustomGroup> customGroups = [];
-  String query = '', group = '', customGroupId = '';
-  bool more = true, busy = false;
+  String query = '', group = '', smartGroup = '', customGroupId = '';
+  bool more = true, busy = false, _mobileShowChannels = false;
+  Channel? _focusedChannel;
   int gen = 0, ver = -1, favVer = -1;
   Timer? deb;
 
+  static const _smartDefs = [
+    ('spor', 'Spor'),
+    ('sinema', 'Filmler'),
+    ('belgesel', 'Belgeseller'),
+    ('cocuk', 'Çocuk'),
+    ('haber', 'Haberler'),
+    ('muzik', 'Müzik'),
+  ];
+
   AppState get s => widget.state;
-  bool get favOnly => widget.mode == ViewMode.favorites;
+  bool get favOnly => widget.mode == ViewMode.favorites || smartGroup == 'fav';
 
   @override
   void initState() {
@@ -488,7 +499,7 @@ class _ChannelsViewState extends State<ChannelsView> {
   }
 
   void _onState() {
-    if (ver != s.dataVersion || (favOnly && favVer != s.favVersion)) _reload();
+    if (ver != s.dataVersion || favVer != s.favVersion) _reload();
   }
 
   Future<void> _reload() async {
@@ -500,18 +511,26 @@ class _ChannelsViewState extends State<ChannelsView> {
     busy = false;
     final src = s.active?.id;
     if (src == null) {
-      groups = [];
+      groupCounts = [];
+      smartCounts = {};
       customGroups = [];
       if (mounted) setState(() {});
       return;
     }
-    final g = await Db.groups(src, profile: s.profile.id, favOnly: favOnly, kids: s.profile.kids);
+    final gc = await Db.groupsWithCounts(src, profile: s.profile.id, kids: s.profile.kids);
+    final sc = await Db.smartGroupCounts(src, profile: s.profile.id, kids: s.profile.kids);
     final cg = await Db.customGroups(s.profile.id);
     if (!mounted) return;
-    groups = g;
+    groupCounts = gc;
+    smartCounts = sc;
     customGroups = cg;
-    if (!groups.contains(group)) group = '';
-    if (!customGroups.any((x) => x.id == customGroupId)) customGroupId = '';
+    final visible = [for (final g in groupCounts) if (!s.hiddenCats.contains('live|${g.name}')) g];
+    if (group.isNotEmpty && !visible.any((x) => x.name == group)) group = '';
+    if (customGroupId.isNotEmpty && !customGroups.any((x) => x.id == customGroupId)) customGroupId = '';
+    // Canlı TV'de ilk açılışta "Tümü" yerine ilk kategori seçili gelsin (IPVIO tarzı)
+    if (widget.mode == ViewMode.live && group.isEmpty && smartGroup.isEmpty && customGroupId.isEmpty && visible.isNotEmpty) {
+      group = visible.first.name;
+    }
     await _more();
   }
 
@@ -524,8 +543,9 @@ class _ChannelsViewState extends State<ChannelsView> {
       src: src,
       profile: s.profile.id,
       kids: s.profile.kids,
-      group: group,
-      customGroupId: customGroupId,
+      group: (smartGroup.isNotEmpty || query.trim().isNotEmpty) ? '' : group,
+      smartGroup: (smartGroup == 'all' || smartGroup == 'fav' || query.trim().isNotEmpty) ? '' : smartGroup,
+      customGroupId: query.trim().isNotEmpty ? '' : customGroupId,
       q: query,
       favOnly: favOnly,
       withEpg: widget.mode == ViewMode.guide,
@@ -536,6 +556,7 @@ class _ChannelsViewState extends State<ChannelsView> {
     if (!mounted) return;
     final processed = s.groupVariants && widget.mode == ViewMode.live ? Db.groupVariants(raw) : raw;
     items.addAll(processed);
+    if (_focusedChannel == null && items.isNotEmpty) _focusedChannel = items.first;
     more = raw.length >= Db.pageSize;
     setState(() {});
   }
@@ -543,10 +564,23 @@ class _ChannelsViewState extends State<ChannelsView> {
   void _filterChanged() {
     gen++;
     items.clear();
+    _focusedChannel = null;
     more = true;
     busy = false;
     if (scroll.hasClients) scroll.jumpTo(0);
     _more();
+  }
+
+  String get _currentCategoryLabel {
+    if (smartGroup == 'fav' || widget.mode == ViewMode.favorites) return 'Favoriler';
+    if (smartGroup == 'all') return 'Tüm kanallar';
+    for (final d in _smartDefs) {
+      if (smartGroup == d.$1) return d.$2;
+    }
+    if (customGroupId.isNotEmpty) {
+      return customGroups.where((x) => x.id == customGroupId).firstOrNull?.name ?? 'Özel Grup';
+    }
+    return group.isEmpty ? 'Tüm kanallar' : group;
   }
 
   void _open(Channel c, int idx) {
@@ -742,69 +776,352 @@ class _ChannelsViewState extends State<ChannelsView> {
     ]);
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
-    final visibleGroups = [for (final g in groups) if (!s.hiddenCats.contains('live|$g')) g];
+  Widget _catRow({
+    IconData? icon,
+    Color? iconColor,
+    required String label,
+    int? count,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
     final accent = Theme.of(context).colorScheme.primary;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+      child: StatefulBuilder(builder: (ctx, setLocal) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(10),
+          focusColor: accent.withValues(alpha: 0.22),
+          onFocusChange: (_) => setLocal(() {}),
+          onTap: onTap,
+          child: Builder(builder: (innerCtx) {
+            final focused = Focus.of(innerCtx).hasFocus;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: focused
+                    ? accent.withValues(alpha: 0.24)
+                    : selected
+                        ? Colors.white.withValues(alpha: 0.14)
+                        : Colors.transparent,
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                  color: focused ? accent : Colors.transparent,
+                  width: focused ? 1.8 : 1,
+                ),
+              ),
+              child: Row(children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 17, color: iconColor ?? (selected ? kText : kTextMuted)),
+                  const SizedBox(width: 10),
+                ],
+                Expanded(
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: (selected || focused) ? kText : kTextSoft,
+                      fontWeight: (selected || focused) ? FontWeight.w700 : FontWeight.w500,
+                    ),
+                  ),
+                ),
+                if (count != null)
+                  Text('$count', style: TextStyle(fontSize: 12, color: selected ? kTextSoft : kTextMuted)),
+              ]),
+            );
+          }),
+        );
+      }),
+    );
+  }
 
+  Widget _buildCategoryColumn(List<({String name, int count})> visibleGroups, bool isMobile) {
+    final allNames = [for (final g in groupCounts) g.name];
     return Column(children: [
-      if (s.error != null)
+      if (isMobile)
         Padding(
-          padding: const EdgeInsets.all(12),
-          child: Text(s.error!, style: const TextStyle(color: kLive)),
-        ),
-      if (widget.mode == ViewMode.guide && s.epgStatus.isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text(s.epgStatus, style: Theme.of(context).textTheme.bodySmall)),
-      Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
-        child: Row(children: [
-          Expanded(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
+          padding: const EdgeInsets.fromLTRB(14, 10, 14, 6),
+          child: Row(children: [
+            Expanded(
               child: TextField(
-                decoration: searchDecoration('Kanal ara'),
+                decoration: searchDecoration('Tüm kanallarda ara…'),
                 onChanged: (v) {
                   deb?.cancel();
                   deb = Timer(const Duration(milliseconds: 250), () {
                     query = v;
+                    if (v.trim().isNotEmpty) _mobileShowChannels = true;
                     _filterChanged();
                   });
                 },
               ),
             ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton.icon(
-            style: FilledButton.styleFrom(
-              backgroundColor: group.isNotEmpty ? accent : const Color(0xFFECEFF4),
-              foregroundColor: group.isNotEmpty ? Colors.white : const Color(0xFF111827),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            IconButton(
+              tooltip: 'Kategorileri Gizle / Göster',
+              icon: const Icon(Icons.visibility_off_outlined, size: 20, color: kTextMuted),
+              onPressed: allNames.isEmpty ? null : () => _showCategoryManagerDialog(context, s, 'live', allNames),
             ),
-            icon: const Icon(Icons.grid_view_rounded, size: 16),
-            label: Text(group.isEmpty ? 'Kategoriler (${visibleGroups.length})' : group, overflow: TextOverflow.ellipsis),
-            onPressed: () async {
-              final picked = await _showCategoryPickerDialog(
-                context,
-                title: 'Canlı TV Kategorileri',
-                cats: visibleGroups,
-                selected: group,
-                onManageHidden: groups.isEmpty ? null : () => _showCategoryManagerDialog(context, s, 'live', groups),
-              );
-              if (picked != null && mounted) {
-                group = picked;
+          ]),
+        ),
+      Expanded(
+        child: ListView(
+          padding: const EdgeInsets.symmetric(vertical: 8),
+          children: [
+            _catRow(
+              icon: Icons.star_rounded,
+              iconColor: kGold,
+              label: 'Favoriler',
+              count: smartCounts['fav'] ?? 0,
+              selected: smartGroup == 'fav',
+              onTap: () {
+                smartGroup = 'fav';
+                group = '';
                 customGroupId = '';
+                _mobileShowChannels = true;
                 _filterChanged();
-              }
-            },
+              },
+            ),
+            if (widget.mode == ViewMode.live)
+              _catRow(
+                icon: Icons.add_rounded,
+                iconColor: kTextSoft,
+                label: 'Yeni kanal listesi',
+                selected: false,
+                onTap: _createCustomGroup,
+              ),
+            for (final cg in customGroups)
+              _catRow(
+                icon: Icons.folder_special_rounded,
+                iconColor: kGold,
+                label: cg.name,
+                count: cg.count,
+                selected: customGroupId == cg.id,
+                onTap: () {
+                  customGroupId = cg.id;
+                  smartGroup = '';
+                  group = '';
+                  _mobileShowChannels = true;
+                  _filterChanged();
+                },
+              ),
+            const SizedBox(height: 6),
+            _catRow(
+              label: 'Tüm kanallar',
+              count: smartCounts['all'] ?? 0,
+              selected: smartGroup == 'all',
+              onTap: () {
+                smartGroup = 'all';
+                group = '';
+                customGroupId = '';
+                _mobileShowChannels = true;
+                _filterChanged();
+              },
+            ),
+            for (final d in _smartDefs)
+              if ((smartCounts[d.$1] ?? 0) > 0)
+                _catRow(
+                  icon: Icons.sensors_rounded,
+                  label: d.$2,
+                  count: smartCounts[d.$1],
+                  selected: smartGroup == d.$1,
+                  onTap: () {
+                    smartGroup = d.$1;
+                    group = '';
+                    customGroupId = '';
+                    _mobileShowChannels = true;
+                    _filterChanged();
+                  },
+                ),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              child: Divider(height: 1),
+            ),
+            for (final g in visibleGroups)
+              _catRow(
+                label: g.name,
+                count: g.count,
+                selected: smartGroup.isEmpty && customGroupId.isEmpty && group == g.name,
+                onTap: () {
+                  group = g.name;
+                  smartGroup = '';
+                  customGroupId = '';
+                  _mobileShowChannels = true;
+                  _filterChanged();
+                },
+              ),
+          ],
+        ),
+      ),
+    ]);
+  }
+
+  Widget _buildChannelCard(Channel c, int i) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final panelBg = Theme.of(context).colorScheme.surface;
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      child: StatefulBuilder(builder: (ctx, setLocal) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(14),
+          focusColor: accent.withValues(alpha: 0.22),
+          onFocusChange: (f) {
+            setLocal(() {});
+            if (f && _focusedChannel?.url != c.url && mounted) {
+              setState(() => _focusedChannel = c);
+            }
+          },
+          onTap: () => _open(c, i),
+          onLongPress: widget.mode == ViewMode.live ? () => _channelActions(c) : null,
+          child: Builder(builder: (innerCtx) {
+            final focused = Focus.of(innerCtx).hasFocus;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              decoration: BoxDecoration(
+                color: focused ? accent.withValues(alpha: 0.16) : panelBg,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: focused ? accent : kBorderSoft,
+                  width: focused ? 2 : 1,
+                ),
+              ),
+              child: Row(children: [
+                ChannelLogo(c.logo),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Flexible(
+                        child: Text(
+                          c.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: kText),
+                        ),
+                      ),
+                      if (c.qualityTag.isNotEmpty) ...[
+                        const SizedBox(width: 6),
+                        TagPill(c.qualityTag, color: accent.withValues(alpha: 0.18), textColor: accent),
+                      ] else if (c.variants.length > 1) ...[
+                        const SizedBox(width: 6),
+                        TagPill('${c.variants.length} kaynak', color: accent.withValues(alpha: 0.18), textColor: accent),
+                      ],
+                    ]),
+                    const SizedBox(height: 3),
+                    Text(
+                      c.nowTitle.isNotEmpty ? c.nowTitle : c.group,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: kTextMuted, fontSize: 12),
+                    ),
+                  ]),
+                ),
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  icon: Icon(c.fav ? Icons.favorite : Icons.favorite_border, size: 19, color: c.fav ? accent : kTextMuted),
+                  onPressed: () {
+                    setState(() => c.fav = !c.fav);
+                    s.toggleFav(c.url);
+                  },
+                ),
+                if (widget.mode == ViewMode.live)
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.more_vert, size: 19, color: kTextMuted),
+                    onPressed: () => _channelActions(c),
+                  ),
+              ]),
+            );
+          }),
+        );
+      }),
+    );
+  }
+
+  Widget _buildRightInfoPanel(Channel? c) {
+    if (c == null) return const SizedBox.shrink();
+    final accent = Theme.of(context).colorScheme.primary;
+    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
+    final prog = c.nowStop > c.nowStart ? ((now - c.nowStart) / (c.nowStop - c.nowStart)).clamp(0.0, 1.0).toDouble() : 0.0;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 40, 20, 20),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          const LiveBadge(text: 'LIVE'),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(c.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kTextSoft, fontSize: 13, fontWeight: FontWeight.w600)),
           ),
+        ]),
+        const SizedBox(height: 14),
+        Text(c.displayName, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kText, letterSpacing: -0.5)),
+        const SizedBox(height: 10),
+        if (c.nowTitle.isNotEmpty) ...[
+          Text('${hm(c.nowStart)} · ${c.nowTitle}', style: const TextStyle(color: kTextSoft, fontSize: 14, fontWeight: FontWeight.w600)),
+          const SizedBox(height: 8),
+          LinearProgressIndicator(value: prog, minHeight: 4, color: accent, borderRadius: BorderRadius.circular(2)),
+          if (c.nextTitle.isNotEmpty) ...[
+            const SizedBox(height: 8),
+            Text('Sonra: ${c.nextTitle}', style: const TextStyle(color: kTextMuted, fontSize: 12.5)),
+          ],
+        ] else
+          const Text('Bu kanal için yayın akışı yok.', style: TextStyle(color: kTextMuted, fontSize: 13.5)),
+      ]),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
+    final w = MediaQuery.of(context).size.width;
+    final wide = w >= 760 && widget.mode == ViewMode.live;
+    final showRightInfo = w >= 920 && widget.mode == ViewMode.live;
+    final visibleGroups = [for (final g in groupCounts) if (!s.hiddenCats.contains('live|${g.name}')) g];
+    final accent = Theme.of(context).colorScheme.primary;
+
+    final channelListCol = Column(children: [
+      if (s.error != null)
+        Padding(
+          padding: const EdgeInsets.all(10),
+          child: Text(s.error!, style: const TextStyle(color: kLive)),
+        ),
+      Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        child: Row(children: [
+          if (!wide && widget.mode == ViewMode.live) ...[
+            IconButton(
+              icon: const Icon(Icons.arrow_back_rounded),
+              tooltip: 'Kategorilere dön',
+              onPressed: () => setState(() {
+                _mobileShowChannels = false;
+                query = '';
+              }),
+            ),
+            Expanded(
+              child: Text(
+                _currentCategoryLabel,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+            ),
+          ] else
+            Expanded(
+              child: SizedBox(
+                height: 40,
+                child: TextField(
+                  decoration: searchDecoration('Kanal ara…'),
+                  onChanged: (v) {
+                    deb?.cancel();
+                    deb = Timer(const Duration(milliseconds: 250), () {
+                      query = v;
+                      _filterChanged();
+                    });
+                  },
+                ),
+              ),
+            ),
           if (widget.mode == ViewMode.live) ...[
             const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Özel grup oluştur',
-              icon: const Icon(Icons.create_new_folder_outlined, color: kGold),
-              onPressed: _createCustomGroup,
-            ),
             IconButton(
               tooltip: 'Çoklu izleme',
               icon: Icon(Icons.view_quilt_rounded, color: accent),
@@ -813,94 +1130,46 @@ class _ChannelsViewState extends State<ChannelsView> {
           ],
         ]),
       ),
-      SizedBox(
-        height: 46,
-        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-            child: ChoiceChip(
-              label: const Text('Tümü'),
-              selected: group.isEmpty && customGroupId.isEmpty,
-              onSelected: (_) {
-                group = '';
-                customGroupId = '';
-                _filterChanged();
-              },
-            ),
-          ),
-          for (final cg in customGroups)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: ChoiceChip(
-                avatar: const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
-                label: Text('${cg.name} (${cg.count})'),
-                selected: customGroupId == cg.id,
-                onSelected: (_) {
-                  customGroupId = cg.id;
-                  group = '';
-                  _filterChanged();
-                },
-              ),
-            ),
-          for (final g in visibleGroups)
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
-              child: ChoiceChip(
-                label: Text(g),
-                selected: group == g && customGroupId.isEmpty,
-                onSelected: (_) {
-                  group = g;
-                  customGroupId = '';
-                  _filterChanged();
-                },
-              ),
-            ),
-        ]),
-      ),
       Expanded(
         child: items.isEmpty && !busy
-            ? const Center(child: Text('Gösterilecek kanal yok.'))
+            ? const Center(child: Text('Bu kategoride kanal yok.'))
             : ListView.builder(
                 controller: scroll,
+                padding: const EdgeInsets.only(bottom: 16),
                 itemCount: items.length + (more ? 1 : 0),
                 itemBuilder: (context, i) {
                   if (i >= items.length) {
-                    return const Padding(padding: EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: kCyan)));
+                    return Padding(padding: const EdgeInsets.all(16), child: Center(child: CircularProgressIndicator(color: accent)));
                   }
-                  final c = items[i];
-                  return ListTile(
-                    leading: ChannelLogo(c.logo),
-                    title: Row(children: [
-                      Expanded(child: Text(c.displayName, maxLines: 1, overflow: TextOverflow.ellipsis)),
-                      if (c.variants.length > 1) ...[
-                        const SizedBox(width: 6),
-                        TagPill('${c.variants.length} kaynak', color: kCyan.withValues(alpha: 0.14), textColor: kCyan),
-                      ] else if (c.qualityTag.isNotEmpty) ...[
-                        const SizedBox(width: 6),
-                        TagPill(c.qualityTag),
-                      ],
-                    ]),
-                    subtitle: _subtitle(c),
-                    trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                      IconButton(
-                        icon: Icon(c.fav ? Icons.favorite : Icons.favorite_border, color: c.fav ? kCyan : kTextMuted),
-                        onPressed: () {
-                          setState(() => c.fav = !c.fav);
-                          s.toggleFav(c.url);
-                        },
-                      ),
-                      if (widget.mode == ViewMode.live)
-                        IconButton(
-                          icon: const Icon(Icons.more_vert, size: 19, color: kTextMuted),
-                          onPressed: () => _channelActions(c),
-                        ),
-                    ]),
-                    onTap: () => _open(c, i),
-                    onLongPress: widget.mode == ViewMode.live ? () => _channelActions(c) : null,
-                  );
+                  return _buildChannelCard(items[i], i);
                 },
               ),
       ),
+    ]);
+
+    if (!wide) {
+      // Mobil (< 760dp): Önce Kategori Listesi, seçilince Kanal Kartları
+      if (widget.mode == ViewMode.live && !_mobileShowChannels && query.trim().isEmpty) {
+        return _buildCategoryColumn(visibleGroups, true);
+      }
+      return channelListCol;
+    }
+
+    // TV / Windows (>= 760dp): IPVIO 3 sütunlu Canlı TV düzeni
+    return Row(children: [
+      SizedBox(
+        width: 224,
+        child: FocusTraversalGroup(child: _buildCategoryColumn(visibleGroups, false)),
+      ),
+      Expanded(
+        flex: 5,
+        child: FocusTraversalGroup(child: channelListCol),
+      ),
+      if (showRightInfo)
+        Expanded(
+          flex: 4,
+          child: _buildRightInfoPanel(_focusedChannel ?? (items.isNotEmpty ? items.first : null)),
+        ),
     ]);
   }
 }

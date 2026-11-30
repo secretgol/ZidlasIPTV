@@ -67,7 +67,7 @@ class _HomeScreenState extends State<HomeScreen> {
     (Icons.settings_outlined, 'settings'),
   ];
 
-  static const _mobileTabIndices = [0, 2, 3, 4, 7];
+  static const _mobileTabIndices = [0, 2, 4, 5, 7];
 
   Widget _playlistSwitcher(AppState s) {
     if (s.sources.isEmpty) return const SizedBox.shrink();
@@ -349,8 +349,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     destinations: const [
                       NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Ana Sayfa'),
                       NavigationDestination(icon: Icon(Icons.live_tv_rounded), label: 'Canlı'),
-                      NavigationDestination(icon: Icon(Icons.calendar_view_day_rounded), label: 'Rehber'),
                       NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'Filmler'),
+                      NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'Diziler'),
                       NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ayarlar'),
                     ],
                   ),

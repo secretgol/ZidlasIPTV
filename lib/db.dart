@@ -143,11 +143,53 @@ class Db {
     return [for (final r in rows) r['grp'] as String];
   }
 
+  static String _smartClause(String sg) {
+    final g = "LOWER(c.grp || ' ' || c.name)";
+    return switch (sg) {
+      'spor' => "($g LIKE '%spor%' OR $g LIKE '%sport%' OR $g LIKE '%bein%' OR $g LIKE '%exxen%' OR $g LIKE '%nba%' OR $g LIKE '%eurosport%')",
+      'sinema' => "($g LIKE '%sinema%' OR $g LIKE '%cinema%' OR $g LIKE '%film%' OR $g LIKE '%movie%' OR $g LIKE '%box office%')",
+      'belgesel' => "($g LIKE '%belgesel%' OR $g LIKE '%docu%' OR $g LIKE '%nat geo%' OR $g LIKE '%discovery%' OR $g LIKE '%tlc%' OR $g LIKE '%dmax%' OR $g LIKE '%history%')",
+      'cocuk' => "($g LIKE '%cocuk%' OR $g LIKE '%çocuk%' OR $g LIKE '%kids%' OR $g LIKE '%cartoon%' OR $g LIKE '%disney%' OR $g LIKE '%minika%' OR $g LIKE '%nickelodeon%')",
+      'haber' => "($g LIKE '%haber%' OR $g LIKE '%news%' OR $g LIKE '%cnn%' OR $g LIKE '%ntv%' OR $g LIKE '%bloomberg%' OR $g LIKE '%halk tv%' OR $g LIKE '%sozcu%' OR $g LIKE '%sözcü%')",
+      'muzik' => "($g LIKE '%muzik%' OR $g LIKE '%müzik%' OR $g LIKE '%music%' OR $g LIKE '%kral%' OR $g LIKE '%power%' OR $g LIKE '%mtv%')",
+      _ => '1=1',
+    };
+  }
+
+  static Future<List<({String name, int count})>> groupsWithCounts(String src, {required String profile, bool kids = false}) async {
+    final d = await db;
+    final pf = _pf(profile);
+    final rows = await d.rawQuery(
+      "SELECT grp, COUNT(*) AS cnt FROM channels c WHERE source_id = ? AND grp != '' "
+      "AND NOT EXISTS(SELECT 1 FROM hidden_groups hg WHERE hg.profile = '$pf' AND hg.source_id = c.source_id AND hg.grp = c.grp) "
+      "${kids ? kidsClause('grp') : ''} GROUP BY grp ORDER BY MIN(c.id)",
+      [src],
+    );
+    return [for (final r in rows) (name: '${r['grp']}', count: (r['cnt'] as int?) ?? 0)];
+  }
+
+  static Future<Map<String, int>> smartGroupCounts(String src, {required String profile, bool kids = false}) async {
+    final d = await db;
+    final fe = _fav(profile);
+    final kSql = kids ? kidsClause('c.grp') : '';
+    final out = <String, int>{};
+    out['all'] = Sqflite.firstIntValue(await d.rawQuery("SELECT COUNT(*) FROM channels c WHERE c.source_id = ? $kSql", [src])) ?? 0;
+    out['fav'] = Sqflite.firstIntValue(await d.rawQuery("SELECT COUNT(*) FROM channels c WHERE c.source_id = ? AND $fe $kSql", [src])) ?? 0;
+    for (final sg in const ['spor', 'sinema', 'belgesel', 'cocuk', 'haber', 'muzik']) {
+      out[sg] = Sqflite.firstIntValue(
+            await d.rawQuery("SELECT COUNT(*) FROM channels c WHERE c.source_id = ? AND ${_smartClause(sg)} $kSql", [src]),
+          ) ??
+          0;
+    }
+    return out;
+  }
+
   static Future<List<Channel>> channels({
     required String src,
     required String profile,
     bool kids = false,
     String group = '',
+    String smartGroup = '',
     String customGroupId = '',
     String q = '',
     bool favOnly = false,
@@ -165,6 +207,8 @@ class Db {
     if (customGroupId.isNotEmpty) {
       where.add('EXISTS(SELECT 1 FROM custom_group_channels cgc WHERE cgc.group_id = ? AND cgc.url = c.url)');
       args.add(customGroupId);
+    } else if (smartGroup.isNotEmpty) {
+      where.add(_smartClause(smartGroup));
     } else if (group.isNotEmpty) {
       where.add('c.grp = ?');
       args.add(group);
