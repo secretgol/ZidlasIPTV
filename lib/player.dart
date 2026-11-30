@@ -113,11 +113,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _errSub = player.stream.error.listen((e) {
       final low = e.toLowerCase();
       if (e.isEmpty || low.contains('force-seekable') || low.contains('cannot seek')) return;
-      if (_cur.isLive && !_triedTsFallback && _cur.url.toLowerCase().contains('.m3u8') && low.contains('failed to open')) {
-        _triedTsFallback = true;
-        final tsUrl = _cur.url.replaceFirst(RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false), '.ts');
-        _start(overrideUrl: tsUrl);
-        return;
+      if (_cur.isLive && !_triedTsFallback && low.contains('failed to open')) {
+        final u = _cur.url;
+        if (RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false).hasMatch(u)) {
+          _triedTsFallback = true;
+          _start(overrideUrl: u.replaceFirst(RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false), '.ts'));
+          return;
+        } else if (RegExp(r'\.ts(\?.*)?$', caseSensitive: false).hasMatch(u)) {
+          _triedTsFallback = true;
+          _start(overrideUrl: u.replaceFirst(RegExp(r'\.ts(\?.*)?$', caseSensitive: false), '.m3u8'));
+          return;
+        }
       }
       if (mounted) setState(() => _error = sanitizeError(e));
     });
@@ -171,11 +177,10 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _configureMpv(Player p) async {
     final native = p.platform;
     if (native is NativePlayer) {
-      await native.setProperty('demuxer', 'lavf');
       await native.setProperty('load-unsafe-playlists', 'yes');
       await native.setProperty('tls-verify', 'no');
       await native.setProperty('network-timeout', '30');
-      await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5,allowed_extensions=ALL');
+      await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
       await native.setProperty('alang', 'tur,tr,eng,en');
       await native.setProperty('slang', 'tur,tr,eng,en');
       await native.setProperty('sub-scale', _subScale.toStringAsFixed(2));

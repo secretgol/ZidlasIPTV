@@ -1,5 +1,9 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.1.4
+### Düzeltmeler
+- **Canlı Yayın Açılmama (`Failed to open`) Kesin Düzeltmesi:** `v1.1.3`'te bazı cihazlarda açılmaya engel olan zorunlu `demuxer=lavf` / `allowed_extensions` kısıtı kaldırıldı; Xtream canlı yayınları doğrudan kararlı `.ts` akışına alındı ve oynatıcıya çift yönlü otomatik **`.m3u8` ↔ `.ts`** yedek geçişi eklendi.
+
 ## v1.1.3
 ### Yenilikler & İyileştirmeler
 - **Yeni Alt Oynatıcı Kontrol Barı:** Oynat/Durdur, `-10 sn` / `+10 sn` ileri-geri sarma, film/dizi **sahne kaydırma (timeline) çubuğu**, **Ses / Dil**, **Altyazı**, Oynatma Hızı, En-Boy Oranı ve Ayarlar artık tek ve şık bir alt kontrol barında toplandı; üst bar sadeleştirildi.

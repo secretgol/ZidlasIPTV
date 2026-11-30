@@ -49,7 +49,7 @@ Future<List<Channel>> loadXtream(Source s) async {
         Channel(
           sourceId: s.id,
           name: '${x['name'] ?? ''}',
-          url: '$base/live/$user/$pass/${x['stream_id']}.m3u8',
+          url: '$base/live/$user/$pass/${x['stream_id']}.ts',
           group: names['${x['category_id']}'] ?? '',
           logo: '${x['stream_icon'] ?? ''}',
           epgId: ('${x['epg_channel_id'] ?? ''}').toLowerCase(),
