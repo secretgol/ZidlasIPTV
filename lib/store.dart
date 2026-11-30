@@ -26,7 +26,7 @@ class AppState extends ChangeNotifier {
   late Profile profile;
 
   bool groupVariants = true;
-  String themeId = 'crimson';
+  String themeId = 'ipvio';
   String appLang = 'tr'; // 'tr' | 'en' | 'de' | 'fr' | 'ar'
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
   String playerEngine = 'exo'; // 'exo' (Android Media3/ExoPlayer) | 'mpv' (libmpv)
@@ -86,7 +86,7 @@ class AppState extends ChangeNotifier {
     profile = profiles.where((x) => x.id == pid).firstOrNull ?? profiles.first;
 
     groupVariants = _prefs.getBool('group_variants') ?? true;
-    themeId = _prefs.getString('theme_id') ?? 'crimson';
+    themeId = _prefs.getString('theme_id') ?? 'ipvio';
     appLang = _prefs.getString('app_lang') ?? 'tr';
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
     playerEngine = _prefs.getString('player_engine') ?? 'exo';

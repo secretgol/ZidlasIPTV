@@ -25,7 +25,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   List<Channel> liveSample = [];
   List<MediaItem> movies = [];
   List<MediaItem> series = [];
+  int _chanCount = 0, _movieCount = 0, _seriesCount = 0, _watchCount = 0;
   int _dv = -1, _fv = -1, _vv = -1, _hv = -1;
+  Timer? _clockTimer;
 
   AppState get s => widget.state;
 
@@ -33,11 +35,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   void initState() {
     super.initState();
     s.addListener(_onState);
+    _clockTimer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
     _load();
   }
 
   @override
   void dispose() {
+    _clockTimer?.cancel();
     s.removeListener(_onState);
     super.dispose();
   }
@@ -55,13 +61,18 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     _hv = s.histVersion;
     final src = s.active?.id;
     final h = await Db.continueWatching(s.profile.id);
+    final wc = await Db.countWatchlist(s.profile.id);
     List<Channel> f = [], l = [];
     List<MediaItem> m = [], sr = [];
+    int cc = 0, mc = 0, sc = 0;
     if (src != null) {
       f = await Db.channels(src: src, profile: s.profile.id, kids: s.profile.kids, favOnly: true, limit: 20);
       l = await Db.channels(src: src, profile: s.profile.id, kids: s.profile.kids, limit: 15);
       m = await Db.items(src: src, profile: s.profile.id, kind: 'movie', kids: s.profile.kids, limit: 20);
       sr = await Db.items(src: src, profile: s.profile.id, kind: 'series', kids: s.profile.kids, limit: 20);
+      cc = await Db.countChannels(src);
+      mc = await Db.countItems(src, 'movie');
+      sc = await Db.countItems(src, 'series');
     }
     if (!mounted) return;
     setState(() {
@@ -70,7 +81,115 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       liveSample = l;
       movies = m;
       series = sr;
+      _chanCount = cc;
+      _movieCount = mc;
+      _seriesCount = sc;
+      _watchCount = wc;
     });
+  }
+
+  Widget _topHeaderBar() {
+    final now = DateTime.now();
+    const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+    const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
+    final dateStr = '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+      child: Row(children: [
+        Expanded(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(24),
+              onTap: () => widget.onNavigateTab(1),
+              child: Container(
+                height: 42,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFECEFF4),
+                  borderRadius: BorderRadius.circular(24),
+                ),
+                child: const Row(children: [
+                  Icon(Icons.search_rounded, color: Color(0xFF1F2430), size: 20),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Kanal, film, dizi ara …',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(color: Color(0xFF4B5563), fontSize: 13.5, fontWeight: FontWeight.w500),
+                    ),
+                  ),
+                ]),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 14),
+        Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+          Text(timeStr, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kText)),
+          Text(dateStr, style: const TextStyle(fontSize: 11, color: kTextMuted)),
+        ]),
+      ]),
+    );
+  }
+
+  Widget _quickCategoryCards() {
+    final cards = [
+      (Icons.live_tv_rounded, 'Canlı TV', '$_chanCount kanal', const Color(0xFF9A5B13), const Color(0xFF281909), 2),
+      (Icons.movie_outlined, 'Filmler', '$_movieCount film', const Color(0xFF1D4ED8), const Color(0xFF0E1B3B), 4),
+      (Icons.video_library_outlined, 'Diziler', '$_seriesCount dizi', const Color(0xFF6D28D9), const Color(0xFF20103D), 5),
+      (Icons.favorite_border_rounded, 'Favoriler', 'Senin seçimin', const Color(0xFFBE123C), const Color(0xFF330C17), 6),
+      (Icons.bookmark_border_rounded, 'Listem', '$_watchCount yapım', const Color(0xFF047857), const Color(0xFF082720), 6),
+    ];
+    return SizedBox(
+      height: 78,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        itemCount: cards.length,
+        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        itemBuilder: (_, i) {
+          final c = cards[i];
+          return StatefulBuilder(builder: (ctx, setLocal) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onFocusChange: (_) => setLocal(() {}),
+              onTap: () => widget.onNavigateTab(c.$6),
+              child: Builder(builder: (innerCtx) {
+                final focused = Focus.of(innerCtx).hasFocus;
+                return Container(
+                  width: 176,
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(colors: [c.$4.withValues(alpha: 0.72), c.$5], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: focused ? Colors.white : c.$4.withValues(alpha: 0.55), width: focused ? 2 : 1),
+                  ),
+                  child: Row(children: [
+                    Icon(c.$1, color: Colors.white.withValues(alpha: 0.92), size: 22),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(c.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
+                          const SizedBox(height: 2),
+                          Text(c.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 11.5)),
+                        ],
+                      ),
+                    ),
+                    Icon(Icons.chevron_right_rounded, color: Colors.white.withValues(alpha: 0.7), size: 18),
+                  ]),
+                );
+              }),
+            );
+          });
+        },
+      ),
+    );
   }
 
   void _playChannel(Channel c, List<Channel> list, int idx) {
@@ -238,7 +357,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     return ListView(
       padding: const EdgeInsets.only(bottom: 32),
       children: [
-        _heroSpotlight(),
+        _topHeaderBar(),
+        _quickCategoryCards(),
+        if (s.sources.isEmpty) _heroSpotlight(),
         if (history.isNotEmpty) ...[
           _sectionHeader('İzlemeye Devam Et', onMore: () => widget.onNavigateTab(6)),
           SizedBox(

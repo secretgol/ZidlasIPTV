@@ -338,6 +338,91 @@ boot();
 </body>
 </html>`;
 
+const PAIR_HTML = `<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Zıdlas IPTV — TV'ye Güvenli Yayın Gönder</title>
+<style>
+  :root{--bg:#0B0E17;--panel:#131826;--surf:#1B2236;--line:rgba(255,255,255,.11);--acc:#10B981;--gold:#D9BC84;--red:#EF4444;--txt:#F2F4F8;--muted:#8B93A7}
+  *{box-sizing:border-box} body{margin:0;background:var(--bg);color:var(--txt);font:15px/1.5 'Segoe UI',system-ui,sans-serif;padding:18px}
+  .box{max-width:440px;margin:16px auto;background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:22px}
+  h1{margin:0 0 6px;font-size:20px} .muted{color:var(--muted);font-size:13px;margin:0 0 16px}
+  .mac{display:inline-block;padding:4px 10px;border-radius:8px;background:var(--surf);color:var(--gold);font-weight:700;font-size:12.5px;margin-bottom:14px}
+  label{display:block;font-size:12px;color:var(--muted);margin:10px 0 4px;font-weight:600}
+  input,select{width:100%;background:var(--surf);color:var(--txt);border:1px solid var(--line);border-radius:11px;padding:11px 13px;font:inherit;outline:none}
+  input:focus,select:focus{border-color:var(--acc)}
+  .pin{font-size:26px;font-weight:800;letter-spacing:10px;text-align:center;color:var(--gold)}
+  button{width:100%;margin-top:16px;border:0;border-radius:999px;padding:13px;font:700 15px inherit;background:var(--acc);color:#041C13;cursor:pointer}
+  .msg{margin-top:12px;font-size:13.5px;font-weight:600;text-align:center}
+  .hidden{display:none}
+</style>
+</head>
+<body>
+<div class="box">
+  <h1>Zıdlas IPTV — TV Eşleştirme</h1>
+  <p class="muted">TV ekranında görünen 4 haneli güvenlik kodunu ve yayın bilgilerinizi girin.</p>
+  <div class="mac" id="macBadge">MAC: ...</div>
+  <label>TV'deki 4 Haneli Doğrulama Kodu</label>
+  <input id="pin" class="pin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+  <label>Kaynak Türü</label>
+  <select id="type" onchange="toggleType()">
+    <option value="m3u">M3U / M3U8 Bağlantısı</option>
+    <option value="xtream">Xtream Codes</option>
+  </select>
+  <label>Playlist Adı</label>
+  <input id="name" placeholder="Örn: Benim IPTV Hattım">
+  <label id="urlLbl">M3U Bağlantısı (http://...)</label>
+  <input id="url" placeholder="http://...">
+  <div id="xtBox" class="hidden">
+    <label>Kullanıcı Adı</label>
+    <input id="user" placeholder="Kullanıcı adı">
+    <label>Şifre</label>
+    <input id="pass" type="password" placeholder="Şifre">
+  </div>
+  <button onclick="send()">TV'ye Güvenli Gönder</button>
+  <div class="msg" id="msg"></div>
+</div>
+<script>
+const params = new URLSearchParams(location.search);
+const mac = (params.get('mac') || '').trim().toUpperCase();
+document.getElementById('macBadge').textContent = 'TV MAC: ' + (mac || 'Bilinmiyor');
+function toggleType(){
+  const t = document.getElementById('type').value;
+  document.getElementById('xtBox').classList.toggle('hidden', t !== 'xtream');
+  document.getElementById('urlLbl').textContent = t === 'xtream' ? 'Sunucu Adresi (http://host:port)' : 'M3U Bağlantısı (http://...)';
+}
+async function send(){
+  const msg = document.getElementById('msg');
+  msg.style.color = '#8B93A7'; msg.textContent = 'Gönderiliyor...';
+  try{
+    const r = await fetch('/api/pair/submit', {
+      method: 'POST',
+      headers: {'Content-Type': 'application/json'},
+      body: JSON.stringify({
+        mac,
+        pin: document.getElementById('pin').value.trim(),
+        type: document.getElementById('type').value,
+        name: document.getElementById('name').value.trim() || 'Mobil Playlist',
+        url: document.getElementById('url').value.trim(),
+        user: document.getElementById('user').value.trim(),
+        pass: document.getElementById('pass').value.trim()
+      })
+    });
+    const j = await r.json();
+    if(!r.ok) throw new Error(j.error || 'Hata oluştu');
+    msg.style.color = '#10B981';
+    msg.textContent = 'Başarılı! Yayın TV\'nize gönderildi, birkaç saniye içinde otomatik yüklenecektir.';
+  }catch(e){
+    msg.style.color = '#EF4444';
+    msg.textContent = e.message;
+  }
+}
+</script>
+</body>
+</html>`;
+
 export default {
   async fetch(request, env) {
     if (request.method === "OPTIONS") {
@@ -345,6 +430,57 @@ export default {
     }
     const url = new URL(request.url);
     const path = url.pathname;
+
+    if (request.method === "GET" && path === "/pair") {
+      return new Response(PAIR_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    }
+
+    if (request.method === "POST" && path === "/api/pair/start") {
+      const data = await request.json().catch(() => ({}));
+      const mac = normMac(data.mac);
+      if (mac.replace(/[^0-9A-F]/g, "").length !== 12) {
+        return jsonResp({ error: "Geçersiz MAC adresi" }, 400);
+      }
+      const rnd = new Uint32Array(1);
+      crypto.getRandomValues(rnd);
+      const pin = String(1000 + (rnd[0] % 9000));
+      await env.MAC_KV.put(`pair:${mac}`, pin, { expirationTtl: 600 });
+      return jsonResp({ pin, expires_in: 600 });
+    }
+
+    if (request.method === "POST" && path === "/api/pair/submit") {
+      const data = await request.json().catch(() => ({}));
+      const mac = normMac(data.mac);
+      const pin = String(data.pin || "").trim();
+      const storedPin = await env.MAC_KV.get(`pair:${mac}`);
+      if (!storedPin || storedPin !== pin) {
+        return jsonResp({ error: "4 haneli doğrulama kodu hatalı veya süresi dolmuş." }, 403);
+      }
+      const srcUrl = String(data.url || "").trim();
+      if (!srcUrl) return jsonResp({ error: "Lütfen yayın adresini girin." }, 400);
+      const type = data.type === "xtream" ? "xtream" : "m3u";
+      const prevRaw = await env.MAC_KV.get(`dev:${mac}`);
+      const prev = prevRaw ? JSON.parse(prevRaw) : { mac, label: "QR Eşleştirme", active: true, sources: [] };
+      const newSrc = {
+        id: `mac_qr_${Date.now()}`,
+        name: String(data.name || "Mobil Playlist").trim(),
+        type,
+        url: srcUrl,
+        user: String(data.user || "").trim(),
+        pass: String(data.pass || "").trim(),
+        epgUrl: "",
+        userAgent: "",
+        refreshHours: 12,
+        epgOffsetMin: 0,
+      };
+      const existingSources = Array.isArray(prev.sources) ? prev.sources : [];
+      prev.sources = [newSrc, ...existingSources];
+      prev.active = true;
+      prev.updated_at = Math.floor(Date.now() / 1000);
+      await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(prev));
+      await env.MAC_KV.delete(`pair:${mac}`);
+      return jsonResp({ ok: true });
+    }
 
     if (request.method === "GET" && (path === "/" || path === "/index.html")) {
       return new Response(ADMIN_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });

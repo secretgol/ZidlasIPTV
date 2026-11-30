@@ -82,6 +82,16 @@ class Db {
     return Sqflite.firstIntValue(await d.rawQuery('SELECT COUNT(*) FROM channels WHERE source_id = ?', [src])) ?? 0;
   }
 
+  static Future<int> countItems(String src, String kind) async {
+    final d = await db;
+    return Sqflite.firstIntValue(await d.rawQuery('SELECT COUNT(*) FROM items WHERE source_id = ? AND kind = ?', [src, kind])) ?? 0;
+  }
+
+  static Future<int> countWatchlist(String profile) async {
+    final d = await db;
+    return Sqflite.firstIntValue(await d.rawQuery('SELECT COUNT(*) FROM watchlist WHERE profile = ?', [_pf(profile)])) ?? 0;
+  }
+
   static Future<void> replaceChannels(String src, List<Channel> list) async {
     final d = await db;
     await d.transaction((t) async {

@@ -303,6 +303,94 @@ class _CategorySidebarState extends State<_CategorySidebar> {
   }
 }
 
+Future<String?> _showCategoryPickerDialog(
+  BuildContext context, {
+  required String title,
+  required List<String> cats,
+  required String selected,
+  VoidCallback? onManageHidden,
+}) async {
+  String q = '';
+  return showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) {
+        final filtered = q.trim().isEmpty
+            ? cats
+            : [for (final c in cats) if (c.toLowerCase().contains(q.trim().toLowerCase())) c];
+        final accent = Theme.of(ctx).colorScheme.primary;
+        return AlertDialog(
+          title: Row(children: [
+            Icon(Icons.category_rounded, color: accent),
+            const SizedBox(width: 10),
+            Expanded(child: Text('$title (${cats.length})')),
+            if (onManageHidden != null)
+              IconButton(
+                tooltip: 'Kategorileri Gizle / Göster',
+                icon: const Icon(Icons.visibility_off_outlined, size: 20, color: kTextMuted),
+                onPressed: () {
+                  Navigator.pop(ctx);
+                  onManageHidden();
+                },
+              ),
+          ]),
+          content: SizedBox(
+            width: 560,
+            height: 420,
+            child: Column(children: [
+              TextField(
+                decoration: searchDecoration('Kategori ara…'),
+                onChanged: (v) => setLocal(() => q = v),
+              ),
+              const SizedBox(height: 12),
+              Expanded(
+                child: GridView.builder(
+                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                    maxCrossAxisExtent: 190,
+                    childAspectRatio: 3.1,
+                    crossAxisSpacing: 8,
+                    mainAxisSpacing: 8,
+                  ),
+                  itemCount: filtered.length + 1,
+                  itemBuilder: (_, i) {
+                    final id = i == 0 ? '' : filtered[i - 1];
+                    final label = i == 0 ? 'Tümü' : id;
+                    final sel = id == selected;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(10),
+                      onTap: () => Navigator.pop(ctx, id),
+                      child: Container(
+                        alignment: Alignment.centerLeft,
+                        padding: const EdgeInsets.symmetric(horizontal: 12),
+                        decoration: BoxDecoration(
+                          color: sel ? accent.withValues(alpha: 0.22) : kSurface2,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: sel ? accent : kBorderSoft, width: sel ? 1.8 : 1),
+                        ),
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                            color: sel ? kText : kTextSoft,
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+        );
+      },
+    ),
+  );
+}
+
 Future<void> _showCategoryManagerDialog(BuildContext context, AppState s, String prefix, List<String> allCats) async {
   await showDialog<void>(
     context: context,
@@ -657,9 +745,10 @@ class _ChannelsViewState extends State<ChannelsView> {
   @override
   Widget build(BuildContext context) {
     if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
-    final wideCats = MediaQuery.of(context).size.width >= 800;
+    final visibleGroups = [for (final g in groups) if (!s.hiddenCats.contains('live|$g')) g];
+    final accent = Theme.of(context).colorScheme.primary;
 
-    final mainCol = Column(children: [
+    return Column(children: [
       if (s.error != null)
         Padding(
           padding: const EdgeInsets.all(12),
@@ -671,18 +760,46 @@ class _ChannelsViewState extends State<ChannelsView> {
         padding: const EdgeInsets.fromLTRB(16, 12, 12, 6),
         child: Row(children: [
           Expanded(
-            child: TextField(
-              decoration: searchDecoration('Kanal ara'),
-              onChanged: (v) {
-                deb?.cancel();
-                deb = Timer(const Duration(milliseconds: 250), () {
-                  query = v;
-                  _filterChanged();
-                });
-              },
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 340),
+              child: TextField(
+                decoration: searchDecoration('Kanal ara'),
+                onChanged: (v) {
+                  deb?.cancel();
+                  deb = Timer(const Duration(milliseconds: 250), () {
+                    query = v;
+                    _filterChanged();
+                  });
+                },
+              ),
             ),
           ),
+          const SizedBox(width: 8),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: group.isNotEmpty ? accent : const Color(0xFFECEFF4),
+              foregroundColor: group.isNotEmpty ? Colors.white : const Color(0xFF111827),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            ),
+            icon: const Icon(Icons.grid_view_rounded, size: 16),
+            label: Text(group.isEmpty ? 'Kategoriler (${visibleGroups.length})' : group, overflow: TextOverflow.ellipsis),
+            onPressed: () async {
+              final picked = await _showCategoryPickerDialog(
+                context,
+                title: 'Canlı TV Kategorileri',
+                cats: visibleGroups,
+                selected: group,
+                onManageHidden: groups.isEmpty ? null : () => _showCategoryManagerDialog(context, s, 'live', groups),
+              );
+              if (picked != null && mounted) {
+                group = picked;
+                customGroupId = '';
+                _filterChanged();
+              }
+            },
+          ),
           if (widget.mode == ViewMode.live) ...[
+            const SizedBox(width: 4),
             IconButton(
               tooltip: 'Özel grup oluştur',
               icon: const Icon(Icons.create_new_folder_outlined, color: kGold),
@@ -690,57 +807,56 @@ class _ChannelsViewState extends State<ChannelsView> {
             ),
             IconButton(
               tooltip: 'Çoklu izleme',
-              icon: const Icon(Icons.grid_view_rounded, color: kCyan),
+              icon: Icon(Icons.view_quilt_rounded, color: accent),
               onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
             ),
           ],
         ]),
       ),
-      if (!wideCats)
-        SizedBox(
-          height: 50,
-          child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+      SizedBox(
+        height: 46,
+        child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+            child: ChoiceChip(
+              label: const Text('Tümü'),
+              selected: group.isEmpty && customGroupId.isEmpty,
+              onSelected: (_) {
+                group = '';
+                customGroupId = '';
+                _filterChanged();
+              },
+            ),
+          ),
+          for (final cg in customGroups)
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
               child: ChoiceChip(
-                label: const Text('Tümü'),
-                selected: group.isEmpty && customGroupId.isEmpty,
+                avatar: const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
+                label: Text('${cg.name} (${cg.count})'),
+                selected: customGroupId == cg.id,
                 onSelected: (_) {
+                  customGroupId = cg.id;
                   group = '';
+                  _filterChanged();
+                },
+              ),
+            ),
+          for (final g in visibleGroups)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 6),
+              child: ChoiceChip(
+                label: Text(g),
+                selected: group == g && customGroupId.isEmpty,
+                onSelected: (_) {
+                  group = g;
                   customGroupId = '';
                   _filterChanged();
                 },
               ),
             ),
-            for (final cg in customGroups)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                child: ChoiceChip(
-                  avatar: const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
-                  label: Text('${cg.name} (${cg.count})'),
-                  selected: customGroupId == cg.id,
-                  onSelected: (_) {
-                    customGroupId = cg.id;
-                    group = '';
-                    _filterChanged();
-                  },
-                ),
-              ),
-            for (final g in groups)
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
-                child: ChoiceChip(
-                  label: Text(g),
-                  selected: group == g && customGroupId.isEmpty,
-                  onSelected: (_) {
-                    group = g;
-                    customGroupId = '';
-                    _filterChanged();
-                  },
-                ),
-              ),
-          ]),
-        ),
+        ]),
+      ),
       Expanded(
         child: items.isEmpty && !busy
             ? const Center(child: Text('Gösterilecek kanal yok.'))
@@ -785,36 +901,6 @@ class _ChannelsViewState extends State<ChannelsView> {
                 },
               ),
       ),
-    ]);
-
-    if (!wideCats) return mainCol;
-    final visibleGroups = [for (final g in groups) if (!s.hiddenCats.contains('live|$g')) g];
-    final entries = <({String id, String label, bool isCustom})>[
-      (id: '', label: 'Tümü', isCustom: false),
-      for (final cg in customGroups) (id: cg.id, label: '${cg.name} (${cg.count})', isCustom: true),
-      for (final g in visibleGroups) (id: g, label: g, isCustom: false),
-    ];
-    return Row(children: [
-      FocusTraversalGroup(
-        child: _CategorySidebar(
-          title: 'KATEGORİLER',
-          entries: entries,
-          selectedId: customGroupId.isNotEmpty ? customGroupId : group,
-          selectedIsCustom: customGroupId.isNotEmpty,
-          onManageHidden: groups.isEmpty ? null : () => _showCategoryManagerDialog(context, s, 'live', groups),
-          onSelect: (id, isCustom) {
-            if (isCustom) {
-              customGroupId = id;
-              group = '';
-            } else {
-              group = id;
-              customGroupId = '';
-            }
-            _filterChanged();
-          },
-        ),
-      ),
-      Expanded(child: FocusTraversalGroup(child: mainCol)),
     ]);
   }
 }
@@ -1077,51 +1163,95 @@ class _VodViewState extends State<VodView> {
   @override
   Widget build(BuildContext context) {
     if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
-    final w = MediaQuery.of(context).size.width;
-    final wideCats = w >= 800 && !widget.watchOnly;
+    final catPrefix = widget.kind ?? 'vod';
+    final visibleCats = [for (final c in cats) if (!s.hiddenCats.contains('$catPrefix|$c')) c];
+    final accent = Theme.of(context).colorScheme.primary;
 
-    final gridArea = Column(children: [
+    return Column(children: [
       if (s.vodStatus.isNotEmpty)
         Padding(padding: const EdgeInsets.only(top: 8), child: Text(s.vodStatus, style: Theme.of(context).textTheme.bodySmall)),
       if (!widget.watchOnly) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: Row(children: [
-            Expanded(
-              child: TextField(
-                decoration: searchDecoration(widget.kind == 'series' ? 'Dizi ara' : 'Film ara'),
-                onChanged: (v) {
-                  deb?.cancel();
-                  deb = Timer(const Duration(milliseconds: 250), () {
-                    query = v;
+          child: SingleChildScrollView(
+            scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              SizedBox(
+                width: 240,
+                child: TextField(
+                  decoration: searchDecoration(widget.kind == 'series' ? 'Dizi ara…' : 'Film ara…'),
+                  onChanged: (v) {
+                    deb?.cancel();
+                    deb = Timer(const Duration(milliseconds: 250), () {
+                      query = v;
+                      _filterChanged();
+                    });
+                  },
+                ),
+              ),
+              const SizedBox(width: 10),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(
+                  backgroundColor: cat.isNotEmpty ? accent : const Color(0xFFECEFF4),
+                  foregroundColor: cat.isNotEmpty ? Colors.white : const Color(0xFF111827),
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                ),
+                icon: const Icon(Icons.grid_view_rounded, size: 16),
+                label: Text(cat.isEmpty ? 'Kategoriler (${visibleCats.length})' : cat),
+                onPressed: () async {
+                  final picked = await _showCategoryPickerDialog(
+                    context,
+                    title: widget.kind == 'series' ? 'Dizi Kategorileri' : 'Film Kategorileri',
+                    cats: visibleCats,
+                    selected: cat,
+                    onManageHidden: cats.isEmpty ? null : () => _showCategoryManagerDialog(context, s, catPrefix, cats),
+                  );
+                  if (picked != null && mounted) {
+                    cat = picked;
                     _filterChanged();
-                  });
+                  }
                 },
               ),
-            ),
-            const SizedBox(width: 8),
-            PopupMenuButton<String>(
-              icon: const Icon(Icons.sort_rounded, color: kCyan),
-              tooltip: 'Sırala',
-              onSelected: (v) {
-                sort = v;
-                _filterChanged();
-              },
-              itemBuilder: (_) => const [
-                PopupMenuItem(value: 'default', child: Text('Varsayılan')),
-                PopupMenuItem(value: 'az', child: Text('Ada göre (A-Z)')),
-                PopupMenuItem(value: 'rating', child: Text('Puana göre')),
-              ],
-            ),
-          ]),
+              const SizedBox(width: 8),
+              ChoiceChip(
+                avatar: const Icon(Icons.star_rounded, size: 15, color: kGold),
+                label: const Text('En yüksek puanlılar'),
+                selected: sort == 'rating',
+                onSelected: (_) {
+                  sort = sort == 'rating' ? 'default' : 'rating';
+                  _filterChanged();
+                },
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                avatar: const Icon(Icons.sort_by_alpha_rounded, size: 15),
+                label: const Text('A-Z'),
+                selected: sort == 'az',
+                onSelected: (_) {
+                  sort = sort == 'az' ? 'default' : 'az';
+                  _filterChanged();
+                },
+              ),
+              const SizedBox(width: 6),
+              ChoiceChip(
+                label: Text(widget.kind == 'series' ? 'Tüm Diziler' : 'Tüm Filmler'),
+                selected: cat.isEmpty && sort == 'default',
+                onSelected: (_) {
+                  cat = '';
+                  sort = 'default';
+                  _filterChanged();
+                },
+              ),
+            ]),
+          ),
         ),
-        if (!wideCats)
+        if (visibleCats.isNotEmpty)
           SizedBox(
-            height: 50,
+            height: 44,
             child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-              for (final c in ['', ...cats])
+              for (final c in ['', ...visibleCats])
                 Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
                   child: ChoiceChip(
                     label: Text(c.isEmpty ? 'Tümü' : c),
                     selected: cat == c,
@@ -1158,30 +1288,6 @@ class _VodViewState extends State<VodView> {
                 itemBuilder: (_, i) => _tile(items[i]),
               ),
       ),
-    ]);
-
-    if (!wideCats) return gridArea;
-    final catPrefix = widget.kind ?? 'vod';
-    final visibleCats = [for (final c in cats) if (!s.hiddenCats.contains('$catPrefix|$c')) c];
-    final entries = <({String id, String label, bool isCustom})>[
-      (id: '', label: 'Tümü', isCustom: false),
-      for (final c in visibleCats) (id: c, label: c, isCustom: false),
-    ];
-    return Row(children: [
-      FocusTraversalGroup(
-        child: _CategorySidebar(
-          title: 'KATEGORİLER',
-          entries: entries,
-          selectedId: cat,
-          selectedIsCustom: false,
-          onManageHidden: cats.isEmpty ? null : () => _showCategoryManagerDialog(context, s, catPrefix, cats),
-          onSelect: (id, _) {
-            cat = id;
-            _filterChanged();
-          },
-        ),
-      ),
-      Expanded(child: FocusTraversalGroup(child: gridArea)),
     ]);
   }
 }

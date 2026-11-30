@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'models.dart';
+import 'util.dart';
 
 String _base(Source s) => s.url.replaceAll(RegExp(r'/+$'), '');
 String _api(Source s) =>
@@ -65,7 +66,7 @@ Future<List<Channel>> loadXtream(Source s) async {
           sourceId: s.id,
           name: '${x['name'] ?? ''}',
           url: '$base/live/$user/$pass/${x['stream_id']}.ts',
-          group: _catName(x, names),
+          group: smartChannelGroup(_catName(x, names), '${x['name'] ?? ''}'),
           logo: '${x['stream_icon'] ?? ''}',
           epgId: ('${x['epg_channel_id'] ?? ''}').toLowerCase(),
           streamId: '${x['stream_id'] ?? ''}',

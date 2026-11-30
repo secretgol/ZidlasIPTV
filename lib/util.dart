@@ -1,4 +1,4 @@
-const kAppVersion = '1.3.0';
+const kAppVersion = '1.3.1';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
 const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 const kGithubRepo = 'secretgol/workflows';
@@ -15,6 +15,49 @@ String sanitizeError(Object err) {
     (m) => '${m.group(1)}=***',
   );
   return s;
+}
+
+/// Sağlayıcıdan boş veya genel kategori gelen canlı kanalları adına göre akıllıca gruplar.
+String smartChannelGroup(String rawGroup, String channelName) {
+  final g = rawGroup.trim();
+  final gl = g.toLowerCase();
+  final isGeneric = g.isEmpty ||
+      gl == 'genel' ||
+      gl == 'general' ||
+      gl == 'diğer' ||
+      gl == 'other' ||
+      gl == 'all' ||
+      gl == 'uncategorized' ||
+      gl == 'undefined' ||
+      gl == 'tr' ||
+      gl == 'turkey' ||
+      gl == 'türkiye' ||
+      gl == 'live';
+  if (!isGeneric) return g;
+
+  final n = channelName.toLowerCase();
+  if (RegExp(r'\b(bein|spor|sport|tivibu\s*spor|s\s*sport|exxen|eurosport|nba|f1|fb\s*tv|gs\s*tv|bjk)\b').hasMatch(n)) {
+    return 'Spor';
+  }
+  if (RegExp(r'\b(haber|news|cnn|ntv|haberturk|habertürk|halk\s*tv|sozcu|sözcü|tele\s*1|krt|tgrt|ulke|ülke|bloomberg|24\s*tv)\b').hasMatch(n)) {
+    return 'Haber';
+  }
+  if (RegExp(r'\b(belgesel|nat\s*geo|national\s*geo|discovery|tlc|dmax|history|viasat|animal\s*planet|bbc\s*earth|docu)\b').hasMatch(n)) {
+    return 'Belgesel';
+  }
+  if (RegExp(r'\b(sinema|cinema|movie|film|box\s*office|aksiyon|komedi|dram|fx\b|tivibu\s*film)\b').hasMatch(n)) {
+    return 'Sinema';
+  }
+  if (RegExp(r'\b(cocuk|çocuk|kids|cartoon|disney|minika|nickelodeon|boomerang|baby\s*tv|trtcocuk)\b').hasMatch(n)) {
+    return 'Çocuk';
+  }
+  if (RegExp(r'\b(muzik|müzik|music|kral|power\s*tv|dream\s*tv|number\s*one|mtv|nr1)\b').hasMatch(n)) {
+    return 'Müzik';
+  }
+  if (RegExp(r'\b(trt\s*1|trt1|atv|show\s*tv|star\s*tv|kanal\s*d|now\s*tv|fox|tv8|kanal\s*7|beyaz|360|teve2|a2|flash|tv4)\b').hasMatch(n)) {
+    return 'Ulusal / Yerel';
+  }
+  return g.isEmpty ? 'Ulusal / Yerel' : g;
 }
 
 const _from = 'àáâãäåçèéêëìíîïñòóôõöøùúûüýÿğışčšž';

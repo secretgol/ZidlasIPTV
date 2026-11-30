@@ -1,19 +1,19 @@
 import 'package:flutter/material.dart';
 
-// Default palette: Tema 2 — Crimson Cinema (Mat Kömür + Sinema Kırmızısı + Şampanya Altın)
-const kBg = Color(0xFF0B0B0F);
-const kPanel = Color(0xFF13131A);
-const kSurface = Color(0xFF181822);
-const kSurface2 = Color(0xFF20202D);
+// Default palette: IPVIO Stream tarzı derin gece laciverti & zümrüt yeşili
+const kBg = Color(0xFF0B0E17);
+const kPanel = Color(0xFF131826);
+const kSurface = Color(0xFF181E30);
+const kSurface2 = Color(0xFF1E263B);
 const kBorder = Color(0x1AFFFFFF); // rgba(255,255,255,0.10)
 const kBorderSoft = Color(0x0FFFFFFF); // rgba(255,255,255,0.06)
 
-const kCyan = Color(0xFFE50914); // Primary accent (Crimson Cinema default)
+const kCyan = Color(0xFF10B981); // Primary accent (IPVIO Emerald default)
 const kGold = Color(0xFFD9BC84);
 const kGoldInk = Color(0xFF17130A);
 const kLive = Color(0xFFEF4444);
 const kOk = Color(0xFF34D399);
-const kText = Color(0xFFF2F3F7);
+const kText = Color(0xFFF2F4F8);
 const kTextSoft = Color(0xFFC6CCDA);
 const kTextMuted = Color(0xFF8B93A7);
 
@@ -37,9 +37,19 @@ class AppThemeSpec {
 
 const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
+    id: 'ipvio',
+    name: 'IPVIO Emerald',
+    subtitle: 'Derin gece laciverti & zümrüt yeşili (Varsayılan)',
+    bg: Color(0xFF0B0E17),
+    panel: Color(0xFF131826),
+    surface2: Color(0xFF1E263B),
+    accent: Color(0xFF10B981),
+    onAccent: Color(0xFF041C13),
+  ),
+  AppThemeSpec(
     id: 'crimson',
     name: 'Crimson Cinema',
-    subtitle: 'Mat kömür & sinema kırmızısı (Varsayılan)',
+    subtitle: 'Mat kömür & sinema kırmızısı',
     bg: Color(0xFF0B0B0F),
     panel: Color(0xFF13131A),
     surface2: Color(0xFF20202D),
@@ -49,7 +59,7 @@ const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
     id: 'midnight',
     name: 'Midnight Indigo',
-    subtitle: 'IPVIO tarzı derin gece laciverti & indigo vurgu',
+    subtitle: 'Derin gece laciverti & indigo vurgu',
     bg: Color(0xFF090B12),
     panel: Color(0xFF121624),
     surface2: Color(0xFF1B2135),
@@ -66,22 +76,12 @@ const kAppThemes = <AppThemeSpec>[
     accent: Color(0xFF22D3EE),
     onAccent: Color(0xFF03171B),
   ),
-  AppThemeSpec(
-    id: 'emerald',
-    name: 'Aurora Emerald',
-    subtitle: 'Gece mavisi & zümrüt yeşili',
-    bg: Color(0xFF06111C),
-    panel: Color(0xFF0D1B2A),
-    surface2: Color(0xFF162A3E),
-    accent: Color(0xFF10B981),
-    onAccent: Color(0xFF041C13),
-  ),
 ];
 
 AppThemeSpec themeSpecById(String id) =>
     kAppThemes.where((t) => t.id == id).firstOrNull ?? kAppThemes.first;
 
-ThemeData buildTheme([String themeId = 'crimson']) {
+ThemeData buildTheme([String themeId = 'ipvio']) {
   final spec = themeSpecById(themeId);
   final bg = spec.bg;
   final panel = spec.panel;

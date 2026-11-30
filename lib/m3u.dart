@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:typed_data';
 import 'models.dart';
+import 'util.dart';
 
 class M3uResult {
   final List<Channel> channels;
@@ -112,7 +113,7 @@ M3uResult parseM3u(String text) {
           out.add(Channel(
             name: finalName,
             url: line,
-            group: cleanGrp,
+            group: smartChannelGroup(cleanGrp, finalName),
             logo: logo ?? '',
             epgId: (tvgId ?? '').toLowerCase(),
           ));

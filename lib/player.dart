@@ -359,6 +359,17 @@ class _PlayerScreenState extends State<PlayerScreen> {
         subtitle: _cur.subtitle,
       )));
     }
+    if (Platform.isAndroid && widget.state.playerEngine == 'vlc') {
+      final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
+      if (mounted) {
+        if (!ok) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Harici VLC açılamadı, dahili oynatıcı kullanılıyor.')));
+        } else {
+          Navigator.pop(context);
+          return;
+        }
+      }
+    }
     if (_useExo && (url.startsWith('http://') || url.startsWith('https://'))) {
       final hadPrev = _exo != null || _mpv != null;
       await _disposeExo();
@@ -366,22 +377,45 @@ class _PlayerScreenState extends State<PlayerScreen> {
       // Tek bağlantılı IPTV soketi + RK3518 MediaCodec serbest kalma süresi
       if (hadPrev) {
         if (mounted) setState(() => _playing = false);
-        await Future.delayed(const Duration(milliseconds: 380));
+        await Future.delayed(const Duration(milliseconds: 420));
       }
       if (!mounted || myGen != _startGen) return;
-      for (var attempt = 0; attempt < 2; attempt++) {
-        if (attempt > 0) {
-          await Future.delayed(const Duration(milliseconds: 600));
+
+      // Akıllı aday URL zinciri: asıl URL + .ts/.m3u8 eşleniği + yedek varyantlar
+      final candidates = <String>[];
+      void addCandidate(String u) {
+        if (u.isEmpty || candidates.contains(u)) return;
+        candidates.add(u);
+        if (_cur.isLive) {
+          if (RegExp(r'\.ts(\?.*)?$', caseSensitive: false).hasMatch(u)) {
+            final alt = u.replaceFirst(RegExp(r'\.ts(\?.*)?$', caseSensitive: false), '.m3u8');
+            if (!candidates.contains(alt)) candidates.add(alt);
+          } else if (RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false).hasMatch(u)) {
+            final alt = u.replaceFirst(RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false), '.ts');
+            if (!candidates.contains(alt)) candidates.add(alt);
+          }
+        }
+      }
+      addCandidate(url);
+      if (_cur.isLive && _cur.variants.length > 1) {
+        for (var i = 0; i < _cur.variants.length; i++) {
+          addCandidate(_cur.variants[i].url);
+        }
+      }
+
+      for (var idx = 0; idx < candidates.length; idx++) {
+        if (idx > 0) {
+          await Future.delayed(const Duration(milliseconds: 280));
           if (!mounted || myGen != _startGen) return;
         }
         try {
           final exo = VideoPlayerController.networkUrl(
-            Uri.parse(url),
+            Uri.parse(candidates[idx]),
             httpHeaders: {'User-Agent': _cur.userAgent},
           );
           _exo = exo;
           exo.addListener(_onExoTick);
-          await exo.initialize();
+          await exo.initialize().timeout(const Duration(seconds: 10));
           if (!mounted || _exo != exo || myGen != _startGen) {
             await exo.dispose();
             return;
@@ -398,14 +432,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
         } catch (_) {
           await _disposeExo();
         }
-      }
-      // Yedek varyant varsa önce ExoPlayer ile sonraki varyantı dene
-      if (_cur.isLive && _cur.variants.length > 1 && _variantIdx + 1 < _cur.variants.length) {
-        _variantIdx++;
-        if (mounted && myGen == _startGen) {
-          _start(overrideUrl: _cur.variants[_variantIdx].url);
-        }
-        return;
       }
       _exoFailed = true;
     }
