@@ -319,11 +319,11 @@ class _SportsHubViewState extends State<SportsHubView> {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
               decoration: BoxDecoration(
-                color: kDanger.withValues(alpha: 0.16),
+                color: kLive.withValues(alpha: 0.16),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: kDanger.withValues(alpha: 0.5)),
+                border: Border.all(color: kLive.withValues(alpha: 0.5)),
               ),
-              child: Text('● $liveCount CANLI', style: const TextStyle(color: kDanger, fontSize: 11.5, fontWeight: FontWeight.w700)),
+              child: Text('● $liveCount CANLI', style: const TextStyle(color: kLive, fontSize: 11.5, fontWeight: FontWeight.w700)),
             ),
           const Spacer(),
           OutlinedButton.icon(
@@ -414,7 +414,7 @@ class _SportsHubViewState extends State<SportsHubView> {
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
             decoration: BoxDecoration(
-              color: m.isLive ? kDanger.withValues(alpha: 0.18) : kSurface2,
+              color: m.isLive ? kLive.withValues(alpha: 0.18) : kSurface2,
               borderRadius: BorderRadius.circular(6),
             ),
             child: Text(
@@ -422,7 +422,7 @@ class _SportsHubViewState extends State<SportsHubView> {
               style: TextStyle(
                 fontSize: 11,
                 fontWeight: FontWeight.w700,
-                color: m.isLive ? kDanger : (m.isFinished ? kTextMuted : accent),
+                color: m.isLive ? kLive : (m.isFinished ? kTextMuted : accent),
               ),
             ),
           ),
@@ -569,7 +569,7 @@ class _LiveScoreOverlayState extends State<LiveScoreOverlay> {
                 ),
                 if (m.isLive) ...[
                   const SizedBox(width: 4),
-                  Text(m.statusText, style: const TextStyle(fontSize: 10, color: kDanger, fontWeight: FontWeight.w700)),
+                  Text(m.statusText, style: const TextStyle(fontSize: 10, color: kLive, fontWeight: FontWeight.w700)),
                 ],
               ]),
             ),

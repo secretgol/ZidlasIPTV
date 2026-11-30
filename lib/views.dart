@@ -2036,7 +2036,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             icon: _trailerBusy
                 ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
                 : Icon(_trailerOpen ? Icons.stop_circle_outlined : Icons.ondemand_video_rounded,
-                    color: _trailerOpen ? kDanger : (hasDirectTrailer ? kGold : kCyan)),
+                    color: _trailerOpen ? kLive : (hasDirectTrailer ? kGold : kCyan)),
             label: Text(_trailerOpen
                 ? 'Fragmanı Kapat'
                 : (_trailerBusy ? 'Fragman Yükleniyor…' : 'Fragman İzle (Uygulama İçi)')),
@@ -2085,8 +2085,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     ),
                     TextButton.icon(
                       onPressed: _stopTrailer,
-                      icon: const Icon(Icons.close_rounded, size: 16, color: kDanger),
-                      label: const Text('Kapat', style: TextStyle(color: kDanger)),
+                      icon: const Icon(Icons.close_rounded, size: 16, color: kLive),
+                      label: const Text('Kapat', style: TextStyle(color: kLive)),
                     ),
                   ]),
                 ),
