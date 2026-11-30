@@ -28,6 +28,7 @@ class AppState extends ChangeNotifier {
   bool groupVariants = true;
   String themeId = 'crimson';
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
+  String playerEngine = 'exo'; // 'exo' (Android Media3/ExoPlayer) | 'mpv' (libmpv)
   String tmdbApiKey = '';
   String deviceMac = '';
   String macPanelUrl = '';
@@ -85,6 +86,7 @@ class AppState extends ChangeNotifier {
     groupVariants = _prefs.getBool('group_variants') ?? true;
     themeId = _prefs.getString('theme_id') ?? 'crimson';
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
+    playerEngine = _prefs.getString('player_engine') ?? 'exo';
     tmdbApiKey = _prefs.getString('tmdb_key') ?? '';
     hiddenCats = (_prefs.getStringList('hidden_cats') ?? const []).toSet();
     try {
@@ -196,6 +198,12 @@ class AppState extends ChangeNotifier {
   Future<void> setHwdecMode(String mode) async {
     hwdecMode = mode;
     await _prefs.setString('hwdec_mode', mode);
+    notifyListeners();
+  }
+
+  Future<void> setPlayerEngine(String engine) async {
+    playerEngine = engine;
+    await _prefs.setString('player_engine', engine);
     notifyListeners();
   }
 

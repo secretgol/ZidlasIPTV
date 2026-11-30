@@ -36,6 +36,21 @@ Future<List<dynamic>> _getList(String url, Source s) async {
   return compute(_decodeList, r.bodyBytes);
 }
 
+String _catName(Map x, Map<String, String> names) {
+  final cid = '${x['category_id'] ?? ''}'.trim();
+  if (cid.isNotEmpty && names.containsKey(cid)) return names[cid]!;
+  final cids = x['category_ids'];
+  if (cids is List) {
+    for (final id in cids) {
+      final k = '$id'.trim();
+      if (k.isNotEmpty && names.containsKey(k)) return names[k]!;
+    }
+  }
+  final direct = '${x['category_name'] ?? ''}'.trim();
+  if (direct.isNotEmpty) return direct;
+  return '';
+}
+
 Future<List<Channel>> loadXtream(Source s) async {
   final base = _base(s);
   final user = Uri.encodeComponent(s.user);
@@ -50,7 +65,7 @@ Future<List<Channel>> loadXtream(Source s) async {
           sourceId: s.id,
           name: '${x['name'] ?? ''}',
           url: '$base/live/$user/$pass/${x['stream_id']}.ts',
-          group: names['${x['category_id']}'] ?? '',
+          group: _catName(x, names),
           logo: '${x['stream_icon'] ?? ''}',
           epgId: ('${x['epg_channel_id'] ?? ''}').toLowerCase(),
           streamId: '${x['stream_id'] ?? ''}',
@@ -73,7 +88,7 @@ Future<List<MediaItem>> loadXtreamItems(Source s, String kind) async {
           kind: kind,
           extId: '${movie ? x['stream_id'] : x['series_id']}',
           name: '${x['name'] ?? ''}',
-          cat: names['${x['category_id']}'] ?? '',
+          cat: _catName(x, names),
           poster: '${(movie ? x['stream_icon'] : x['cover']) ?? ''}',
           rating: '${x['rating'] ?? ''}',
           ext: movie

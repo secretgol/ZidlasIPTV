@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 import 'db.dart';
 import 'models.dart';
 import 'store.dart';
@@ -28,8 +30,12 @@ class PlayerScreen extends StatefulWidget {
 class _PlayerScreenState extends State<PlayerScreen> {
   late final Player player = Player();
   late final VideoController controller = VideoController(player);
+  VideoPlayerController? _exo;
+  bool _exoFailed = false;
   final FocusNode _focus = FocusNode();
   final FocusNode _playBtnFocus = FocusNode();
+
+  bool get _useExo => Platform.isAndroid && widget.state.playerEngine == 'exo' && !_exoFailed;
 
   late PlayItem _cur;
   late int _zapIdx;
@@ -222,34 +228,74 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (native is NativePlayer) await _applyAudioFilter(native);
   }
 
-  /// IPTV 301/302 yönlendirmelerini temiz VLC User-Agent ile önceden çözer.
-  Future<String> _resolveRedirects(String startUrl, String ua) async {
-    if (!startUrl.startsWith('http://') && !startUrl.startsWith('https://')) return startUrl;
-    var cur = startUrl;
-    final client = HttpClient();
-    client.badCertificateCallback = (_, __, ___) => true;
-    client.connectionTimeout = const Duration(seconds: 4);
-    try {
-      for (var i = 0; i < 4; i++) {
-        final req = await client.getUrl(Uri.parse(cur)).timeout(const Duration(seconds: 4));
-        req.followRedirects = false;
-        req.headers.set(HttpHeaders.userAgentHeader, ua);
-        req.headers.set(HttpHeaders.acceptHeader, '*/*');
-        final res = await req.close().timeout(const Duration(seconds: 4));
-        final loc = res.headers.value(HttpHeaders.locationHeader);
-        unawaited(res.drain<void>().catchError((_) {}));
-        if (res.isRedirect && loc != null && loc.isNotEmpty) {
-          cur = Uri.parse(cur).resolve(loc).toString();
-          continue;
-        }
-        break;
-      }
-    } catch (_) {
-      // Yönlendirme çözülemezse orijinal URL ile devam et
-    } finally {
-      client.close(force: true);
+  Future<void> _disposeExo() async {
+    final old = _exo;
+    _exo = null;
+    if (old != null) {
+      old.removeListener(_onExoTick);
+      await old.dispose();
     }
-    return cur;
+  }
+
+  void _onExoTick() {
+    final exo = _exo;
+    if (!mounted || exo == null) return;
+    final v = exo.value;
+    if (v.hasError) {
+      _exoFailed = true;
+      unawaited(_disposeExo().then((_) {
+        if (mounted) _start();
+      }));
+      return;
+    }
+    if (v.isPlaying && (_error != null || _reconnectAttempts > 0)) {
+      _reconnectAttempts = 0;
+      _reconnectTimer?.cancel();
+      _error = null;
+    }
+    if (_dragPosSec == null) {
+      _pos = v.position;
+    }
+    _dur = v.duration;
+    _playing = v.isPlaying;
+    setState(() {});
+  }
+
+  void _togglePlayPause() {
+    final exo = _exo;
+    if (exo != null && exo.value.isInitialized) {
+      exo.value.isPlaying ? exo.pause() : exo.play();
+    } else {
+      player.playOrPause();
+    }
+  }
+
+  void _seekTo(Duration d) {
+    final exo = _exo;
+    if (exo != null && exo.value.isInitialized) {
+      exo.seekTo(d);
+    } else {
+      player.seek(d);
+    }
+  }
+
+  void _setRateVal(double r) {
+    setState(() => _rate = r);
+    final exo = _exo;
+    if (exo != null && exo.value.isInitialized) {
+      exo.setPlaybackSpeed(r);
+    } else {
+      player.setRate(r);
+    }
+  }
+
+  void _toggleMute() {
+    final exo = _exo;
+    if (exo != null && exo.value.isInitialized) {
+      exo.setVolume(exo.value.volume > 0 ? 0.0 : 1.0);
+    } else {
+      player.setVolume(player.state.volume > 0 ? 0 : 100);
+    }
   }
 
   Future<void> _setMpvProp(String key, String value) async {
@@ -261,7 +307,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   Future<void> _start({String? overrideUrl}) async {
     if (mounted && _error != null) setState(() => _error = null);
-    await _configureMpv(player);
     Duration? start;
     if (!_cur.isLive && overrideUrl == null) {
       final h = await Db.progress(widget.state.profile.id, _cur.key);
@@ -279,10 +324,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
     }
     if (!mounted) return;
-    if (url.startsWith('http://') || url.startsWith('https://')) {
-      url = await _resolveRedirects(url, _cur.userAgent);
-    }
-    if (!mounted) return;
     if (_cur.isLive) {
       unawaited(widget.state.recordRecentChannel(RecentChannel(
         title: _cur.title,
@@ -291,6 +332,39 @@ class _PlayerScreenState extends State<PlayerScreen> {
         subtitle: _cur.subtitle,
       )));
     }
+    if (_useExo && (url.startsWith('http://') || url.startsWith('https://'))) {
+      await _disposeExo();
+      await player.stop();
+      if (!mounted) return;
+      try {
+        final exo = VideoPlayerController.networkUrl(
+          Uri.parse(url),
+          httpHeaders: {'User-Agent': _cur.userAgent},
+        );
+        _exo = exo;
+        exo.addListener(_onExoTick);
+        await exo.initialize();
+        if (!mounted || _exo != exo) {
+          await exo.dispose();
+          return;
+        }
+        if (start != null) await exo.seekTo(start);
+        if (_rate != 1.0) await exo.setPlaybackSpeed(_rate);
+        await exo.play();
+        if (mounted) setState(() => _playing = true);
+        _saveTimer?.cancel();
+        if (!_cur.isLive) {
+          _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
+        }
+        return;
+      } catch (_) {
+        _exoFailed = true;
+        await _disposeExo();
+      }
+    }
+    if (!mounted) return;
+    await _disposeExo();
+    await _configureMpv(player);
     await player.open(Media(url, start: start));
     _saveTimer?.cancel();
     if (!_cur.isLive) {
@@ -300,8 +374,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _save() {
     if (_cur.isLive) return;
-    final pos = player.state.position.inSeconds;
-    final dur = player.state.duration.inSeconds;
+    final pos = (_exo != null && _exo!.value.isInitialized) ? _exo!.value.position.inSeconds : player.state.position.inSeconds;
+    final dur = (_exo != null && _exo!.value.isInitialized) ? _exo!.value.duration.inSeconds : player.state.duration.inSeconds;
     if (dur > 0 && pos > 0) {
       Db.saveProgress(widget.state.profile.id, _cur, pos, dur).then((_) => widget.state.bumpHistory());
     }
@@ -315,6 +389,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _zapIdx = idx;
       _variantIdx = 0;
       _triedTsFallback = false;
+      _exoFailed = false;
       _showChannelDrawer = false;
       _cur = PlayItem(
         title: c.displayName,
@@ -344,6 +419,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     }
     setState(() {
       _triedTsFallback = false;
+      _exoFailed = false;
       _variantIdx = 0;
       _cur = PlayItem(
         title: rc.title,
@@ -378,11 +454,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _seekBy(int sec) {
     if (_cur.isLive) return;
-    final target = player.state.position + Duration(seconds: sec);
+    final curPos = (_exo != null && _exo!.value.isInitialized) ? _exo!.value.position : player.state.position;
+    final target = curPos + Duration(seconds: sec);
     final clamped = target.isNegative
         ? Duration.zero
         : (_dur > Duration.zero && target > _dur ? _dur : target);
-    player.seek(clamped);
+    _seekTo(clamped);
     _bumpHud();
   }
 
@@ -464,6 +541,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _focus.dispose();
     _playBtnFocus.dispose();
     _save();
+    _exo?.removeListener(_onExoTick);
+    _exo?.dispose();
     player.dispose();
     super.dispose();
   }
@@ -680,6 +759,39 @@ class _PlayerScreenState extends State<PlayerScreen> {
               _showSubtitleSheet();
             },
           ),
+          ListTile(
+            leading: const Icon(Icons.open_in_new_rounded, color: kGold),
+            title: const Text('Harici Oynatıcıda Aç (VLC / MX Player)'),
+            subtitle: const Text('Yayını cihazdaki VLC veya harici oynatıcıya gönder'),
+            onTap: () async {
+              Navigator.pop(ctx);
+              final u = _cur.variants.isNotEmpty ? _cur.variants[_variantIdx].url : _cur.url;
+              final ok = await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
+              if (!ok && mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Harici oynatıcı açılamadı.')));
+              }
+            },
+          ),
+          if (Platform.isAndroid) ...[
+            const Divider(),
+            const ListTile(title: Text('Oynatıcı Motoru', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan))),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16),
+              child: Wrap(spacing: 8, children: [
+                for (final e in [('exo', 'ExoPlayer (Önerilen)'), ('mpv', 'libmpv')])
+                  ChoiceChip(
+                    label: Text(e.$2),
+                    selected: widget.state.playerEngine == e.$1,
+                    onSelected: (_) async {
+                      await widget.state.setPlayerEngine(e.$1);
+                      _exoFailed = false;
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      _start();
+                    },
+                  ),
+              ]),
+            ),
+          ],
           const Divider(),
           const ListTile(title: Text('Video Çözücü (Codec / Hızlandırma)', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan))),
           Padding(
@@ -724,8 +836,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     label: Text('${r}x'),
                     selected: _rate == r,
                     onSelected: (_) {
-                      setState(() => _rate = r);
-                      player.setRate(r);
+                      _setRateVal(r);
                       Navigator.pop(ctx);
                     },
                   ),
@@ -754,7 +865,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     final onCanvas = _focus.hasPrimaryFocus;
 
     if (k == LogicalKeyboardKey.space || k == LogicalKeyboardKey.mediaPlayPause) {
-      player.playOrPause();
+      _togglePlayPause();
       _bumpHud();
       return KeyEventResult.handled;
     } else if (k == LogicalKeyboardKey.mediaFastForward) {
@@ -764,7 +875,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       _seekBy(-10);
       return KeyEventResult.handled;
     } else if (k == LogicalKeyboardKey.keyM || k == LogicalKeyboardKey.audioVolumeMute) {
-      player.setVolume(player.state.volume > 0 ? 0 : 100);
+      _toggleMute();
       return KeyEventResult.handled;
     } else if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.info) {
       _showOptionsSheet();
@@ -783,7 +894,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
       if (!_hudVisible) {
         _bumpHud(focusControls: true);
       } else {
-        player.playOrPause();
+        _togglePlayPause();
         _bumpHud();
       }
       return KeyEventResult.handled;
@@ -986,7 +1097,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                         },
                         onChanged: (v) => setState(() => _dragPosSec = v),
                         onChangeEnd: (v) {
-                          player.seek(Duration(seconds: v.round()));
+                          _seekTo(Duration(seconds: v.round()));
                           setState(() {
                             _pos = Duration(seconds: v.round());
                             _dragPosSec = null;
@@ -1038,7 +1149,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       icon: Icon(_playing ? Icons.pause_rounded : Icons.play_arrow_rounded, size: 28),
                       tooltip: _playing ? 'Durdur' : 'Oynat',
                       onPressed: () {
-                        player.playOrPause();
+                        _togglePlayPause();
                         _bumpHud();
                       },
                     ),
@@ -1143,7 +1254,22 @@ class _PlayerScreenState extends State<PlayerScreen> {
               behavior: HitTestBehavior.translucent,
               onTap: _bumpHud,
               child: Stack(fit: StackFit.expand, children: [
-                Center(child: Video(controller: controller, fit: _fit, controls: NoVideoControls)),
+                if (_exo != null && _exo!.value.isInitialized)
+                  SizedBox.expand(
+                    child: FittedBox(
+                      fit: _fit,
+                      clipBehavior: Clip.hardEdge,
+                      child: SizedBox(
+                        width: _exo!.value.size.width > 0 ? _exo!.value.size.width : 1280,
+                        height: _exo!.value.size.height > 0 ? _exo!.value.size.height : 720,
+                        child: VideoPlayer(_exo!),
+                      ),
+                    ),
+                  )
+                else if (_useExo && _error == null)
+                  const Center(child: CircularProgressIndicator())
+                else
+                  Center(child: Video(controller: controller, fit: _fit, controls: NoVideoControls)),
 
                 // Sade üst başlık barı
                 if (_hudVisible || _error != null)

@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.2.1
+### Kritik Düzeltmeler
+- **Android ExoPlayer (Media3) Motoru Eklendi (IPVIO / TiviMate Seviyesi Uyumluluk):** Android TV ve Android Box (RK3518 vb.) cihazlarda varsayılan oynatıcı motoru **Google Media3 / ExoPlayer** yapıldı (açılamayan kodeklerde otomatik `libmpv`'ye geçer; Ayarlar'dan tek tıkla değiştirilebilir).
+- **Tek Bağlantılı IPTV Token Düzeltmesi:** Oynatma öncesi ikinci bağlantı açan HTTP ön-istek kaldırıldı — `Failed to open` hatası giderildi.
+- **Canlı TV / Film / Dizi Kategori Gruplandırması:** Modern Xtream/XUI panellerdeki `category_ids` dizisi desteği eklendi ve M3U `group-title` (çift/tek tırnak + Türkçe kategori eşleştirme: Spor, Haber, Sinema, Ulusal, Çocuk, Belgesel vb.) düzeltildi.
+
 ## v1.2.0
 ### Büyük Görsel & Oynatıcı Güncellemesi
 - **Yeni Varsayılan Tema — Crimson Cinema + 3 Tema Seçici:** Mat kömür zemin + sinema kırmızısı + altın rozetli **Crimson Cinema** varsayılan tema yapıldı; **Ayarlar → Uygulama Teması** üzerinden *Crimson Cinema*, *Obsidian Cyan* ve *Aurora Emerald* arasında tek tıkla geçiş yapılabilir.

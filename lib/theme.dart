@@ -47,6 +47,16 @@ const kAppThemes = <AppThemeSpec>[
     onAccent: Colors.white,
   ),
   AppThemeSpec(
+    id: 'midnight',
+    name: 'Midnight Indigo',
+    subtitle: 'IPVIO tarzı derin gece laciverti & indigo vurgu',
+    bg: Color(0xFF090B12),
+    panel: Color(0xFF121624),
+    surface2: Color(0xFF1B2135),
+    accent: Color(0xFF6366F1),
+    onAccent: Colors.white,
+  ),
+  AppThemeSpec(
     id: 'obsidian',
     name: 'Obsidian Cyan',
     subtitle: 'Obsidyen siyah-lacivert & parlak cyan',

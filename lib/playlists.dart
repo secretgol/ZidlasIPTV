@@ -698,6 +698,30 @@ class SettingsView extends StatelessWidget {
                   ]),
                 ]),
               ),
+              if (Platform.isAndroid) ...[
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    const Row(children: [
+                      Icon(Icons.play_circle_outline_rounded, color: kGold, size: 20),
+                      SizedBox(width: 10),
+                      Text('Oynatıcı Motoru (Android)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                    ]),
+                    const SizedBox(height: 4),
+                    const Text('ExoPlayer (Media3) Android TV & IPTV Box için önerilir; açılmazsa otomatik libmpv\'ye geçer.', style: TextStyle(color: kTextMuted, fontSize: 12)),
+                    const SizedBox(height: 8),
+                    Wrap(spacing: 8, runSpacing: 8, children: [
+                      for (final e in [('exo', 'ExoPlayer (Önerilen)'), ('mpv', 'libmpv (Gelişmiş Ses/Altyazı)')])
+                        ChoiceChip(
+                          label: Text(e.$2),
+                          selected: s.playerEngine == e.$1,
+                          onSelected: (_) => s.setPlayerEngine(e.$1),
+                        ),
+                    ]),
+                  ]),
+                ),
+              ],
               const Divider(height: 1),
               SwitchListTile(
                 secondary: const Icon(Icons.layers_outlined, color: kCyan),

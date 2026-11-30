@@ -29,6 +29,38 @@ bool _isMovieEntry(String url, String name) {
   return _vodExtRegex.hasMatch(l);
 }
 
+const _trGroupMap = {
+  'sports': 'Spor',
+  'sport': 'Spor',
+  'news': 'Haber',
+  'movies': 'Sinema',
+  'movie': 'Sinema',
+  'cinema': 'Sinema',
+  'general': 'Ulusal / Genel',
+  'kids': 'Çocuk',
+  'children': 'Çocuk',
+  'music': 'Müzik',
+  'documentary': 'Belgesel',
+  'entertainment': 'Eğlence',
+  'culture': 'Kültür',
+  'religious': 'Dini',
+  'lifestyle': 'Yaşam',
+  'education': 'Eğitim',
+  'business': 'Ekonomi',
+  'science': 'Bilim',
+  'travel': 'Gezi',
+  'cooking': 'Yemek',
+  'undefined': 'Diğer',
+};
+
+String _cleanGroup(String? raw) {
+  final g = (raw ?? '').trim();
+  if (g.isEmpty) return 'Genel';
+  final primary = g.split(';').first.trim();
+  if (primary.isEmpty) return 'Genel';
+  return _trGroupMap[primary.toLowerCase()] ?? primary;
+}
+
 M3uResult parseM3u(String text) {
   final out = <Channel>[];
   final movies = <MediaItem>[];
@@ -37,15 +69,15 @@ M3uResult parseM3u(String text) {
 
   String epgUrl = '';
   String? name, logo, group, tvgId;
-  final attr = RegExp(r'([\w-]+)="([^"]*)"');
+  final attr = RegExp(r'''([\w-]+)\s*=\s*(?:"([^"]*)"|'([^']*)')''');
   for (final raw in text.split(RegExp(r'\r?\n'))) {
     final line = raw.trim();
     if (line.isEmpty) continue;
     if (line.startsWith('#EXTM3U')) {
-      final a = {for (final m in attr.allMatches(line)) m.group(1)!.toLowerCase(): m.group(2)!};
+      final a = {for (final m in attr.allMatches(line)) m.group(1)!.toLowerCase(): (m.group(2) ?? m.group(3) ?? '')};
       epgUrl = (a['url-tvg'] ?? a['x-tvg-url'] ?? a['tvg-url'] ?? '').split(',').first.trim();
     } else if (line.startsWith('#EXTINF')) {
-      final a = {for (final m in attr.allMatches(line)) m.group(1)!.toLowerCase(): m.group(2)!};
+      final a = {for (final m in attr.allMatches(line)) m.group(1)!.toLowerCase(): (m.group(2) ?? m.group(3) ?? '')};
       logo = a['tvg-logo'];
       group = a['group-title'];
       tvgId = a['tvg-id'];
@@ -57,13 +89,14 @@ M3uResult parseM3u(String text) {
     } else if (!line.startsWith('#')) {
       if (name != null) {
         final finalName = name.isNotEmpty ? name : (group?.isNotEmpty == true ? group! : 'Kanal');
+        final cleanGrp = _cleanGroup(group);
         if (_isSeriesEntry(line, finalName)) {
           final m = _epRegex.firstMatch(finalName);
           final sn = m != null ? (int.tryParse(m.group(1)!) ?? 1) : 1;
           final ep = m != null ? (int.tryParse(m.group(2)!) ?? 1) : 1;
           final baseName = m != null ? finalName.substring(0, m.start).trim().replaceAll(RegExp(r'[-:\|]+$'), '').trim() : finalName;
           final key = (baseName.isEmpty ? finalName : baseName).toLowerCase();
-          seriesMeta.putIfAbsent(key, () => (name: baseName.isEmpty ? finalName : baseName, cat: group ?? 'Diziler', poster: logo ?? ''));
+          seriesMeta.putIfAbsent(key, () => (name: baseName.isEmpty ? finalName : baseName, cat: cleanGrp, poster: logo ?? ''));
           seriesEps.putIfAbsent(key, () => []).add({'s': sn, 'e': ep, 't': finalName, 'u': line});
         } else if (_isMovieEntry(line, finalName)) {
           movies.add(MediaItem(
@@ -71,7 +104,7 @@ M3uResult parseM3u(String text) {
             kind: 'movie',
             extId: line,
             name: finalName,
-            cat: group ?? '',
+            cat: cleanGrp,
             poster: logo ?? '',
             ext: 'direct',
           ));
@@ -79,7 +112,7 @@ M3uResult parseM3u(String text) {
           out.add(Channel(
             name: finalName,
             url: line,
-            group: group ?? '',
+            group: cleanGrp,
             logo: logo ?? '',
             epgId: (tvgId ?? '').toLowerCase(),
           ));
