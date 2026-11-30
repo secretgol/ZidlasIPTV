@@ -1,7 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
+import 'package:media_kit/media_kit.dart';
+import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'package:video_player/video_player.dart';
 import 'db.dart';
 import 'models.dart';
 import 'multiview.dart';
@@ -1330,12 +1335,18 @@ class _VodViewState extends State<VodView> {
   final scroll = ScrollController();
   final List<MediaItem> items = [];
   List<String> cats = [];
+  List<MediaItem> _recentItems = [];
+  List<({String title, List<MediaItem> items})> _catRows = [];
+  bool _rowsLoading = false;
+  bool _rowMode = true;
   String query = '', cat = '', sort = 'default';
   bool more = true, busy = false;
   int gen = 0, ver = -1, vVer = -1, wVer = -1;
   Timer? deb;
 
   AppState get s => widget.state;
+  String? get _vodSrc => s.mergeVodSources ? '*' : s.active?.id;
+  bool get _showRows => !widget.watchOnly && _rowMode && cat.isEmpty && query.trim().isEmpty && sort == 'default';
 
   @override
   void initState() {
@@ -1365,10 +1376,12 @@ class _VodViewState extends State<VodView> {
     wVer = s.watchVersion;
     gen++;
     items.clear();
+    _recentItems = [];
+    _catRows = [];
     more = true;
     busy = false;
-    final src = s.active?.id;
-    if (src == null) {
+    final src = _vodSrc;
+    if (src == null || src.isEmpty) {
       cats = [];
       if (mounted) setState(() {});
       return;
@@ -1379,12 +1392,53 @@ class _VodViewState extends State<VodView> {
       cats = c;
       if (!cats.contains(cat)) cat = '';
     }
-    await _more();
+    if (_showRows) {
+      await _loadRows();
+    } else {
+      await _more();
+    }
+  }
+
+  Future<void> _loadRows() async {
+    final src = _vodSrc;
+    if (src == null || src.isEmpty) return;
+    final myGen = gen;
+    if (mounted) setState(() => _rowsLoading = true);
+    final catPrefix = widget.kind ?? 'vod';
+    final visibleCats = [for (final c in cats) if (!s.hiddenCats.contains('$catPrefix|$c')) c];
+    final recent = await Db.items(
+      src: src,
+      profile: s.profile.id,
+      kind: widget.kind,
+      kids: s.profile.kids,
+      sort: 'recent',
+      limit: 16,
+    );
+    if (myGen != gen || !mounted) return;
+    final rows = <({String title, List<MediaItem> items})>[];
+    for (final c in visibleCats.take(12)) {
+      final list = await Db.items(
+        src: src,
+        profile: s.profile.id,
+        kind: widget.kind,
+        cat: c,
+        kids: s.profile.kids,
+        limit: 14,
+      );
+      if (myGen != gen || !mounted) return;
+      if (list.isNotEmpty) rows.add((title: c, items: list));
+    }
+    if (myGen != gen || !mounted) return;
+    setState(() {
+      _recentItems = recent;
+      _catRows = rows;
+      _rowsLoading = false;
+    });
   }
 
   Future<void> _more() async {
-    final src = s.active?.id;
-    if (src == null || busy || !more) return;
+    final src = _vodSrc;
+    if (src == null || src.isEmpty || busy || !more) return;
     busy = true;
     final myGen = gen;
     final r = await Db.items(
@@ -1412,7 +1466,11 @@ class _VodViewState extends State<VodView> {
     more = true;
     busy = false;
     if (scroll.hasClients) scroll.jumpTo(0);
-    _more();
+    if (_showRows) {
+      _loadRows();
+    } else {
+      _more();
+    }
   }
 
   void _open(MediaItem it) {
@@ -1548,14 +1606,18 @@ class _VodViewState extends State<VodView> {
               ),
               const SizedBox(width: 6),
               ChoiceChip(
-                label: Text(widget.kind == 'series' ? 'Tüm Diziler' : 'Tüm Filmler'),
-                selected: cat.isEmpty && sort == 'default',
+                avatar: Icon(_rowMode ? Icons.view_carousel_rounded : Icons.grid_view_rounded, size: 15),
+                label: Text(_rowMode ? 'Yatay Satır' : 'Izgara'),
+                selected: _rowMode && cat.isEmpty && sort == 'default',
                 onSelected: (_) {
-                  cat = '';
-                  sort = 'default';
+                  _rowMode = !_rowMode;
                   _filterChanged();
                 },
               ),
+              if (s.mergeVodSources) ...[
+                const SizedBox(width: 8),
+                TagPill('Birleşik Arşiv', color: accent.withValues(alpha: 0.16), textColor: accent),
+              ],
             ]),
           ),
         ),
@@ -1579,30 +1641,105 @@ class _VodViewState extends State<VodView> {
           ),
       ],
       Expanded(
-        child: items.isEmpty && !busy
-            ? Center(
-                child: Padding(
-                  padding: const EdgeInsets.all(24),
-                  child: Text(widget.watchOnly
-                      ? 'İzleme listeniz boş. Bir filmde yer imi simgesine dokunun.'
-                      : 'Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
-                ),
-              )
-            : GridView.builder(
-                controller: scroll,
-                cacheExtent: 300,
-                padding: const EdgeInsets.all(14),
-                gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                  maxCrossAxisExtent: 155,
-                  childAspectRatio: 0.56,
-                  crossAxisSpacing: 12,
-                  mainAxisSpacing: 12,
-                ),
-                itemCount: items.length,
-                itemBuilder: (_, i) => _tile(items[i]),
-              ),
+        child: _showRows
+            ? _buildNetflixRows(accent)
+            : (items.isEmpty && !busy
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(24),
+                      child: Text(widget.watchOnly
+                          ? 'İzleme listeniz boş. Bir filmde yer imi simgesine dokunun.'
+                          : 'Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
+                    ),
+                  )
+                : GridView.builder(
+                    controller: scroll,
+                    cacheExtent: 300,
+                    padding: const EdgeInsets.all(14),
+                    gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+                      maxCrossAxisExtent: 155,
+                      childAspectRatio: 0.56,
+                      crossAxisSpacing: 12,
+                      mainAxisSpacing: 12,
+                    ),
+                    itemCount: items.length,
+                    itemBuilder: (_, i) => _tile(items[i]),
+                  )),
       ),
     ]);
+  }
+
+  Widget _buildNetflixRows(Color accent) {
+    if (_rowsLoading && _recentItems.isEmpty && _catRows.isEmpty) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    if (_recentItems.isEmpty && _catRows.isEmpty) {
+      return const Center(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: Text('Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
+        ),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      children: [
+        if (_recentItems.isNotEmpty)
+          _posterRowSection(
+            title: 'Yeni Eklenenler',
+            list: _recentItems,
+            accent: accent,
+            onSeeAll: () {
+              _rowMode = false;
+              _filterChanged();
+            },
+          ),
+        for (final row in _catRows)
+          _posterRowSection(
+            title: row.title,
+            list: row.items,
+            accent: accent,
+            onSeeAll: () {
+              cat = row.title;
+              _filterChanged();
+            },
+          ),
+      ],
+    );
+  }
+
+  Widget _posterRowSection({
+    required String title,
+    required List<MediaItem> list,
+    required Color accent,
+    required VoidCallback onSeeAll,
+  }) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 18),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(
+            child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+          ),
+          TextButton.icon(
+            onPressed: onSeeAll,
+            icon: const Icon(Icons.chevron_right_rounded, size: 18),
+            iconAlignment: IconAlignment.end,
+            label: Text('Tümünü göster', style: TextStyle(fontSize: 12.5, color: accent, fontWeight: FontWeight.w600)),
+          ),
+        ]),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 224,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: list.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 12),
+            itemBuilder: (_, i) => SizedBox(width: 132, child: _tile(list[i])),
+          ),
+        ),
+      ]),
+    );
   }
 }
 
@@ -1618,6 +1755,11 @@ class MovieDetailScreen extends StatefulWidget {
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
   VodDetail? _detail;
   bool _loading = true;
+  bool _trailerBusy = false;
+  bool _trailerOpen = false;
+  VideoPlayerController? _trailerExo;
+  Player? _trailerMpv;
+  VideoController? _trailerMpvCtrl;
 
   AppState get s => widget.state;
   MediaItem get it => widget.item;
@@ -1626,6 +1768,37 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void initState() {
     super.initState();
     _loadDetail();
+  }
+
+  @override
+  void dispose() {
+    _stopTrailer(updateUi: false);
+    super.dispose();
+  }
+
+  Future<void> _stopTrailer({bool updateUi = true}) async {
+    final exo = _trailerExo;
+    _trailerExo = null;
+    if (exo != null) {
+      try {
+        await exo.pause();
+        await exo.dispose();
+      } catch (_) {}
+    }
+    final mpv = _trailerMpv;
+    _trailerMpv = null;
+    _trailerMpvCtrl = null;
+    if (mpv != null) {
+      try {
+        await mpv.dispose();
+      } catch (_) {}
+    }
+    if (updateUi && mounted) {
+      setState(() {
+        _trailerOpen = false;
+        _trailerBusy = false;
+      });
+    }
   }
 
   Future<void> _loadDetail() async {
@@ -1644,6 +1817,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   }
 
   void _play() {
+    _stopTrailer();
     final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
     if (src == null) return;
     Navigator.push(
@@ -1664,7 +1838,70 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     );
   }
 
-  Future<void> _watchTrailer() async {
+  String _extractYoutubeId(String raw) {
+    final u = raw.trim();
+    if (u.isEmpty) return '';
+    final m1 = RegExp(r'(?:v=|youtu\.be/|embed/|shorts/)([A-Za-z0-9_-]{11})').firstMatch(u);
+    if (m1 != null) return m1.group(1)!;
+    if (RegExp(r'^[A-Za-z0-9_-]{11}$').hasMatch(u)) return u;
+    return '';
+  }
+
+  Future<String?> _resolveTrailerStreamUrl() async {
+    final direct = _detail?.trailerUrl.trim() ?? '';
+    if (direct.isNotEmpty && RegExp(r'\.(mp4|m3u8|webm)(\?.*)?$', caseSensitive: false).hasMatch(direct)) {
+      return direct;
+    }
+    var ytId = _extractYoutubeId(direct);
+    const pipedHosts = [
+      'https://pipedapi.kavin.rocks',
+      'https://api.piped.private.coffee',
+      'https://pipedapi.adminforge.de',
+    ];
+    if (ytId.isEmpty) {
+      final cleanName = it.name.replaceAll(RegExp(r'\[.*?\]|\(.*?\)'), '').trim();
+      final q = Uri.encodeQueryComponent('$cleanName official trailer');
+      for (final host in pipedHosts) {
+        try {
+          final r = await http.get(Uri.parse('$host/search?q=$q&filter=videos')).timeout(const Duration(seconds: 4));
+          if (r.statusCode == 200) {
+            final j = jsonDecode(r.body);
+            final list = j is Map ? (j['items'] as List? ?? const []) : const [];
+            for (final item in list) {
+              if (item is Map) {
+                final id = _extractYoutubeId('${item['url'] ?? ''}');
+                if (id.isNotEmpty) {
+                  ytId = id;
+                  break;
+                }
+              }
+            }
+          }
+          if (ytId.isNotEmpty) break;
+        } catch (_) {}
+      }
+    }
+    if (ytId.isEmpty) return null;
+    for (final host in pipedHosts) {
+      try {
+        final r = await http.get(Uri.parse('$host/streams/$ytId')).timeout(const Duration(seconds: 5));
+        if (r.statusCode != 200) continue;
+        final j = jsonDecode(r.body);
+        if (j is! Map) continue;
+        final hls = '${j['hls'] ?? ''}'.trim();
+        if (hls.startsWith('http')) return hls;
+        final vs = j['videoStreams'] as List? ?? const [];
+        for (final v in vs) {
+          if (v is Map && v['videoOnly'] == false && '${v['url'] ?? ''}'.startsWith('http')) {
+            return '${v['url']}';
+          }
+        }
+      } catch (_) {}
+    }
+    return null;
+  }
+
+  Future<void> _openYoutubeExternal() async {
     final direct = _detail?.trailerUrl.trim() ?? '';
     final cleanName = it.name.replaceAll(RegExp(r'\[.*?\]'), '').trim();
     final url = direct.isNotEmpty
@@ -1676,6 +1913,54 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(content: Text('Fragman bağlantısı açılamadı.')),
       );
+    }
+  }
+
+  Future<void> _watchTrailer() async {
+    if (_trailerOpen) {
+      await _stopTrailer();
+      return;
+    }
+    setState(() => _trailerBusy = true);
+    final streamUrl = await _resolveTrailerStreamUrl();
+    if (!mounted) return;
+    if (streamUrl == null) {
+      setState(() => _trailerBusy = false);
+      await _openYoutubeExternal();
+      return;
+    }
+    try {
+      if (Platform.isAndroid || Platform.isIOS) {
+        final c = VideoPlayerController.networkUrl(Uri.parse(streamUrl));
+        await c.initialize().timeout(const Duration(seconds: 10));
+        if (!mounted) {
+          await c.dispose();
+          return;
+        }
+        await c.play();
+        setState(() {
+          _trailerExo = c;
+          _trailerOpen = true;
+          _trailerBusy = false;
+        });
+      } else {
+        final p = Player();
+        final vc = VideoController(p);
+        await p.open(Media(streamUrl), play: true);
+        if (!mounted) {
+          await p.dispose();
+          return;
+        }
+        setState(() {
+          _trailerMpv = p;
+          _trailerMpvCtrl = vc;
+          _trailerOpen = true;
+          _trailerBusy = false;
+        });
+      }
+    } catch (_) {
+      await _stopTrailer();
+      if (mounted) await _openYoutubeExternal();
     }
   }
 
@@ -1747,9 +2032,14 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
           ),
           OutlinedButton.icon(
-            onPressed: _watchTrailer,
-            icon: Icon(Icons.ondemand_video_rounded, color: hasDirectTrailer ? kGold : kCyan),
-            label: Text(hasDirectTrailer ? 'Fragman İzle' : 'Fragman Ara (YouTube)'),
+            onPressed: _trailerBusy ? null : _watchTrailer,
+            icon: _trailerBusy
+                ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2))
+                : Icon(_trailerOpen ? Icons.stop_circle_outlined : Icons.ondemand_video_rounded,
+                    color: _trailerOpen ? kDanger : (hasDirectTrailer ? kGold : kCyan)),
+            label: Text(_trailerOpen
+                ? 'Fragmanı Kapat'
+                : (_trailerBusy ? 'Fragman Yükleniyor…' : 'Fragman İzle (Uygulama İçi)')),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
           ),
           OutlinedButton.icon(
@@ -1768,7 +2058,43 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
           ),
         ]),
-        const SizedBox(height: 22),
+        const SizedBox(height: 18),
+        if (_trailerOpen && (_trailerExo != null || _trailerMpvCtrl != null)) ...[
+          ClipRRect(
+            borderRadius: BorderRadius.circular(14),
+            child: Container(
+              decoration: BoxDecoration(color: Colors.black, border: Border.all(color: kCyan.withValues(alpha: 0.5))),
+              child: Column(children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: _trailerExo != null
+                      ? VideoPlayer(_trailerExo!)
+                      : Video(controller: _trailerMpvCtrl!, controls: AdaptiveVideoControls),
+                ),
+                Container(
+                  color: const Color(0xFF101522),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                  child: Row(children: [
+                    const Icon(Icons.ondemand_video_rounded, size: 16, color: kGold),
+                    const SizedBox(width: 8),
+                    const Expanded(child: Text('Yerleşik Fragman Oynatıcı', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                    TextButton.icon(
+                      onPressed: _openYoutubeExternal,
+                      icon: const Icon(Icons.open_in_new_rounded, size: 15),
+                      label: const Text('YouTube'),
+                    ),
+                    TextButton.icon(
+                      onPressed: _stopTrailer,
+                      icon: const Icon(Icons.close_rounded, size: 16, color: kDanger),
+                      label: const Text('Kapat', style: TextStyle(color: kDanger)),
+                    ),
+                  ]),
+                ),
+              ]),
+            ),
+          ),
+          const SizedBox(height: 18),
+        ],
         if (_loading)
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 10),

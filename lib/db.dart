@@ -84,6 +84,9 @@ class Db {
 
   static Future<int> countItems(String src, String kind) async {
     final d = await db;
+    if (src == '*') {
+      return Sqflite.firstIntValue(await d.rawQuery('SELECT COUNT(*) FROM items WHERE kind = ?', [kind])) ?? 0;
+    }
     return Sqflite.firstIntValue(await d.rawQuery('SELECT COUNT(*) FROM items WHERE source_id = ? AND kind = ?', [src, kind])) ?? 0;
   }
 
@@ -496,10 +499,18 @@ class Db {
 
   static Future<List<String>> cats(String src, String? kind, {bool kids = false}) async {
     final d = await db;
-    final rows = await d.rawQuery(
-        "SELECT DISTINCT cat FROM items WHERE source_id = ? ${kind != null ? 'AND kind = ?' : ''} "
-        "AND cat != '' ${kids ? kidsClause('cat') : ''} ORDER BY cat",
-        [src, if (kind != null) kind]);
+    final where = <String>["cat != ''"];
+    final args = <Object?>[];
+    if (src != '*') {
+      where.add('source_id = ?');
+      args.add(src);
+    }
+    if (kind != null) {
+      where.add('kind = ?');
+      args.add(kind);
+    }
+    final w = '${where.join(' AND ')} ${kids ? kidsClause('cat') : ''}';
+    final rows = await d.rawQuery("SELECT DISTINCT cat FROM items WHERE $w ORDER BY cat", args);
     return [for (final r in rows) r['cat'] as String];
   }
 
@@ -514,14 +525,18 @@ class Db {
     String q = '',
     bool watchOnly = false,
     bool kids = false,
-    String sort = 'default', // 'default' | 'az' | 'rating'
+    String sort = 'default', // 'default' | 'recent' | 'az' | 'rating'
     int offset = 0,
     int limit = pageSize,
   }) async {
     final d = await db;
     final we = _watch(profile);
-    final where = <String>['i.source_id = ?'];
-    final args = <Object?>[src];
+    final where = <String>[];
+    final args = <Object?>[];
+    if (src != '*') {
+      where.add('i.source_id = ?');
+      args.add(src);
+    }
     if (kind != null) {
       where.add('i.kind = ?');
       args.add(kind);
@@ -536,9 +551,10 @@ class Db {
       args.add('%$nq%');
     }
     if (watchOnly) where.add(we);
-    var w = where.join(' AND ');
+    var w = where.isEmpty ? '1=1' : where.join(' AND ');
     if (kids) w += kidsClause('i.cat');
     final orderBy = switch (sort) {
+      'recent' => 'i.id DESC',
       'az' => 'i.name COLLATE NOCASE ASC',
       'rating' => 'CAST(i.rating AS REAL) DESC, i.id ASC',
       _ => 'i.id ASC',
@@ -553,6 +569,80 @@ class Db {
     final pf = _pf(profile);
     final n = await d.delete('watchlist', where: 'profile = ? AND key = ?', whereArgs: [pf, key]);
     if (n == 0) await d.insert('watchlist', {'profile': pf, 'key': key});
+  }
+
+  /// Trakt / Letterboxd dışa aktarımlarından başlık eşleştirip İzleme Listesine ekler.
+  static Future<int> importWatchlistTitles(String profile, List<String> titles) async {
+    final d = await db;
+    final pf = _pf(profile);
+    final norms = <String>{};
+    for (final t in titles) {
+      final n = normName(t);
+      if (n.length >= 2) norms.add(n);
+    }
+    if (norms.isEmpty) return 0;
+    final matchedKeys = <String>{};
+    final normList = norms.toList();
+    // Exact normalized match first in batches
+    for (var i = 0; i < normList.length; i += 200) {
+      final chunk = normList.sublist(i, min(i + 200, normList.length));
+      final placeholders = List.filled(chunk.length, '?').join(',');
+      final rows = await d.rawQuery(
+        'SELECT DISTINCT key FROM items WHERE name_norm IN ($placeholders)',
+        chunk,
+      );
+      for (final r in rows) {
+        matchedKeys.add('${r['key']}');
+      }
+    }
+    if (matchedKeys.isEmpty) return 0;
+    final b = d.batch();
+    for (final k in matchedKeys) {
+      b.insert('watchlist', {'profile': pf, 'key': k}, conflictAlgorithm: ConflictAlgorithm.ignore);
+    }
+    await b.commit(noResult: true);
+    return matchedKeys.length;
+  }
+
+  /// Spor Merkezi "Yayını Bul" için anahtar kelimelerle canlı spor kanallarını arar.
+  static Future<List<Channel>> searchSportsChannels({
+    required String src,
+    required String profile,
+    required List<String> keywords,
+    bool kids = false,
+    int limit = 24,
+  }) async {
+    final d = await db;
+    final pf = _pf(profile);
+    final fe = _fav(profile);
+    final cleanKeys = [for (final k in keywords) normName(k)].where((k) => k.length >= 2).toSet().toList();
+    final where = <String>['COALESCE(ov.hidden, 0) = 0'];
+    final args = <Object?>[];
+    if (src.isNotEmpty && src != '*') {
+      where.add('c.source_id = ?');
+      args.add(src);
+    }
+    if (cleanKeys.isNotEmpty) {
+      final ors = <String>[];
+      for (final k in cleanKeys) {
+        ors.add("c.name_norm LIKE ? OR LOWER(c.grp) LIKE ?");
+        args.add('%$k%');
+        args.add('%$k%');
+      }
+      where.add('(${ors.join(' OR ')})');
+    } else {
+      where.add(_smartClause('spor'));
+    }
+    var w = where.join(' AND ');
+    if (kids) w += kidsClause('c.grp');
+    final rows = await d.rawQuery(
+      "SELECT c.*, $fe AS fav, COALESCE(ov.custom_name, '') AS custom_name "
+      "FROM channels c "
+      "LEFT JOIN channel_overrides ov ON ov.profile = '$pf' AND ov.url = c.url "
+      "WHERE $w ORDER BY c.id LIMIT ?",
+      [...args, limit],
+    );
+    return [for (final r in rows) Channel.fromRow(r)];
   }
 
   // ---------- İzleme geçmişi ----------

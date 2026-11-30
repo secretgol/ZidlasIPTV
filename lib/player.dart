@@ -10,6 +10,7 @@ import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'db.dart';
 import 'models.dart';
+import 'sports.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'util.dart';
@@ -1252,6 +1253,85 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ),
                 const SizedBox(height: 6),
               ],
+              // Canlı TV Timeshift zaman çubuğu (Duraklat / Geri Sar / Canlıya Dön)
+              if (_cur.isLive) ...[
+                Builder(builder: (_) {
+                  final liveEdge = (_dur.inSeconds > _pos.inSeconds ? _dur.inSeconds : _pos.inSeconds).toDouble();
+                  final canScrub = liveEdge >= 8;
+                  final sliderVal = (_dragPosSec ?? _pos.inSeconds.toDouble()).clamp(0.0, canScrub ? liveEdge : 1.0);
+                  final behindSec = canScrub ? (liveEdge - sliderVal).round().clamp(0, 86400) : 0;
+                  final isAtLive = behindSec <= 6 && _playing;
+                  return Row(children: [
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isAtLive ? kLive.withValues(alpha: 0.22) : kGold.withValues(alpha: 0.22),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        isAtLive ? '● CANLI' : '-${formatDuration(behindSec)}',
+                        style: TextStyle(
+                          color: isAtLive ? kLive : kGold,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: SliderTheme(
+                        data: SliderTheme.of(context).copyWith(
+                          trackHeight: 4,
+                          thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 6.5),
+                          overlayShape: const RoundSliderOverlayShape(overlayRadius: 12),
+                          activeTrackColor: isAtLive ? kLive : kGold,
+                          inactiveTrackColor: Colors.white24,
+                          thumbColor: isAtLive ? kLive : kGold,
+                        ),
+                        child: Slider(
+                          value: canScrub ? sliderVal : 1.0,
+                          max: canScrub ? liveEdge : 1.0,
+                          onChangeStart: canScrub
+                              ? (v) {
+                                  _hudTimer?.cancel();
+                                  setState(() => _dragPosSec = v);
+                                }
+                              : null,
+                          onChanged: canScrub ? (v) => setState(() => _dragPosSec = v) : null,
+                          onChangeEnd: canScrub
+                              ? (v) {
+                                  _seekTo(Duration(seconds: v.round()));
+                                  setState(() {
+                                    _pos = Duration(seconds: v.round());
+                                    _dragPosSec = null;
+                                  });
+                                  _bumpHud();
+                                }
+                              : null,
+                        ),
+                      ),
+                    ),
+                    if (!isAtLive)
+                      TextButton(
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        onPressed: () {
+                          if (canScrub) {
+                            _seekTo(Duration(seconds: liveEdge.round()));
+                          }
+                          if (!_playing) _togglePlayPause();
+                          _bumpHud();
+                        },
+                        child: const Text('Canlıya Dön', style: TextStyle(color: kCyan, fontSize: 11.5, fontWeight: FontWeight.w700)),
+                      )
+                    else
+                      const Text('Timeshift', style: TextStyle(color: kTextMuted, fontSize: 11)),
+                  ]);
+                }),
+                const SizedBox(height: 2),
+              ],
               // Film / Dizi sahne kaydırma (timeline) çubuğu
               if (!_cur.isLive)
                 Row(children: [
@@ -1313,7 +1393,6 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       onPressed: () => _zap(-1),
                     ),
                   ],
-                  if (!_cur.isLive)
                     IconButton(
                       icon: const Icon(Icons.replay_10_rounded, size: 26),
                       tooltip: '10 sn geri',
@@ -1383,6 +1462,27 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     ),
                   ],
                   if (_cur.isLive) ...[
+                    const SizedBox(width: 6),
+                    ActionChip(
+                      avatar: Icon(
+                        Icons.sports_soccer_rounded,
+                        size: 16,
+                        color: widget.state.showSportsOverlay ? kCyan : kTextSoft,
+                      ),
+                      label: Text(
+                        'Skorlar',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: widget.state.showSportsOverlay ? kCyan : kText,
+                        ),
+                      ),
+                      onPressed: () {
+                        widget.state.setShowSportsOverlay(!widget.state.showSportsOverlay);
+                        setState(() {});
+                        _bumpHud();
+                      },
+                    ),
                     const SizedBox(width: 4),
                     IconButton(
                       icon: Icon(isRec ? Icons.stop_circle : Icons.fiber_manual_record, color: isRec ? kLive : kTextSoft),
@@ -1506,6 +1606,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
                 // Alt kontrol barı (Oynat/Durdur, ±10sn, sahne kaydırma, Ses/Dil, Altyazı, Hız, Ayarlar)
                 if (_hudVisible && !_showChannelDrawer) _bottomBar(isRec, canZap),
+
+                // Sağ üst Canlı Skor katmanı (açılıp kapanabilir)
+                if (widget.state.showSportsOverlay)
+                  Positioned(
+                    top: 66,
+                    right: 16,
+                    child: SafeArea(
+                      child: LiveScoreOverlay(
+                        onClose: () {
+                          widget.state.setShowSportsOverlay(false);
+                          setState(() {});
+                        },
+                      ),
+                    ),
+                  ),
 
                 // Hızlı Kanal Çekmecesi (yayın arkada oynarken sol yanda)
                 if (_showChannelDrawer && canZap) _quickChannelDrawer(),

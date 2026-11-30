@@ -10,6 +10,7 @@ import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
 import 'playlists.dart';
+import 'sports.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'updater.dart';
@@ -57,14 +58,15 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? _lastBackPress;
 
   static const _desktopNav = [
-    (Icons.home_rounded, 'home'),
-    (Icons.search_rounded, 'search'),
-    (Icons.live_tv_rounded, 'live'),
-    (Icons.calendar_view_day_rounded, 'guide'),
-    (Icons.movie_outlined, 'movies'),
-    (Icons.tv_outlined, 'series'),
-    (Icons.video_library_outlined, 'library'),
-    (Icons.settings_outlined, 'settings'),
+    (Icons.home_rounded, 'home', 0),
+    (Icons.search_rounded, 'search', 1),
+    (Icons.live_tv_rounded, 'live', 2),
+    (Icons.sports_soccer_rounded, 'sports', 8),
+    (Icons.calendar_view_day_rounded, 'guide', 3),
+    (Icons.movie_outlined, 'movies', 4),
+    (Icons.tv_outlined, 'series', 5),
+    (Icons.video_library_outlined, 'library', 6),
+    (Icons.settings_outlined, 'settings', 7),
   ];
 
   static const _mobileTabIndices = [0, 2, 4, 5, 7];
@@ -135,7 +137,8 @@ class _HomeScreenState extends State<HomeScreen> {
           child: ListView(
             padding: const EdgeInsets.symmetric(horizontal: 8),
             children: [
-              for (var i = 0; i < _desktopNav.length; i++) _navTile(i, _desktopNav[i].$1, AppL10n.t(s.appLang, _desktopNav[i].$2)),
+              for (var i = 0; i < _desktopNav.length; i++)
+                _navTile(_desktopNav[i].$3, _desktopNav[i].$1, AppL10n.t(s.appLang, _desktopNav[i].$2), order: i),
               const Divider(height: 16),
               Tooltip(
                 message: AppL10n.t(s.appLang, 'multiview'),
@@ -171,13 +174,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _navTile(int index, IconData icon, String label) {
+  Widget _navTile(int index, IconData icon, String label, {int order = 0}) {
     final active = tab == index;
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
       child: FocusTraversalOrder(
-        order: NumericFocusOrder(index.toDouble()),
+        order: NumericFocusOrder(order.toDouble()),
         child: Tooltip(
           message: label,
           child: StatefulBuilder(builder: (ctx, setLocal) {
@@ -230,6 +233,7 @@ class _HomeScreenState extends State<HomeScreen> {
       VodView(s, kind: 'series'),
       LibraryView(s),
       SettingsView(s),
+      SportsHubView(s),
     ]);
 
     return ListenableBuilder(
@@ -325,8 +329,8 @@ class _HomeScreenState extends State<HomeScreen> {
                     ]),
                     actions: [
                       _playlistSwitcher(s),
+                      IconButton(icon: const Icon(Icons.sports_soccer_rounded), tooltip: 'Spor Merkezi', onPressed: () => setState(() => tab = 8)),
                       IconButton(icon: const Icon(Icons.search_rounded), tooltip: 'Ara', onPressed: () => setState(() => tab = 1)),
-                      IconButton(icon: const Icon(Icons.tv_outlined), tooltip: 'Diziler', onPressed: () => setState(() => tab = 5)),
                       IconButton(icon: const Icon(Icons.video_library_outlined), tooltip: 'Kitaplık', onPressed: () => setState(() => tab = 6)),
                     ],
                   ),

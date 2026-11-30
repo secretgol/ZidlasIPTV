@@ -66,13 +66,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     List<MediaItem> m = [], sr = [];
     int cc = 0, mc = 0, sc = 0;
     if (src != null) {
+      final vodSrc = s.mergeVodSources ? '*' : src;
       f = await Db.channels(src: src, profile: s.profile.id, kids: s.profile.kids, favOnly: true, limit: 20);
       l = await Db.channels(src: src, profile: s.profile.id, kids: s.profile.kids, limit: 15);
-      m = await Db.items(src: src, profile: s.profile.id, kind: 'movie', kids: s.profile.kids, limit: 20);
-      sr = await Db.items(src: src, profile: s.profile.id, kind: 'series', kids: s.profile.kids, limit: 20);
+      m = await Db.items(src: vodSrc, profile: s.profile.id, kind: 'movie', kids: s.profile.kids, limit: 20);
+      sr = await Db.items(src: vodSrc, profile: s.profile.id, kind: 'series', kids: s.profile.kids, limit: 20);
       cc = await Db.countChannels(src);
-      mc = await Db.countItems(src, 'movie');
-      sc = await Db.countItems(src, 'series');
+      mc = await Db.countItems(vodSrc, 'movie');
+      sc = await Db.countItems(vodSrc, 'series');
     }
     if (!mounted) return;
     setState(() {

@@ -26,6 +26,8 @@ class AppState extends ChangeNotifier {
   late Profile profile;
 
   bool groupVariants = true;
+  bool mergeVodSources = false;
+  bool showSportsOverlay = false;
   String themeId = 'emerald_night';
   String appLang = 'tr'; // 'tr' | 'en' | 'de' | 'fr' | 'ar'
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
@@ -86,6 +88,8 @@ class AppState extends ChangeNotifier {
     profile = profiles.where((x) => x.id == pid).firstOrNull ?? profiles.first;
 
     groupVariants = _prefs.getBool('group_variants') ?? true;
+    mergeVodSources = _prefs.getBool('merge_vod_sources') ?? false;
+    showSportsOverlay = _prefs.getBool('show_sports_overlay') ?? false;
     themeId = _prefs.getString('theme_id') ?? 'emerald_night';
     if (themeId == 'ipvio') themeId = 'emerald_night';
     appLang = _prefs.getString('app_lang') ?? 'tr';
@@ -186,6 +190,96 @@ class AppState extends ChangeNotifier {
     await _prefs.setBool('group_variants', v);
     dataVersion++;
     notifyListeners();
+  }
+
+  Future<void> setMergeVodSources(bool v) async {
+    mergeVodSources = v;
+    await _prefs.setBool('merge_vod_sources', v);
+    vodVersion++;
+    notifyListeners();
+  }
+
+  Future<void> setShowSportsOverlay(bool v) async {
+    showSportsOverlay = v;
+    await _prefs.setBool('show_sports_overlay', v);
+    notifyListeners();
+  }
+
+  /// Trakt (JSON) veya Letterboxd (CSV) dışa aktarımından izleme listesini içe aktarır.
+  Future<({int imported, int parsed})> importWatchlistFromText(String raw) async {
+    final titles = <String>[];
+    final trimmed = raw.trim();
+    if (trimmed.isEmpty) return (imported: 0, parsed: 0);
+    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+      try {
+        final decoded = jsonDecode(trimmed);
+        final list = decoded is List ? decoded : (decoded is Map ? (decoded['items'] ?? decoded['watchlist'] ?? []) : []);
+        if (list is List) {
+          for (final item in list) {
+            if (item is Map) {
+              final m = item['movie'];
+              final sh = item['show'];
+              final t = (m is Map ? m['title'] : null) ?? (sh is Map ? sh['title'] : null) ?? item['title'] ?? item['name'];
+              if (t is String && t.trim().isNotEmpty) titles.add(t.trim());
+            } else if (item is String && item.trim().isNotEmpty) {
+              titles.add(item.trim());
+            }
+          }
+        }
+      } catch (_) {}
+    } else {
+      // Letterboxd CSV (Date,Name,Year,Letterboxd URI) veya düz satır listesi
+      final lines = trimmed.split(RegExp(r'\r?\n'));
+      var nameCol = -1;
+      for (var idx = 0; idx < lines.length; idx++) {
+        final line = lines[idx].trim();
+        if (line.isEmpty) continue;
+        final cols = _parseCsvLine(line);
+        if (idx == 0 && cols.length >= 2) {
+          final lower = [for (final c in cols) c.trim().toLowerCase()];
+          nameCol = lower.indexOf('name');
+          if (nameCol < 0) nameCol = lower.indexOf('title');
+          if (nameCol >= 0) continue;
+        }
+        if (nameCol >= 0 && nameCol < cols.length) {
+          final val = cols[nameCol].trim();
+          if (val.isNotEmpty) titles.add(val);
+        } else if (cols.isNotEmpty) {
+          final val = cols.first.trim();
+          if (val.isNotEmpty) titles.add(val);
+        }
+      }
+    }
+    final imported = await Db.importWatchlistTitles(profile.id, titles);
+    if (imported > 0) {
+      watchVersion++;
+      notifyListeners();
+    }
+    return (imported: imported, parsed: titles.length);
+  }
+
+  List<String> _parseCsvLine(String line) {
+    final out = <String>[];
+    final buf = StringBuffer();
+    var inQuotes = false;
+    for (var i = 0; i < line.length; i++) {
+      final ch = line[i];
+      if (ch == '"') {
+        if (inQuotes && i + 1 < line.length && line[i + 1] == '"') {
+          buf.write('"');
+          i++;
+        } else {
+          inQuotes = !inQuotes;
+        }
+      } else if (ch == ',' && !inQuotes) {
+        out.add(buf.toString());
+        buf.clear();
+      } else {
+        buf.write(ch);
+      }
+    }
+    out.add(buf.toString());
+    return out;
   }
 
   Future<void> setTmdbKey(String key) async {
