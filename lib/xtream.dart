@@ -253,6 +253,7 @@ Future<Map<int, List<Episode>>> _fetchJellyfinEpisodes(Source s, MediaItem serie
 Future<VodDetail> fetchVodDetail(Source s, MediaItem m, {String tmdbApiKey = ''}) async {
   String overview = '', genres = '', releaseDate = '', duration = '', rating = m.rating;
   String director = '', cast = '', backdrop = '', trailer = '';
+  final techBadges = <String>[];
 
   if (s.type == 'xtream' && m.kind == 'movie' && m.ext != 'direct') {
     try {
@@ -283,6 +284,32 @@ Future<VodDetail> fetchVodDetail(Source s, MediaItem m, {String tmdbApiKey = ''}
           if (yt.isNotEmpty && yt != 'null') {
             trailer = yt.startsWith('http') ? yt : 'https://www.youtube.com/watch?v=$yt';
           }
+          final vid = info['video'];
+          if (vid is Map) {
+            final w = int.tryParse('${vid['width'] ?? 0}') ?? 0;
+            if (w >= 3800) {
+              techBadges.add('4K UHD');
+            } else if (w >= 1900) {
+              techBadges.add('1080p FHD');
+            } else if (w >= 1200) {
+              techBadges.add('720p HD');
+            }
+            final vc = '${vid['codec_name'] ?? ''}'.toUpperCase();
+            if (vc.isNotEmpty) techBadges.add(vc == 'H265' ? 'HEVC' : vc);
+            final pix = '${vid['pix_fmt'] ?? ''}'.toLowerCase();
+            if (pix.contains('10le') || pix.contains('10be')) techBadges.add('HDR 10-bit');
+          }
+          final aud = info['audio'];
+          if (aud is Map) {
+            final ch = int.tryParse('${aud['channels'] ?? 0}') ?? 0;
+            if (ch >= 6) {
+              techBadges.add('5.1');
+            } else if (ch == 2) {
+              techBadges.add('Stereo');
+            }
+            final ac = '${aud['codec_name'] ?? ''}'.toUpperCase();
+            if (ac.isNotEmpty) techBadges.add(ac);
+          }
         }
       }
     } catch (_) {}
@@ -308,6 +335,7 @@ Future<VodDetail> fetchVodDetail(Source s, MediaItem m, {String tmdbApiKey = ''}
     cast: cast,
     backdropUrl: backdrop,
     trailerUrl: trailer,
+    techBadges: techBadges,
   );
 }
 

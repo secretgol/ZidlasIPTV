@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -28,14 +30,81 @@ class PlayerScreen extends StatefulWidget {
 }
 
 class _PlayerScreenState extends State<PlayerScreen> {
-  late final Player player = Player();
-  late final VideoController controller = VideoController(player);
+  Player? _mpv;
+  VideoController? _mpvCtrl;
   VideoPlayerController? _exo;
   bool _exoFailed = false;
+  int _startGen = 0;
   final FocusNode _focus = FocusNode();
   final FocusNode _playBtnFocus = FocusNode();
 
   bool get _useExo => Platform.isAndroid && widget.state.playerEngine == 'exo' && !_exoFailed;
+
+  Player get player => _ensureMpv();
+  VideoController get controller {
+    _ensureMpv();
+    return _mpvCtrl!;
+  }
+
+  Player _ensureMpv() {
+    if (_mpv != null) return _mpv!;
+    final p = Player();
+    _mpv = p;
+    _mpvCtrl = VideoController(p);
+    _errSub = p.stream.error.listen((e) {
+      final low = e.toLowerCase();
+      if (e.isEmpty || low.contains('force-seekable') || low.contains('cannot seek')) return;
+      if (_cur.isLive && _cur.variants.length > 1 && _variantIdx + 1 < _cur.variants.length && low.contains('failed to open')) {
+        _variantIdx++;
+        _start(overrideUrl: _cur.variants[_variantIdx].url);
+        return;
+      }
+      if (_cur.isLive && !_triedTsFallback && low.contains('failed to open')) {
+        final u = _cur.url;
+        if (RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false).hasMatch(u)) {
+          _triedTsFallback = true;
+          _start(overrideUrl: u.replaceFirst(RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false), '.ts'));
+          return;
+        } else if (RegExp(r'\.ts(\?.*)?$', caseSensitive: false).hasMatch(u)) {
+          _triedTsFallback = true;
+          _start(overrideUrl: u.replaceFirst(RegExp(r'\.ts(\?.*)?$', caseSensitive: false), '.m3u8'));
+          return;
+        }
+      }
+      if (mounted) setState(() => _error = sanitizeError(e));
+      if (_cur.isLive && _reconnectAttempts < 15) {
+        _reconnectTimer?.cancel();
+        _reconnectAttempts++;
+        _reconnectTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted && _error != null) _start();
+        });
+      }
+    });
+    _playSub = p.stream.playing.listen((isPlaying) {
+      if (!mounted) return;
+      setState(() {
+        _playing = isPlaying;
+        if (isPlaying) {
+          _reconnectAttempts = 0;
+          _reconnectTimer?.cancel();
+          if (_error != null) _error = null;
+        }
+      });
+    });
+    _posSub = p.stream.position.listen((d) {
+      if (mounted && _dragPosSec == null) setState(() => _pos = d);
+    });
+    _durSub = p.stream.duration.listen((d) {
+      if (mounted) setState(() => _dur = d);
+    });
+    _tracksSub = p.stream.tracks.listen((_) {
+      if (mounted) setState(() {});
+    });
+    _trackSub = p.stream.track.listen((_) {
+      if (mounted) setState(() {});
+    });
+    return p;
+  }
 
   late PlayItem _cur;
   late int _zapIdx;
@@ -120,53 +189,6 @@ class _PlayerScreenState extends State<PlayerScreen> {
     super.initState();
     _cur = widget.item;
     _zapIdx = widget.item.zapIndex;
-    _errSub = player.stream.error.listen((e) {
-      final low = e.toLowerCase();
-      if (e.isEmpty || low.contains('force-seekable') || low.contains('cannot seek')) return;
-      if (_cur.isLive && !_triedTsFallback && low.contains('failed to open')) {
-        final u = _cur.url;
-        if (RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false).hasMatch(u)) {
-          _triedTsFallback = true;
-          _start(overrideUrl: u.replaceFirst(RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false), '.ts'));
-          return;
-        } else if (RegExp(r'\.ts(\?.*)?$', caseSensitive: false).hasMatch(u)) {
-          _triedTsFallback = true;
-          _start(overrideUrl: u.replaceFirst(RegExp(r'\.ts(\?.*)?$', caseSensitive: false), '.m3u8'));
-          return;
-        }
-      }
-      if (mounted) setState(() => _error = sanitizeError(e));
-      if (_cur.isLive && _reconnectAttempts < 15) {
-        _reconnectTimer?.cancel();
-        _reconnectAttempts++;
-        _reconnectTimer = Timer(const Duration(seconds: 4), () {
-          if (mounted && _error != null) _start();
-        });
-      }
-    });
-    _playSub = player.stream.playing.listen((isPlaying) {
-      if (!mounted) return;
-      setState(() {
-        _playing = isPlaying;
-        if (isPlaying) {
-          _reconnectAttempts = 0;
-          _reconnectTimer?.cancel();
-          if (_error != null) _error = null;
-        }
-      });
-    });
-    _posSub = player.stream.position.listen((d) {
-      if (mounted && _dragPosSec == null) setState(() => _pos = d);
-    });
-    _durSub = player.stream.duration.listen((d) {
-      if (mounted) setState(() => _dur = d);
-    });
-    _tracksSub = player.stream.tracks.listen((_) {
-      if (mounted) setState(() {});
-    });
-    _trackSub = player.stream.track.listen((_) {
-      if (mounted) setState(() {});
-    });
     _bumpHud();
     _start();
   }
@@ -205,6 +227,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await native.setProperty('tls-verify', 'no');
       await native.setProperty('network-timeout', '30');
       await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+      await native.setProperty('cache', 'yes');
+      await native.setProperty('demuxer-max-bytes', '64MiB');
+      await native.setProperty('demuxer-seekable-cache', 'yes');
       await native.setProperty('alang', 'tur,tr,eng,en');
       await native.setProperty('slang', 'tur,tr,eng,en');
       await native.setProperty('sub-scale', _subScale.toStringAsFixed(2));
@@ -306,13 +331,15 @@ class _PlayerScreenState extends State<PlayerScreen> {
   }
 
   Future<void> _start({String? overrideUrl}) async {
+    final myGen = ++_startGen;
+    _reconnectTimer?.cancel();
     if (mounted && _error != null) setState(() => _error = null);
     Duration? start;
     if (!_cur.isLive && overrideUrl == null) {
       final h = await Db.progress(widget.state.profile.id, _cur.key);
       if (h != null && h.pos > 10 && (h.dur == 0 || h.pos < h.dur * 0.95)) start = Duration(seconds: h.pos);
     }
-    if (!mounted) return;
+    if (!mounted || myGen != _startGen) return;
     final rawUrl = overrideUrl ?? _cur.url;
     String url = rawUrl;
     if (rawUrl.startsWith('stalker://') || rawUrl.startsWith('stalker_vod://')) {
@@ -323,7 +350,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
         return;
       }
     }
-    if (!mounted) return;
+    if (!mounted || myGen != _startGen) return;
     if (_cur.isLive) {
       unawaited(widget.state.recordRecentChannel(RecentChannel(
         title: _cur.title,
@@ -333,39 +360,60 @@ class _PlayerScreenState extends State<PlayerScreen> {
       )));
     }
     if (_useExo && (url.startsWith('http://') || url.startsWith('https://'))) {
+      final hadPrev = _exo != null || _mpv != null;
       await _disposeExo();
-      await player.stop();
-      if (!mounted) return;
-      try {
-        final exo = VideoPlayerController.networkUrl(
-          Uri.parse(url),
-          httpHeaders: {'User-Agent': _cur.userAgent},
-        );
-        _exo = exo;
-        exo.addListener(_onExoTick);
-        await exo.initialize();
-        if (!mounted || _exo != exo) {
-          await exo.dispose();
-          return;
+      if (_mpv != null) await _mpv!.stop();
+      // Tek bağlantılı IPTV soketi + RK3518 MediaCodec serbest kalma süresi
+      if (hadPrev) {
+        if (mounted) setState(() => _playing = false);
+        await Future.delayed(const Duration(milliseconds: 380));
+      }
+      if (!mounted || myGen != _startGen) return;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0) {
+          await Future.delayed(const Duration(milliseconds: 600));
+          if (!mounted || myGen != _startGen) return;
         }
-        if (start != null) await exo.seekTo(start);
-        if (_rate != 1.0) await exo.setPlaybackSpeed(_rate);
-        await exo.play();
-        if (mounted) setState(() => _playing = true);
-        _saveTimer?.cancel();
-        if (!_cur.isLive) {
-          _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
+        try {
+          final exo = VideoPlayerController.networkUrl(
+            Uri.parse(url),
+            httpHeaders: {'User-Agent': _cur.userAgent},
+          );
+          _exo = exo;
+          exo.addListener(_onExoTick);
+          await exo.initialize();
+          if (!mounted || _exo != exo || myGen != _startGen) {
+            await exo.dispose();
+            return;
+          }
+          if (start != null) await exo.seekTo(start);
+          if (_rate != 1.0) await exo.setPlaybackSpeed(_rate);
+          await exo.play();
+          if (mounted) setState(() => _playing = true);
+          _saveTimer?.cancel();
+          if (!_cur.isLive) {
+            _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
+          }
+          return;
+        } catch (_) {
+          await _disposeExo();
+        }
+      }
+      // Yedek varyant varsa önce ExoPlayer ile sonraki varyantı dene
+      if (_cur.isLive && _cur.variants.length > 1 && _variantIdx + 1 < _cur.variants.length) {
+        _variantIdx++;
+        if (mounted && myGen == _startGen) {
+          _start(overrideUrl: _cur.variants[_variantIdx].url);
         }
         return;
-      } catch (_) {
-        _exoFailed = true;
-        await _disposeExo();
       }
+      _exoFailed = true;
     }
-    if (!mounted) return;
+    if (!mounted || myGen != _startGen) return;
     await _disposeExo();
-    await _configureMpv(player);
-    await player.open(Media(url, start: start));
+    final mpv = _ensureMpv();
+    await _configureMpv(mpv);
+    await mpv.open(Media(url, start: start));
     _saveTimer?.cancel();
     if (!_cur.isLive) {
       _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
@@ -374,8 +422,12 @@ class _PlayerScreenState extends State<PlayerScreen> {
 
   void _save() {
     if (_cur.isLive) return;
-    final pos = (_exo != null && _exo!.value.isInitialized) ? _exo!.value.position.inSeconds : player.state.position.inSeconds;
-    final dur = (_exo != null && _exo!.value.isInitialized) ? _exo!.value.duration.inSeconds : player.state.duration.inSeconds;
+    final pos = (_exo != null && _exo!.value.isInitialized)
+        ? _exo!.value.position.inSeconds
+        : (_mpv?.state.position.inSeconds ?? 0);
+    final dur = (_exo != null && _exo!.value.isInitialized)
+        ? _exo!.value.duration.inSeconds
+        : (_mpv?.state.duration.inSeconds ?? 0);
     if (dur > 0 && pos > 0) {
       Db.saveProgress(widget.state.profile.id, _cur, pos, dur).then((_) => widget.state.bumpHistory());
     }
@@ -502,6 +554,68 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _bumpHud();
   }
 
+  Future<void> _searchOnlineSubtitles() async {
+    final key = widget.state.subdlApiKey.trim();
+    if (key.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Çevrimiçi altyazı aramak için Ayarlar → SubDL API Anahtarı girin.')),
+      );
+      return;
+    }
+    final query = _cur.title.replaceAll(RegExp(r'\(\d{4}\)|\[.*?\]'), '').trim();
+    try {
+      final uri = Uri.parse(
+        'https://api.subdl.com/api/v1/subtitles?api_key=${Uri.encodeComponent(key)}&film_name=${Uri.encodeComponent(query)}&languages=TR,EN',
+      );
+      final r = await http.get(uri).timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200 || !mounted) return;
+      final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+      final list = (j is Map && j['subtitles'] is List) ? j['subtitles'] as List : const [];
+      if (list.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Çevrimiçi altyazı bulunamadı.')));
+        return;
+      }
+      if (!mounted) return;
+      final picked = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('Altyazı Sonuçları (${list.length})'),
+          content: SizedBox(
+            width: 420,
+            height: 340,
+            child: ListView.builder(
+              itemCount: list.length,
+              itemBuilder: (_, i) {
+                final x = list[i] as Map;
+                final release = '${x['release_name'] ?? x['name'] ?? 'Altyazı ${i + 1}'}';
+                final lang = '${x['lang'] ?? ''}'.toUpperCase();
+                final dl = '${x['url'] ?? ''}';
+                final fullUrl = dl.startsWith('http') ? dl : 'https://dl.subdl.com$dl';
+                return ListTile(
+                  dense: true,
+                  leading: TagPill(lang.isEmpty ? 'SUB' : lang),
+                  title: Text(release, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => Navigator.pop(ctx, fullUrl),
+                );
+              },
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal'))],
+        ),
+      );
+      if (picked != null && picked.isNotEmpty) {
+        await player.setSubtitleTrack(SubtitleTrack.uri(picked));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı yüklendi.')));
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı araması başarısız oldu.')));
+      }
+    }
+  }
+
   Future<void> _addExternalSubtitle() async {
     final ctrl = TextEditingController();
     final url = await showDialog<String>(
@@ -543,7 +657,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _save();
     _exo?.removeListener(_onExoTick);
     _exo?.dispose();
-    player.dispose();
+    _mpv?.dispose();
     super.dispose();
   }
 
@@ -649,6 +763,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
                       Navigator.pop(ctx);
                     },
                   ),
+                ListTile(
+                  leading: const Icon(Icons.search_rounded, color: kCyan),
+                  title: const Text('Çevrimiçi Altyazı Ara (SubDL · TR/EN)'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _searchOnlineSubtitles();
+                  },
+                ),
                 ListTile(
                   leading: const Icon(Icons.link, color: kGold),
                   title: const Text('Harici altyazı URL ekle (.srt / .vtt)'),
@@ -1017,8 +1139,8 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Widget _bottomBar(bool isRec, bool canZap) {
     final totalSec = _dur.inSeconds.toDouble();
     final curSec = (_dragPosSec ?? _pos.inSeconds.toDouble()).clamp(0.0, totalSec > 0 ? totalSec : 1.0);
-    final realAudioCount = player.state.tracks.audio.where((a) => a.id != 'auto' && a.id != 'no').length;
-    final realSubCount = player.state.tracks.subtitle.where((s) => s.id != 'auto' && s.id != 'no').length;
+    final realAudioCount = _mpv?.state.tracks.audio.where((a) => a.id != 'auto' && a.id != 'no').length ?? 0;
+    final realSubCount = _mpv?.state.tracks.subtitle.where((s) => s.id != 'auto' && s.id != 'no').length ?? 0;
 
     return Positioned(
       left: 0,

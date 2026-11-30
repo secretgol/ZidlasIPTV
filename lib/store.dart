@@ -27,9 +27,11 @@ class AppState extends ChangeNotifier {
 
   bool groupVariants = true;
   String themeId = 'crimson';
+  String appLang = 'tr'; // 'tr' | 'en' | 'de' | 'fr' | 'ar'
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
   String playerEngine = 'exo'; // 'exo' (Android Media3/ExoPlayer) | 'mpv' (libmpv)
   String tmdbApiKey = '';
+  String subdlApiKey = '';
   String deviceMac = '';
   String macPanelUrl = '';
   Set<String> hiddenCats = {};
@@ -85,9 +87,11 @@ class AppState extends ChangeNotifier {
 
     groupVariants = _prefs.getBool('group_variants') ?? true;
     themeId = _prefs.getString('theme_id') ?? 'crimson';
+    appLang = _prefs.getString('app_lang') ?? 'tr';
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
     playerEngine = _prefs.getString('player_engine') ?? 'exo';
     tmdbApiKey = _prefs.getString('tmdb_key') ?? '';
+    subdlApiKey = _prefs.getString('subdl_key') ?? '';
     hiddenCats = (_prefs.getStringList('hidden_cats') ?? const []).toSet();
     try {
       recentChannels = [
@@ -186,6 +190,18 @@ class AppState extends ChangeNotifier {
   Future<void> setTmdbKey(String key) async {
     tmdbApiKey = key.trim();
     await _prefs.setString('tmdb_key', tmdbApiKey);
+    notifyListeners();
+  }
+
+  Future<void> setSubdlKey(String key) async {
+    subdlApiKey = key.trim();
+    await _prefs.setString('subdl_key', subdlApiKey);
+    notifyListeners();
+  }
+
+  Future<void> setAppLang(String lang) async {
+    appLang = lang;
+    await _prefs.setString('app_lang', lang);
     notifyListeners();
   }
 

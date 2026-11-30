@@ -5,6 +5,7 @@ import 'package:media_kit/media_kit.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'epg_view.dart';
 import 'home_view.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
@@ -57,14 +58,14 @@ class _HomeScreenState extends State<HomeScreen> {
   DateTime? _lastBackPress;
 
   static const _desktopNav = [
-    (Icons.home_rounded, 'Ana Sayfa'),
-    (Icons.search_rounded, 'Ara'),
-    (Icons.live_tv_rounded, 'Canlı TV'),
-    (Icons.calendar_view_day_rounded, 'TV Rehberi'),
-    (Icons.movie_outlined, 'Filmler'),
-    (Icons.tv_outlined, 'Diziler'),
-    (Icons.video_library_outlined, 'Kitaplık'),
-    (Icons.settings_outlined, 'Ayarlar'),
+    (Icons.home_rounded, 'home'),
+    (Icons.search_rounded, 'search'),
+    (Icons.live_tv_rounded, 'live'),
+    (Icons.calendar_view_day_rounded, 'guide'),
+    (Icons.movie_outlined, 'movies'),
+    (Icons.tv_outlined, 'series'),
+    (Icons.video_library_outlined, 'library'),
+    (Icons.settings_outlined, 'settings'),
   ];
 
   static const _mobileTabIndices = [0, 2, 3, 4, 7];
@@ -160,7 +161,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: ListView(
                 padding: EdgeInsets.symmetric(horizontal: _navExpanded ? 7 : 6),
                 children: [
-                  for (var i = 0; i < _desktopNav.length; i++) _navTile(i, _desktopNav[i].$1, _desktopNav[i].$2),
+                  for (var i = 0; i < _desktopNav.length; i++) _navTile(i, _desktopNav[i].$1, AppL10n.t(s.appLang, _desktopNav[i].$2)),
                   const Divider(height: 14),
                   InkWell(
                     borderRadius: BorderRadius.circular(10),
@@ -174,8 +175,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           const Icon(Icons.grid_view_rounded, size: 18, color: kGold),
                           if (_navExpanded) ...[
                             const SizedBox(width: 9),
-                            const Expanded(
-                              child: Text('Çoklu İzleme', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            Expanded(
+                              child: Text(AppL10n.t(s.appLang, 'multiview'), maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
                             ),
                           ],
                         ],

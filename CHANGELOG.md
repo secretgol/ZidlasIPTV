@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.3.0
+### Büyük Sürüm — ExoPlayer, Çoklu Dil, Altyazı & Akıllı Oynatıcı
+- **Android ExoPlayer (Media3) + Kusursuz Kanal Geçişi:** Android TV ve Android Box (RK3518 vb.) cihazlarda varsayılan oynatıcı **Google Media3 / ExoPlayer** yapıldı; kanal geçişlerindeki tek bağlantılı IPTV soketi / donanım çözücü çakışması giderildi (tembel `libmpv` + 380ms serbest kalma + otomatik yeniden deneme + Harici VLC seçeneği).
+- **Otomatik Yedek Varyanta Geçiş (Auto-Failover):** Aynı kanalın `4K / FHD / HD / Backup` kopyalarından biri açılmazsa oynatıcı otomatik olarak bir sonraki çalışan varyanta geçer.
+- **Canlı TV Timeshift Önbelleği:** `libmpv` modunda 64 MB geri sarılabilir canlı yayın tamponu aktif edildi.
+- **4. Tema — `Midnight Indigo` (IPVIO Tarzı):** Ayarlar'dan 4 tema (*Crimson Cinema*, *Midnight Indigo*, *Obsidian Cyan*, *Aurora Emerald*) seçilebilir.
+- **Çoklu Uygulama Dili (`TR / EN / DE / FR / AR`):** Ayarlar → Uygulama Dili bölümünden anında değiştirilebilir.
+- **Film Detay Teknik Rozetleri (`4K UHD`, `1080p FHD`, `HEVC`, `HDR 10-bit`, `5.1`):** Oynatma öncesi akış teknik bilgileri Film Detay ekranında görünür.
+- **Çevrimiçi Altyazı Arama (SubDL):** Oynatıcı Altyazı menüsünden film/dizi adına göre Türkçe/İngilizce `.srt` arayıp tek tıkla ekleme.
+- **Manuel EPG Kanal Eşleştirme & Temiz Kategori Gruplandırma:** Canlı kanal menüsünden elle EPG eşleştirme + Xtream `category_ids` & Türkçe M3U kategori gruplama (Spor, Haber, Sinema, Ulusal, Çocuk, Belgesel vb.).
+
 ## v1.2.1
 ### Kritik Düzeltmeler
 - **Android ExoPlayer (Media3) Motoru Eklendi (IPVIO / TiviMate Seviyesi Uyumluluk):** Android TV ve Android Box (RK3518 vb.) cihazlarda varsayılan oynatıcı motoru **Google Media3 / ExoPlayer** yapıldı (açılamayan kodeklerde otomatik `libmpv`'ye geçer; Ayarlar'dan tek tıkla değiştirilebilir).

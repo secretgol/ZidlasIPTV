@@ -271,6 +271,7 @@ class TmdbInfo {
 
 class VodDetail {
   final String overview, genres, releaseDate, duration, rating, director, cast, backdropUrl, trailerUrl;
+  final List<String> techBadges;
   const VodDetail({
     this.overview = '',
     this.genres = '',
@@ -281,5 +282,6 @@ class VodDetail {
     this.cast = '',
     this.backdropUrl = '',
     this.trailerUrl = '',
+    this.techBadges = const [],
   });
 }

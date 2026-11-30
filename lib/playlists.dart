@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'stalker.dart';
 import 'store.dart';
@@ -425,6 +426,27 @@ class SettingsView extends StatelessWidget {
     );
   }
 
+  Future<void> _editSubdl(BuildContext context) async {
+    final ctrl = TextEditingController(text: s.subdlApiKey);
+    final val = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('SubDL Altyazı API Anahtarı'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(hintText: 'subdl.com üzerinden ücretsiz API anahtarı (isteğe bağlı)'),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (val != null) await s.setSubdlKey(val);
+  }
+
   Future<void> _editTmdb(BuildContext context) async {
     final ctrl = TextEditingController(text: s.tmdbApiKey);
     final val = await showDialog<String>(
@@ -680,6 +702,26 @@ class SettingsView extends StatelessWidget {
               Padding(
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    const Icon(Icons.translate_rounded, color: kGold, size: 20),
+                    const SizedBox(width: 10),
+                    Text(AppL10n.t(s.appLang, 'app_lang'), style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                  ]),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final l in AppL10n.supported)
+                      ChoiceChip(
+                        label: Text(l.$2),
+                        selected: s.appLang == l.$1,
+                        onSelected: (_) => s.setAppLang(l.$1),
+                      ),
+                  ]),
+                ]),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                   const Row(children: [
                     Icon(Icons.memory_rounded, color: kGold, size: 20),
                     SizedBox(width: 10),
@@ -737,6 +779,14 @@ class SettingsView extends StatelessWidget {
                 subtitle: Text(s.tmdbApiKey.isEmpty ? 'Ayarlı değil (isteğe bağlı)' : 'Kayıtlı (film/dizi özeti aktif)'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _editTmdb(context),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.subtitles_outlined, color: kCyan),
+                title: const Text('SubDL Altyazı API Anahtarı'),
+                subtitle: Text(s.subdlApiKey.isEmpty ? 'Ayarlı değil (çevrimiçi altyazı arama için)' : 'Kayıtlı (çevrimiçi altyazı aktif)'),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _editSubdl(context),
               ),
             ]),
           ),

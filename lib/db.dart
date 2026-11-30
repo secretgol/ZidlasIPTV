@@ -685,4 +685,21 @@ class Db {
     final d = await db;
     await d.delete('saved_layouts', where: 'id = ?', whereArgs: [id]);
   }
+
+  // ---------- Manuel EPG Kanal Eşleştirme ----------
+  static Future<List<String>> epgChannelIds(String src, {String q = ''}) async {
+    final d = await db;
+    final rows = q.trim().isEmpty
+        ? await d.rawQuery('SELECT DISTINCT chan FROM programmes WHERE src = ? ORDER BY chan LIMIT 200', [src])
+        : await d.rawQuery(
+            'SELECT DISTINCT chan FROM programmes WHERE src = ? AND LOWER(chan) LIKE ? ORDER BY chan LIMIT 100',
+            [src, '%${q.trim().toLowerCase()}%'],
+          );
+    return [for (final r in rows) '${r['chan']}'];
+  }
+
+  static Future<void> setChannelEpgId(String src, String url, String epgId) async {
+    final d = await db;
+    await d.update('channels', {'epg_id': epgId.trim().toLowerCase()}, where: 'source_id = ? AND url = ?', whereArgs: [src, url]);
+  }
 }

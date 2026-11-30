@@ -538,6 +538,66 @@ class _ChannelsViewState extends State<ChannelsView> {
             },
           ),
           ListTile(
+            leading: const Icon(Icons.event_note_rounded, color: kCyan),
+            title: const Text('EPG Kanalı Eşleştir (Manuel)'),
+            subtitle: Text(c.epgId.isEmpty ? 'Eşleştirilmemiş' : 'Mevcut: ${c.epgId}'),
+            onTap: () async {
+              Navigator.pop(ctx);
+              final srcId = s.active?.id;
+              if (srcId == null) return;
+              final ids = await Db.epgChannelIds(srcId);
+              if (!mounted) return;
+              if (ids.isEmpty) {
+                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bu kaynak için yüklü EPG programı yok.')));
+                return;
+              }
+              final ctrl = TextEditingController();
+              var filtered = ids;
+              final picked = await showDialog<String>(
+                context: context,
+                builder: (dctx) => StatefulBuilder(
+                  builder: (dctx, setLocal) => AlertDialog(
+                    title: const Text('EPG Kanalı Seç'),
+                    content: SizedBox(
+                      width: 380,
+                      height: 360,
+                      child: Column(children: [
+                        TextField(
+                          controller: ctrl,
+                          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'EPG kanalı ara…'),
+                          onChanged: (v) async {
+                            final r = await Db.epgChannelIds(srcId, q: v);
+                            if (dctx.mounted) setLocal(() => filtered = r);
+                          },
+                        ),
+                        const SizedBox(height: 8),
+                        Expanded(
+                          child: ListView.builder(
+                            itemCount: filtered.length,
+                            itemBuilder: (_, idx) => ListTile(
+                              dense: true,
+                              title: Text(filtered[idx], maxLines: 1, overflow: TextOverflow.ellipsis),
+                              onTap: () => Navigator.pop(dctx, filtered[idx]),
+                            ),
+                          ),
+                        ),
+                      ]),
+                    ),
+                    actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('İptal'))],
+                  ),
+                ),
+              );
+              ctrl.dispose();
+              if (picked != null && picked.isNotEmpty) {
+                await Db.setChannelEpgId(srcId, c.url, picked);
+                s.bumpData();
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('EPG eşleştirildi: $picked')));
+                }
+              }
+            },
+          ),
+          ListTile(
             leading: const Icon(Icons.fiber_manual_record, color: kLive),
             title: const Text('Canlı yayını kaydet'),
             onTap: () {
@@ -1253,6 +1313,9 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           if (genres.isNotEmpty) TagPill(genres, color: kCyan.withValues(alpha: 0.16), textColor: kCyan),
           if (d?.releaseDate.isNotEmpty == true) TagPill(d!.releaseDate),
           if (d?.duration.isNotEmpty == true) TagPill(d!.duration, color: kGold.withValues(alpha: 0.16), textColor: kGold),
+          if (d != null)
+            for (final tb in d.techBadges)
+              TagPill(tb, color: kSurface2, textColor: kText),
         ]),
         const SizedBox(height: 20),
         Wrap(spacing: 12, runSpacing: 10, children: [
