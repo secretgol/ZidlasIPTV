@@ -138,11 +138,18 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             style: TextStyle(color: kTextSoft, height: 1.45),
           ),
           const SizedBox(height: 18),
-          FilledButton.icon(
-            onPressed: () => widget.onNavigateTab(7),
-            icon: const Icon(Icons.add),
-            label: const Text('Playlist Ekle'),
-          ),
+          Wrap(spacing: 10, runSpacing: 8, children: [
+            FilledButton.icon(
+              onPressed: () => s.addFreeNationalSource(),
+              icon: const Icon(Icons.live_tv_rounded),
+              label: const Text('Ücretsiz Ulusal TV Yükle (TR)'),
+            ),
+            OutlinedButton.icon(
+              onPressed: () => widget.onNavigateTab(7),
+              icon: const Icon(Icons.add),
+              label: const Text('Kendi Hattımı Ekle'),
+            ),
+          ]),
         ]),
       );
     }

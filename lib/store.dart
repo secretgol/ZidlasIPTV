@@ -52,6 +52,20 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       sources = [];
     }
+    final seededFreeTr = _prefs.getBool('seeded_free_tr') ?? false;
+    if (!seededFreeTr && sources.isEmpty) {
+      const freeSrc = Source(
+        id: kFreeTrSourceId,
+        name: kFreeTrSourceName,
+        type: 'm3u',
+        url: kFreeTrPlaylistUrl,
+        refreshHours: 24,
+      );
+      sources = [freeSrc];
+      await _prefs.setString('sources', jsonEncode([for (final x in sources) x.toJson()]));
+      await _prefs.setString('active', freeSrc.id);
+      await _prefs.setBool('seeded_free_tr', true);
+    }
     final id = _prefs.getString('active');
     active = sources.where((s) => s.id == id).firstOrNull ?? (sources.isEmpty ? null : sources.first);
 
@@ -310,6 +324,23 @@ class AppState extends ChangeNotifier {
     sources.add(s);
     await _saveSources();
     await select(s);
+  }
+
+  Future<void> addFreeNationalSource() async {
+    final existing = sources.where((x) => x.id == kFreeTrSourceId || x.url == kFreeTrPlaylistUrl).firstOrNull;
+    if (existing != null) {
+      await select(existing);
+      await refresh(existing);
+      return;
+    }
+    const freeSrc = Source(
+      id: kFreeTrSourceId,
+      name: kFreeTrSourceName,
+      type: 'm3u',
+      url: kFreeTrPlaylistUrl,
+      refreshHours: 24,
+    );
+    await addSource(freeSrc);
   }
 
   Future<void> updateSource(Source s) async {

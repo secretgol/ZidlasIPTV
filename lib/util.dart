@@ -1,7 +1,10 @@
-const kAppVersion = '1.1.1';
-const kUa = 'ZidlasIPTV/1.1.1';
+const kAppVersion = '1.1.2';
+const kUa = 'ZidlasIPTV/1.1.2';
 const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 const kGithubRepo = 'secretgol/workflows';
+const kFreeTrSourceId = 'free_tr_national';
+const kFreeTrSourceName = 'Ücretsiz Ulusal Kanallar (TR)';
+const kFreeTrPlaylistUrl = 'https://iptv-org.github.io/iptv/countries/tr.m3u';
 
 /// Hata mesajlarından URL, kullanıcı adı ve şifre gibi hassas bilgileri temizler.
 String sanitizeError(Object err) {

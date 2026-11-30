@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.1.2
+### Yenilikler
+- **İlk Kurulumda Hazır Ücretsiz Ulusal Kanallar (TR):** Uygulama ilk kez kurulduğunda açık kaynaklı ve sürekli güncel tutulan ücretsiz Türkiye ulusal TV kanalları (`iptv-org` TR listesi) otomatik olarak yüklenir — kullanıcı ister doğrudan bu kanalları izleyebilir, ister Ayarlar'dan kendi M3U / Xtream / MAC hattını ekleyebilir.
+- **Tek Tıkla Geri Yükleme:** Ücretsiz Ulusal Kanallar listesi silinse bile Ayarlar → Kaynaklar bölümündeki **`Ücretsiz Ulusal TV`** düğmesiyle tek tıkla yeniden eklenebilir.
+
 ## v1.1.1
 ### Yenilikler & İyileştirmeler
 - **Otomatik Daralan Yan Menüler (Android TV / Geniş Ekran):** Sol ana menü ve kategori panelleri kumanda veya odak sağa (kanal/film listesine) kaydığında otomatik olarak ince simge/şerit haline daralır; sola geçildiğinde yeniden genişler. Filmler duvarındaki daraltıcı sağ yan panel kaldırılarak afiş ızgarasına tam ekran alanı açıldı.

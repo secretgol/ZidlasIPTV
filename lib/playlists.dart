@@ -522,6 +522,17 @@ class SettingsView extends StatelessWidget {
           Row(children: [
             const Text('KAYNAKLAR VE PLAYLISTLER', style: TextStyle(color: kTextMuted, fontSize: 12, fontWeight: FontWeight.w700)),
             const Spacer(),
+            if (!s.sources.any((x) => x.id == kFreeTrSourceId || x.url == kFreeTrPlaylistUrl)) ...[
+              OutlinedButton.icon(
+                onPressed: () async {
+                  await s.addFreeNationalSource();
+                  if (context.mounted) _snack(context, 'Ücretsiz Ulusal Kanallar (TR) eklendi.');
+                },
+                icon: const Icon(Icons.live_tv_rounded, size: 17, color: kGold),
+                label: const Text('Ücretsiz Ulusal TV'),
+              ),
+              const SizedBox(width: 8),
+            ],
             FilledButton.icon(
               onPressed: () => _editSource(context),
               icon: const Icon(Icons.add, size: 18),
@@ -549,7 +560,9 @@ class SettingsView extends StatelessWidget {
                         subtitle: Text(
                           p.isManaged
                               ? 'MAC Yönetimli Yayın · Gizli Kaynak'
-                              : '${p.type.toUpperCase()} · ${p.refreshHours}s yenileme${p.epgOffsetMin != 0 ? ' · EPG ${p.epgOffsetMin}dk' : ''}',
+                              : p.id == kFreeTrSourceId
+                                  ? 'Ücretsiz Açık Yayın · Türkiye Ulusal Kanalları'
+                                  : '${p.type.toUpperCase()} · ${p.refreshHours}s yenileme${p.epgOffsetMin != 0 ? ' · EPG ${p.epgOffsetMin}dk' : ''}',
                         ),
                         selected: s.active?.id == p.id,
                         onTap: () => s.select(p),
