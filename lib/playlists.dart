@@ -1,13 +1,12 @@
-import 'dart:convert';
 import 'dart:io';
 import 'package:file_selector/file_selector.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'l10n.dart';
+import 'local_pair.dart';
 import 'models.dart';
 import 'stalker.dart';
 import 'store.dart';
@@ -376,108 +375,97 @@ class SettingsView extends StatelessWidget {
   }
 
   Future<void> _showQrPairDialog(BuildContext context) async {
-    final base = s.macPanelUrl.isNotEmpty ? s.macPanelUrl : kDefaultMacPanelUrl;
-    final pairUrl = '$base/pair?mac=${Uri.encodeComponent(s.deviceMac)}';
-    final qrImg = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${Uri.encodeComponent(pairUrl)}';
-    String pin = '…';
-    String pinNote = '10 dakika geçerli tek kullanımlık güvenlik kodu';
+    final srv = LocalPairServer();
+    bool started = false;
+    bool received = false;
 
-    showDialog<void>(
+    await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
-          if (pin == '…') {
-            pin = '....';
-            http
-                .post(
-                  Uri.parse('$base/api/pair/start'),
-                  headers: {'Content-Type': 'application/json'},
-                  body: jsonEncode({'mac': s.deviceMac}),
-                )
-                .timeout(const Duration(seconds: 8))
-                .then((r) {
-              if (!ctx.mounted) return;
-              if (r.statusCode == 200) {
-                final j = jsonDecode(r.body);
-                final pStr = '${j['pin'] ?? ''}';
-                if (pStr.length == 4) {
-                  setLocal(() => pin = pStr.split('').join(' '));
-                  return;
-                }
+          if (!started) {
+            started = true;
+            srv.start((src) async {
+              received = true;
+              await srv.stop();
+              if (ctx.mounted) Navigator.pop(ctx);
+              await s.addSource(src);
+              if (context.mounted) {
+                _snack(context, 'Telefondan yayın alındı ve yükleniyor: ${src.name}');
               }
-              setLocal(() {
-                pin = '----';
-                pinNote = 'Doğrulama kodu alınamadı. Tekrar deneyin.';
-              });
-            }).catchError((_) {
-              if (ctx.mounted) {
-                setLocal(() {
-                  pin = '----';
-                  pinNote = 'Sunucuya erişilemedi. İnternet bağlantısını kontrol edin.';
-                });
-              }
+            }).then((ok) {
+              if (ctx.mounted) setLocal(() {});
             });
           }
+          final ready = srv.url.isNotEmpty && srv.pin.isNotEmpty;
+          final qrImg = ready
+              ? 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${Uri.encodeComponent(srv.url)}'
+              : '';
           return AlertDialog(
             title: const Row(children: [
               Icon(Icons.qr_code_scanner_rounded, color: kGold),
               SizedBox(width: 10),
-              Expanded(child: Text('QR ile Telefondan Güvenli Ekle')),
+              Expanded(child: Text('Yerel Ağdan QR ile Ekle')),
             ]),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
-              Container(
-                padding: const EdgeInsets.all(10),
-                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                child: Image.network(
-                  qrImg,
+              if (!ready)
+                const SizedBox(
                   width: 200,
                   height: 200,
-                  cacheWidth: 260,
-                  filterQuality: FilterQuality.low,
-                  errorBuilder: (_, __, ___) => const SizedBox(
-                    width: 200,
-                    height: 200,
-                    child: Center(child: Icon(Icons.qr_code_2_rounded, size: 72, color: Colors.black54)),
+                  child: Center(child: CircularProgressIndicator()),
+                )
+              else ...[
+                Container(
+                  padding: const EdgeInsets.all(10),
+                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+                  child: Image.network(
+                    qrImg,
+                    width: 196,
+                    height: 196,
+                    cacheWidth: 260,
+                    filterQuality: FilterQuality.low,
+                    errorBuilder: (_, __, ___) => const SizedBox(
+                      width: 196,
+                      height: 196,
+                      child: Center(child: Icon(Icons.qr_code_2_rounded, size: 72, color: Colors.black54)),
+                    ),
                   ),
                 ),
-              ),
-              const SizedBox(height: 14),
-              const Text('DOĞRULAMA KODU', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
-              const SizedBox(height: 4),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
-                decoration: BoxDecoration(
-                  color: kSurface2,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: kGold.withValues(alpha: 0.6), width: 1.5),
+                const SizedBox(height: 12),
+                const Text('4 HANELİ DOĞRULAMA KODU', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                const SizedBox(height: 4),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: kSurface2,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: kGold.withValues(alpha: 0.65), width: 1.5),
+                  ),
+                  child: Text(
+                    srv.pin.split('').join(' '),
+                    style: const TextStyle(color: kGold, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 4),
+                  ),
                 ),
-                child: Text(pin, style: const TextStyle(color: kGold, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 4)),
-              ),
-              const SizedBox(height: 8),
-              Text(pinNote, textAlign: TextAlign.center, style: const TextStyle(color: kTextMuted, fontSize: 11.5)),
-              const SizedBox(height: 6),
-              const Text(
-                'Telefonunuzla QR kodu okutun, yukarıdaki 4 haneli kodu ve yayın bilgilerinizi girip gönderin.',
-                textAlign: TextAlign.center,
-                style: TextStyle(color: kTextSoft, fontSize: 12.5),
-              ),
+                const SizedBox(height: 8),
+                Text(srv.url, style: const TextStyle(color: kCyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                const SizedBox(height: 6),
+                const Text(
+                  'Aynı Wi-Fi ağındaki telefonunuzla QR kodu okutun (veya adresi tarayıcıya yazın), 4 haneli kodu ve yayın bilgilerinizi girip gönderin.',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(color: kTextSoft, fontSize: 12),
+                ),
+              ],
             ]),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
-              FilledButton.icon(
-                onPressed: () async {
-                  final msg = await s.syncFromMacPanel();
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted && msg.isNotEmpty) _snack(context, msg);
-                },
-                icon: const Icon(Icons.cloud_sync_rounded, size: 18),
-                label: const Text('Şimdi Kontrol Et'),
-              ),
             ],
           );
         },
       ),
     );
+    if (!received) {
+      await srv.stop();
+    }
   }
 
   Future<void> _editSubdl(BuildContext context) async {
