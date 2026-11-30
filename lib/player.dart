@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
@@ -177,6 +178,9 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Future<void> _configureMpv(Player p) async {
     final native = p.platform;
     if (native is NativePlayer) {
+      await native.setProperty('user-agent', _cur.userAgent);
+      await native.setProperty('ytdl', 'no');
+      await native.setProperty('hwdec', 'auto-safe');
       await native.setProperty('load-unsafe-playlists', 'yes');
       await native.setProperty('tls-verify', 'no');
       await native.setProperty('network-timeout', '30');
@@ -186,6 +190,36 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await native.setProperty('sub-scale', _subScale.toStringAsFixed(2));
       await native.setProperty('sub-delay', _subDelay.toStringAsFixed(2));
     }
+  }
+
+  /// IPTV 301/302 yönlendirmelerini temiz VLC User-Agent ile önceden çözer.
+  Future<String> _resolveRedirects(String startUrl, String ua) async {
+    if (!startUrl.startsWith('http://') && !startUrl.startsWith('https://')) return startUrl;
+    var cur = startUrl;
+    final client = HttpClient()
+      ..badCertificateCallback = (_, __, ___) => true
+      ..connectionTimeout = const Duration(seconds: 4);
+    try {
+      for (var i = 0; i < 4; i++) {
+        final req = await client.getUrl(Uri.parse(cur)).timeout(const Duration(seconds: 4));
+        req.followRedirects = false;
+        req.headers.set(HttpHeaders.userAgentHeader, ua);
+        req.headers.set(HttpHeaders.acceptHeader, '*/*');
+        final res = await req.close().timeout(const Duration(seconds: 4));
+        final loc = res.headers.value(HttpHeaders.locationHeader);
+        unawaited(res.drain<void>().catchError((_) {}));
+        if (res.isRedirect && loc != null && loc.isNotEmpty) {
+          cur = Uri.parse(cur).resolve(loc).toString();
+          continue;
+        }
+        break;
+      }
+    } catch (_) {
+      // Yönlendirme çözülemezse orijinal URL ile devam et
+    } finally {
+      client.close(force: true);
+    }
+    return cur;
   }
 
   Future<void> _setMpvProp(String key, String value) async {
@@ -215,7 +249,11 @@ class _PlayerScreenState extends State<PlayerScreen> {
       }
     }
     if (!mounted) return;
-    await player.open(Media(url, start: start, httpHeaders: {'User-Agent': _cur.userAgent}));
+    if (url.startsWith('http://') || url.startsWith('https://')) {
+      url = await _resolveRedirects(url, _cur.userAgent);
+    }
+    if (!mounted) return;
+    await player.open(Media(url, start: start));
     _saveTimer?.cancel();
     if (!_cur.isLive) {
       _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());

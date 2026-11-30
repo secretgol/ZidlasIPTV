@@ -134,6 +134,8 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     final p = Player();
     final native = p.platform;
     if (native is NativePlayer) {
+      await native.setProperty('user-agent', widget.state.active?.effectiveUa ?? kUa);
+      await native.setProperty('ytdl', 'no');
       await native.setProperty('load-unsafe-playlists', 'yes');
       await native.setProperty('tls-verify', 'no');
       await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
@@ -150,7 +152,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
       return;
     }
     setState(() {});
-    await p.open(Media(url, httpHeaders: {'User-Agent': widget.state.active?.effectiveUa ?? kUa}));
+    await p.open(Media(url));
   }
 
   Future<void> _pick(int i) async {

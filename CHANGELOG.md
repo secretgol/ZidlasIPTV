@@ -1,5 +1,9 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.1.5
+### Düzeltmeler
+- **IPTV Sunucu Uyumluluğu (VLC User-Agent & Yönlendirme Çözücü):** Varsayılan `User-Agent` tüm IPTV panelleriyle uyumlu `VLC/3.0.20 LibVLC/3.0.20` olarak güncellendi, `libmpv`'deki çift `User-Agent` başlık çakışması giderildi (`native.setProperty('user-agent', ...)`), HTTP 301/302 yönlendirmeleri oynatma öncesi otomatik çözülür ve RK3518/Android TV için `hwdec=auto-safe` aktif edildi.
+
 ## v1.1.4
 ### Düzeltmeler
 - **Canlı Yayın Açılmama (`Failed to open`) Kesin Düzeltmesi:** `v1.1.3`'te bazı cihazlarda açılmaya engel olan zorunlu `demuxer=lavf` / `allowed_extensions` kısıtı kaldırıldı; Xtream canlı yayınları doğrudan kararlı `.ts` akışına alındı ve oynatıcıya çift yönlü otomatik **`.m3u8` ↔ `.ts`** yedek geçişi eklendi.

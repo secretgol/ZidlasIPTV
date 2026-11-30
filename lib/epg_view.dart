@@ -117,12 +117,14 @@ class _EpgGridViewState extends State<EpgGridView> {
     _previewPlayer ??= Player();
     final native = _previewPlayer!.platform;
     if (native is NativePlayer) {
+      await native.setProperty('user-agent', s.active?.effectiveUa ?? kUa);
+      await native.setProperty('ytdl', 'no');
       await native.setProperty('load-unsafe-playlists', 'yes');
       await native.setProperty('tls-verify', 'no');
     }
     _previewCtrl ??= VideoController(_previewPlayer!);
     await _previewPlayer!.setVolume(60);
-    await _previewPlayer!.open(Media(c.url, httpHeaders: {'User-Agent': s.active?.effectiveUa ?? kUa}));
+    await _previewPlayer!.open(Media(c.url));
     if (mounted) setState(() {});
   }
 
