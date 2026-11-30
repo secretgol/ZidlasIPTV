@@ -5,25 +5,36 @@ import 'models.dart';
 class M3uResult {
   final List<Channel> channels;
   final List<MediaItem> movies;
+  final List<MediaItem> series;
   final String epgUrl;
-  M3uResult(this.channels, this.movies, this.epgUrl);
+  M3uResult(this.channels, this.movies, this.series, this.epgUrl);
 }
 
 M3uResult parseM3uBytes(Uint8List b) => parseM3u(utf8.decode(b, allowMalformed: true));
 
-bool _isSeriesUrl(String url) => url.toLowerCase().contains('/series/');
+final _epRegex = RegExp(r'\bS(\d{1,2})\s*E(\d{1,3})\b', caseSensitive: false);
+final _vodExtRegex = RegExp(r'\.(mp4|mkv|avi|mov|m4v)(\?|$)', caseSensitive: false);
 
-bool _isMovieUrl(String url) {
+bool _isSeriesEntry(String url, String name) {
   final l = url.toLowerCase();
-  if (l.contains('/series/')) return false;
+  if (l.contains('/series/')) return true;
+  if (_vodExtRegex.hasMatch(l) && _epRegex.hasMatch(name)) return true;
+  return false;
+}
+
+bool _isMovieEntry(String url, String name) {
+  final l = url.toLowerCase();
+  if (_isSeriesEntry(url, name)) return false;
   if (l.contains('/movie/')) return true;
-  final pathOnly = l.split('?').first;
-  return pathOnly.endsWith('.mp4') || pathOnly.endsWith('.mkv') || pathOnly.endsWith('.avi') || pathOnly.endsWith('.mov');
+  return _vodExtRegex.hasMatch(l);
 }
 
 M3uResult parseM3u(String text) {
   final out = <Channel>[];
   final movies = <MediaItem>[];
+  final seriesEps = <String, List<Map<String, dynamic>>>{};
+  final seriesMeta = <String, ({String name, String cat, String poster})>{};
+
   String epgUrl = '';
   String? name, logo, group, tvgId;
   final attr = RegExp(r'([\w-]+)="([^"]*)"');
@@ -46,7 +57,15 @@ M3uResult parseM3u(String text) {
     } else if (!line.startsWith('#')) {
       if (name != null) {
         final finalName = name.isNotEmpty ? name : (group?.isNotEmpty == true ? group! : 'Kanal');
-        if (_isMovieUrl(line) || _isSeriesUrl(line)) {
+        if (_isSeriesEntry(line, finalName)) {
+          final m = _epRegex.firstMatch(finalName);
+          final sn = m != null ? (int.tryParse(m.group(1)!) ?? 1) : 1;
+          final ep = m != null ? (int.tryParse(m.group(2)!) ?? 1) : 1;
+          final baseName = m != null ? finalName.substring(0, m.start).trim().replaceAll(RegExp(r'[-:\|]+$'), '').trim() : finalName;
+          final key = (baseName.isEmpty ? finalName : baseName).toLowerCase();
+          seriesMeta.putIfAbsent(key, () => (name: baseName.isEmpty ? finalName : baseName, cat: group ?? 'Diziler', poster: logo ?? ''));
+          seriesEps.putIfAbsent(key, () => []).add({'s': sn, 'e': ep, 't': finalName, 'u': line});
+        } else if (_isMovieEntry(line, finalName)) {
           movies.add(MediaItem(
             sourceId: '',
             kind: 'movie',
@@ -69,5 +88,21 @@ M3uResult parseM3u(String text) {
       name = logo = group = tvgId = null;
     }
   }
-  return M3uResult(out, movies, epgUrl);
+
+  final series = <MediaItem>[];
+  var idx = 0;
+  seriesMeta.forEach((key, meta) {
+    idx++;
+    series.add(MediaItem(
+      sourceId: '',
+      kind: 'series',
+      extId: 'm3u_s_$idx',
+      name: meta.name,
+      cat: meta.cat,
+      poster: meta.poster,
+      ext: jsonEncode(seriesEps[key] ?? const []),
+    ));
+  });
+
+  return M3uResult(out, movies, series, epgUrl);
 }

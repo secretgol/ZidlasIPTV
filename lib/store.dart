@@ -352,6 +352,7 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     String? epg = s.epgUrl.isEmpty ? null : s.epgUrl;
     List<MediaItem> m3uMovies = const [];
+    List<MediaItem> m3uSeries = const [];
     try {
       List<Channel> list;
       if (s.type == 'xtream') {
@@ -368,6 +369,7 @@ class AppState extends ChangeNotifier {
         final res = await compute(parseM3uBytes, bytes);
         list = res.channels;
         m3uMovies = res.movies;
+        m3uSeries = res.series;
         if (res.epgUrl.isNotEmpty) epg ??= res.epgUrl;
       } else {
         final r = await http.get(Uri.parse(s.url), headers: {'User-Agent': s.effectiveUa}).timeout(const Duration(seconds: 90));
@@ -375,6 +377,7 @@ class AppState extends ChangeNotifier {
         final res = await compute(parseM3uBytes, r.bodyBytes);
         list = res.channels;
         m3uMovies = res.movies;
+        m3uSeries = res.series;
         if (res.epgUrl.isNotEmpty) epg ??= res.epgUrl;
       }
       await Db.replaceChannels(s.id, list);
@@ -392,6 +395,22 @@ class AppState extends ChangeNotifier {
             )
         ];
         await Db.replaceItems(s.id, 'movie', tagged);
+        vodVersion++;
+      }
+      if (m3uSeries.isNotEmpty) {
+        final taggedS = [
+          for (final sr in m3uSeries)
+            MediaItem(
+              sourceId: s.id,
+              kind: 'series',
+              extId: sr.extId,
+              name: sr.name,
+              cat: sr.cat,
+              poster: sr.poster,
+              ext: sr.ext,
+            )
+        ];
+        await Db.replaceItems(s.id, 'series', taggedS);
         vodVersion++;
       }
       await _prefs.setInt('last_${s.id}', DateTime.now().millisecondsSinceEpoch);

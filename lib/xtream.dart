@@ -95,6 +95,27 @@ String movieUrl(Source s, MediaItem m) {
 }
 
 Future<Map<int, List<Episode>>> fetchEpisodes(Source s, MediaItem series) async {
+  // M3U / Yerel M3U içinden gruplanmış dizi bölümleri
+  if (series.ext.trim().startsWith('[')) {
+    final out = <int, List<Episode>>{};
+    try {
+      final list = jsonDecode(series.ext);
+      if (list is List) {
+        for (final x in list) {
+          if (x is! Map) continue;
+          final sn = (x['s'] as int?) ?? 1;
+          final ep = (x['e'] as int?) ?? 1;
+          out.putIfAbsent(sn, () => []).add(Episode(
+                title: '${x['t'] ?? 'Bölüm $ep'}',
+                url: '${x['u'] ?? ''}',
+                season: sn,
+                number: ep,
+              ));
+        }
+      }
+    } catch (_) {}
+    return out;
+  }
   if (s.type == 'jellyfin') return _fetchJellyfinEpisodes(s, series);
   final r = await http
       .get(Uri.parse('${_api(s)}&action=get_series_info&series_id=${series.extId}'), headers: _headers(s))
@@ -210,6 +231,69 @@ Future<Map<int, List<Episode>>> _fetchJellyfinEpisodes(Source s, MediaItem serie
         ));
   }
   return out;
+}
+
+/// Xtream get_vod_info üzerinden film özeti, tür, süre, yıl, puan, oyuncu ve YouTube fragman ID'sini çeker.
+/// Xtream dışı kaynaklarda veya eksik bilgide opsiyonel TMDB anahtarına düşer.
+Future<VodDetail> fetchVodDetail(Source s, MediaItem m, {String tmdbApiKey = ''}) async {
+  String overview = '', genres = '', releaseDate = '', duration = '', rating = m.rating;
+  String director = '', cast = '', backdrop = '', trailer = '';
+
+  if (s.type == 'xtream' && m.kind == 'movie' && m.ext != 'direct') {
+    try {
+      final r = await http
+          .get(Uri.parse('${_api(s)}&action=get_vod_info&vod_id=${Uri.encodeComponent(m.extId)}'), headers: _headers(s))
+          .timeout(const Duration(seconds: 15));
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+        final info = j is Map ? j['info'] : null;
+        if (info is Map) {
+          overview = '${info['plot'] ?? info['description'] ?? ''}'.trim();
+          genres = '${info['genre'] ?? ''}'.trim();
+          releaseDate = '${info['releasedate'] ?? info['release_date'] ?? ''}'.trim();
+          duration = '${info['duration'] ?? ''}'.trim();
+          final rt = '${info['rating'] ?? ''}'.trim();
+          if (rt.isNotEmpty && rt != '0' && rt != 'null') rating = rt;
+          director = '${info['director'] ?? ''}'.trim();
+          cast = '${info['cast'] ?? info['actors'] ?? ''}'.trim();
+          final bp = info['backdrop_path'];
+          if (bp is List && bp.isNotEmpty) {
+            backdrop = '${bp.first}';
+          } else if (bp is String && bp.isNotEmpty) {
+            backdrop = bp;
+          } else if (info['movie_image'] is String) {
+            backdrop = '${info['movie_image']}';
+          }
+          final yt = '${info['youtube_trailer'] ?? ''}'.trim();
+          if (yt.isNotEmpty && yt != 'null') {
+            trailer = yt.startsWith('http') ? yt : 'https://www.youtube.com/watch?v=$yt';
+          }
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (overview.isEmpty && tmdbApiKey.trim().isNotEmpty) {
+    final t = await fetchTmdbInfo(tmdbApiKey, m.name, m.kind);
+    if (t != null) {
+      if (overview.isEmpty) overview = t.overview;
+      if (releaseDate.isEmpty) releaseDate = t.releaseDate;
+      if (rating.isEmpty) rating = t.rating;
+      if (backdrop.isEmpty) backdrop = t.backdropUrl;
+    }
+  }
+
+  return VodDetail(
+    overview: overview,
+    genres: genres.isNotEmpty ? genres : m.cat,
+    releaseDate: releaseDate,
+    duration: duration,
+    rating: rating,
+    director: director,
+    cast: cast,
+    backdropUrl: backdrop,
+    trailerUrl: trailer,
+  );
 }
 
 // ---------- Opsiyonel TMDB metadata zenginleştirme ----------

@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'db.dart';
 import 'models.dart';
 import 'multiview.dart';
@@ -89,8 +90,9 @@ class _CategorySidebar extends StatefulWidget {
 
 class _CategorySidebarState extends State<_CategorySidebar> {
   final ScrollController _sc = ScrollController();
-  double _width = 232;
+  double _width = 208;
   bool _collapsed = false;
+  bool _manualPin = false;
   String _filter = '';
 
   @override
@@ -101,26 +103,43 @@ class _CategorySidebarState extends State<_CategorySidebar> {
 
   @override
   Widget build(BuildContext context) {
+    final screenW = MediaQuery.of(context).size.width;
     if (_collapsed) {
-      return Container(
-        width: 44,
-        decoration: const BoxDecoration(
-          color: kPanel,
-          border: Border(right: BorderSide(color: kBorder)),
+      return Focus(
+        skipTraversal: true,
+        onFocusChange: (hasFocus) {
+          if (hasFocus && mounted) setState(() => _collapsed = false);
+        },
+        child: InkWell(
+          onTap: () => setState(() {
+            _collapsed = false;
+            _manualPin = true;
+          }),
+          focusColor: kCyan.withValues(alpha: 0.24),
+          child: Container(
+            width: 42,
+            decoration: const BoxDecoration(
+              color: kPanel,
+              border: Border(right: BorderSide(color: kBorder)),
+            ),
+            child: Column(children: [
+              const SizedBox(height: 8),
+              IconButton(
+                tooltip: 'Kategorileri genişlet',
+                icon: const Icon(Icons.chevron_right_rounded, color: kCyan),
+                onPressed: () => setState(() {
+                  _collapsed = false;
+                  _manualPin = true;
+                }),
+              ),
+              const SizedBox(height: 8),
+              const RotatedBox(
+                quarterTurns: 3,
+                child: Text('KATEGORİLER', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+              ),
+            ]),
+          ),
         ),
-        child: Column(children: [
-          const SizedBox(height: 8),
-          IconButton(
-            tooltip: 'Kategorileri genişlet',
-            icon: const Icon(Icons.chevron_right_rounded, color: kCyan),
-            onPressed: () => setState(() => _collapsed = false),
-          ),
-          const SizedBox(height: 8),
-          const RotatedBox(
-            quarterTurns: 3,
-            child: Text('KATEGORİLER', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
-          ),
-        ]),
       );
     }
 
@@ -129,7 +148,14 @@ class _CategorySidebarState extends State<_CategorySidebar> {
         ? widget.entries
         : [for (final e in widget.entries) if (e.id.isEmpty || e.label.toLowerCase().contains(q)) e];
 
-    return Row(mainAxisSize: MainAxisSize.min, children: [
+    return Focus(
+      skipTraversal: true,
+      onFocusChange: (hasFocus) {
+        if (!hasFocus && !_manualPin && screenW < 1360 && mounted) {
+          setState(() => _collapsed = true);
+        }
+      },
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         width: _width,
         color: kPanel,
@@ -149,7 +175,10 @@ class _CategorySidebarState extends State<_CategorySidebar> {
                 visualDensity: VisualDensity.compact,
                 tooltip: 'Kategorileri daralt',
                 icon: const Icon(Icons.chevron_left_rounded, size: 20, color: kTextSoft),
-                onPressed: () => setState(() => _collapsed = true),
+                onPressed: () => setState(() {
+                  _collapsed = true;
+                  _manualPin = false;
+                }),
               ),
             ]),
           ),
@@ -258,7 +287,8 @@ class _CategorySidebarState extends State<_CategorySidebar> {
           ),
         ),
       ),
-    ]);
+    ]),
+    );
   }
 }
 
@@ -757,7 +787,7 @@ class _ProgrammesScreenState extends State<ProgrammesScreen> {
   }
 }
 
-// ===================== Film / Dizi Duvarı (+ Windows Sağ Detay Paneli) =====================
+// ===================== Film / Dizi Duvarı =====================
 class VodView extends StatefulWidget {
   final AppState state;
   final String? kind; // 'movie' | 'series' | null
@@ -775,9 +805,6 @@ class _VodViewState extends State<VodView> {
   bool more = true, busy = false;
   int gen = 0, ver = -1, vVer = -1, wVer = -1;
   Timer? deb;
-
-  MediaItem? _selected;
-  TmdbInfo? _tmdb;
 
   AppState get s => widget.state;
 
@@ -846,7 +873,6 @@ class _VodViewState extends State<VodView> {
     busy = false;
     if (!mounted) return;
     items.addAll(r);
-    if (_selected == null && items.isNotEmpty) _selectItem(items.first);
     more = r.length >= Db.pageSize;
     setState(() {});
   }
@@ -854,58 +880,24 @@ class _VodViewState extends State<VodView> {
   void _filterChanged() {
     gen++;
     items.clear();
-    _selected = null;
-    _tmdb = null;
     more = true;
     busy = false;
     if (scroll.hasClients) scroll.jumpTo(0);
     _more();
   }
 
-  Future<void> _selectItem(MediaItem it) async {
-    setState(() {
-      _selected = it;
-      _tmdb = null;
-    });
-    if (s.tmdbApiKey.isNotEmpty) {
-      final info = await fetchTmdbInfo(s.tmdbApiKey, it.name, it.kind);
-      if (mounted && _selected?.key == it.key) setState(() => _tmdb = info);
-    }
-  }
-
   void _open(MediaItem it) {
-    final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
-    if (src == null) return;
-    final Widget page = it.kind == 'series'
-        ? SeriesScreen(s, it)
-        : PlayerScreen(
-            s,
-            PlayItem(title: it.name, url: movieUrl(src, it), key: it.key, kind: 'movie', poster: it.poster, userAgent: src.effectiveUa),
-          );
+    final Widget page = it.kind == 'series' ? SeriesScreen(s, it) : MovieDetailScreen(s, it);
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  void _downloadMovie(MediaItem it) {
-    final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
-    if (src == null || it.kind != 'movie') return;
-    s.media.startDownload(
-      PlayItem(title: it.name, url: movieUrl(src, it), key: it.key, kind: 'movie', poster: it.poster, userAgent: src.effectiveUa),
-    );
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İndirme başladı: ${it.name}')));
-  }
-
-  Widget _tile(MediaItem it, bool wide) {
-    final sel = wide && _selected?.key == it.key;
+  Widget _tile(MediaItem it) {
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
         borderRadius: BorderRadius.circular(12),
         focusColor: kCyan.withValues(alpha: 0.24),
-        onFocusChange: (f) {
-          setLocal(() {});
-          if (f && wide && _selected?.key != it.key) _selectItem(it);
-        },
-        onTap: () => (wide && _selected?.key != it.key) ? _selectItem(it) : _open(it),
-        onDoubleTap: () => _open(it),
+        onFocusChange: (_) => setLocal(() {}),
+        onTap: () => _open(it),
         child: Builder(builder: (innerCtx) {
           final focused = Focus.of(innerCtx).hasFocus;
           return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -914,8 +906,8 @@ class _VodViewState extends State<VodView> {
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(
-                    color: (focused || sel) ? kCyan : kBorderSoft,
-                    width: (focused || sel) ? 2.2 : 1,
+                    color: focused ? kCyan : kBorderSoft,
+                    width: focused ? 2.2 : 1,
                   ),
                 ),
                 clipBehavior: Clip.antiAlias,
@@ -953,73 +945,11 @@ class _VodViewState extends State<VodView> {
     });
   }
 
-  Widget _inspectorPanel(MediaItem it) => Container(
-        width: 300,
-        padding: const EdgeInsets.all(18),
-        decoration: const BoxDecoration(
-          color: kPanel,
-          border: Border(left: BorderSide(color: kBorder)),
-        ),
-        child: ListView(children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: AspectRatio(
-              aspectRatio: 2 / 3,
-              child: it.poster.isEmpty
-                  ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 48))
-                  : Image.network(
-                      it.poster,
-                      fit: BoxFit.cover,
-                      cacheWidth: 420,
-                      filterQuality: FilterQuality.low,
-                      errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 48)),
-                    ),
-            ),
-          ),
-          const SizedBox(height: 14),
-          Text(it.name, style: Theme.of(context).textTheme.titleLarge),
-          const SizedBox(height: 8),
-          Wrap(spacing: 8, runSpacing: 6, children: [
-            if (it.cat.isNotEmpty) TagPill(it.cat),
-            RatingBadge(_tmdb?.rating.isNotEmpty == true ? _tmdb!.rating : it.rating),
-            if (_tmdb?.releaseDate.isNotEmpty == true) TagPill(_tmdb!.releaseDate),
-          ]),
-          if (_tmdb?.overview.isNotEmpty == true) ...[
-            const SizedBox(height: 12),
-            Text(_tmdb!.overview, style: const TextStyle(color: kTextSoft, fontSize: 13, height: 1.45)),
-          ],
-          const SizedBox(height: 16),
-          FilledButton.icon(
-            onPressed: () => _open(it),
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(it.kind == 'series' ? 'Bölümleri Gör' : 'Şimdi İzle'),
-          ),
-          const SizedBox(height: 8),
-          OutlinedButton.icon(
-            onPressed: () {
-              setState(() => it.watch = !it.watch);
-              s.toggleWatch(it.key);
-            },
-            icon: Icon(it.watch ? Icons.bookmark : Icons.bookmark_border, color: kCyan),
-            label: Text(it.watch ? 'İzleme Listesinde' : 'İzleme Listesine Ekle'),
-          ),
-          if (it.kind == 'movie') ...[
-            const SizedBox(height: 8),
-            OutlinedButton.icon(
-              onPressed: () => _downloadMovie(it),
-              icon: const Icon(Icons.download_rounded, color: kGold),
-              label: const Text('Çevrimdışı İndir'),
-            ),
-          ],
-        ]),
-      );
-
   @override
   Widget build(BuildContext context) {
     if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
     final w = MediaQuery.of(context).size.width;
     final wideCats = w >= 800 && !widget.watchOnly;
-    final wide = w >= 1020 && !widget.watchOnly;
 
     final gridArea = Column(children: [
       if (s.vodStatus.isNotEmpty)
@@ -1096,7 +1026,7 @@ class _VodViewState extends State<VodView> {
                   mainAxisSpacing: 12,
                 ),
                 itemCount: items.length,
-                itemBuilder: (_, i) => _tile(items[i], wide),
+                itemBuilder: (_, i) => _tile(items[i]),
               ),
       ),
     ]);
@@ -1120,8 +1050,252 @@ class _VodViewState extends State<VodView> {
         ),
       ),
       Expanded(child: FocusTraversalGroup(child: gridArea)),
-      if (wide && _selected != null) FocusTraversalGroup(child: _inspectorPanel(_selected!)),
     ]);
+  }
+}
+
+// ===================== Film Detay & Fragman Ekranı =====================
+class MovieDetailScreen extends StatefulWidget {
+  final AppState state;
+  final MediaItem item;
+  const MovieDetailScreen(this.state, this.item, {super.key});
+  @override
+  State<MovieDetailScreen> createState() => _MovieDetailScreenState();
+}
+
+class _MovieDetailScreenState extends State<MovieDetailScreen> {
+  VodDetail? _detail;
+  bool _loading = true;
+
+  AppState get s => widget.state;
+  MediaItem get it => widget.item;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadDetail();
+  }
+
+  Future<void> _loadDetail() async {
+    final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
+    if (src == null) {
+      if (mounted) setState(() => _loading = false);
+      return;
+    }
+    final d = await fetchVodDetail(src, it, tmdbApiKey: s.tmdbApiKey);
+    if (mounted) {
+      setState(() {
+        _detail = d;
+        _loading = false;
+      });
+    }
+  }
+
+  void _play() {
+    final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
+    if (src == null) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          s,
+          PlayItem(
+            title: it.name,
+            url: movieUrl(src, it),
+            key: it.key,
+            kind: 'movie',
+            poster: it.poster,
+            userAgent: src.effectiveUa,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _watchTrailer() async {
+    final direct = _detail?.trailerUrl.trim() ?? '';
+    final cleanName = it.name.replaceAll(RegExp(r'\[.*?\]'), '').trim();
+    final url = direct.isNotEmpty
+        ? direct
+        : 'https://www.youtube.com/results?search_query=${Uri.encodeComponent('$cleanName fragman')}';
+    final uri = Uri.parse(url);
+    final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
+    if (!ok && mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Fragman bağlantısı açılamadı.')),
+      );
+    }
+  }
+
+  void _download() {
+    final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
+    if (src == null) return;
+    s.media.startDownload(
+      PlayItem(
+        title: it.name,
+        url: movieUrl(src, it),
+        key: it.key,
+        kind: 'movie',
+        poster: it.poster,
+        userAgent: src.effectiveUa,
+      ),
+    );
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İndirme başladı: ${it.name}')));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final d = _detail;
+    final bgUrl = (d?.backdropUrl.isNotEmpty == true) ? d!.backdropUrl : it.poster;
+    final rating = (d?.rating.isNotEmpty == true) ? d!.rating : it.rating;
+    final genres = (d?.genres.isNotEmpty == true) ? d!.genres : it.cat;
+    final hasDirectTrailer = d?.trailerUrl.isNotEmpty == true;
+    final wide = MediaQuery.of(context).size.width >= 720;
+
+    final posterBox = ClipRRect(
+      borderRadius: BorderRadius.circular(16),
+      child: SizedBox(
+        width: wide ? 220 : 170,
+        child: AspectRatio(
+          aspectRatio: 2 / 3,
+          child: it.poster.isEmpty
+              ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 56, color: kTextMuted))
+              : Image.network(
+                  it.poster,
+                  fit: BoxFit.cover,
+                  cacheWidth: 420,
+                  filterQuality: FilterQuality.low,
+                  errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 56, color: kTextMuted)),
+                ),
+        ),
+      ),
+    );
+
+    final infoCol = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(it.name, style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.w800)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          RatingBadge(rating),
+          if (genres.isNotEmpty) TagPill(genres, color: kCyan.withValues(alpha: 0.16), textColor: kCyan),
+          if (d?.releaseDate.isNotEmpty == true) TagPill(d!.releaseDate),
+          if (d?.duration.isNotEmpty == true) TagPill(d!.duration, color: kGold.withValues(alpha: 0.16), textColor: kGold),
+        ]),
+        const SizedBox(height: 20),
+        Wrap(spacing: 12, runSpacing: 10, children: [
+          FilledButton.icon(
+            autofocus: true,
+            onPressed: _play,
+            icon: const Icon(Icons.play_arrow_rounded),
+            label: const Text('Şimdi İzle'),
+            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
+          ),
+          OutlinedButton.icon(
+            onPressed: _watchTrailer,
+            icon: Icon(Icons.ondemand_video_rounded, color: hasDirectTrailer ? kGold : kCyan),
+            label: Text(hasDirectTrailer ? 'Fragman İzle' : 'Fragman Ara (YouTube)'),
+            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+          ),
+          OutlinedButton.icon(
+            onPressed: () {
+              setState(() => it.watch = !it.watch);
+              s.toggleWatch(it.key);
+            },
+            icon: Icon(it.watch ? Icons.bookmark : Icons.bookmark_border, color: kCyan),
+            label: Text(it.watch ? 'Listede' : 'İzleme Listesi'),
+            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
+          ),
+          OutlinedButton.icon(
+            onPressed: _download,
+            icon: const Icon(Icons.download_rounded, color: kGold),
+            label: const Text('İndir'),
+            style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
+          ),
+        ]),
+        const SizedBox(height: 22),
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 10),
+            child: Row(children: [
+              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: kCyan)),
+              SizedBox(width: 10),
+              Text('Film bilgileri ve fragman kontrol ediliyor…', style: TextStyle(color: kTextMuted, fontSize: 13)),
+            ]),
+          )
+        else ...[
+          if (d?.overview.isNotEmpty == true) ...[
+            const Text('ÖZET', style: TextStyle(color: kCyan, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
+            const SizedBox(height: 6),
+            Text(d!.overview, style: const TextStyle(color: kTextSoft, fontSize: 14, height: 1.55)),
+          ] else
+            const Text(
+              'Bu film için sunucudan özet açıklaması gelmedi. İsterseniz yukarıdan YouTube fragmanına bakabilir veya doğrudan izleyebilirsiniz.',
+              style: TextStyle(color: kTextMuted, fontSize: 13, height: 1.45),
+            ),
+          if (d?.director.isNotEmpty == true) ...[
+            const SizedBox(height: 16),
+            Text('Yönetmen: ${d!.director}', style: const TextStyle(color: kText, fontSize: 13.5, fontWeight: FontWeight.w600)),
+          ],
+          if (d?.cast.isNotEmpty == true) ...[
+            const SizedBox(height: 8),
+            Text('Oyuncular: ${d!.cast}', style: const TextStyle(color: kTextSoft, fontSize: 13, height: 1.45)),
+          ],
+        ],
+      ],
+    );
+
+    return Scaffold(
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        elevation: 0,
+        title: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      ),
+      body: Stack(fit: StackFit.expand, children: [
+        if (bgUrl.isNotEmpty)
+          Opacity(
+            opacity: 0.25,
+            child: Image.network(
+              bgUrl,
+              fit: BoxFit.cover,
+              cacheWidth: 800,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [Color(0xAA05060B), Color(0xEE070910), kBg],
+            ),
+          ),
+        ),
+        SafeArea(
+          child: SingleChildScrollView(
+            padding: EdgeInsets.symmetric(horizontal: wide ? 36 : 20, vertical: 20),
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1060),
+                child: wide
+                    ? Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        posterBox,
+                        const SizedBox(width: 28),
+                        Expanded(child: infoCol),
+                      ])
+                    : Column(crossAxisAlignment: CrossAxisAlignment.center, children: [
+                        posterBox,
+                        const SizedBox(height: 20),
+                        infoCol,
+                      ]),
+              ),
+            ),
+          ),
+        ),
+      ]),
+    );
   }
 }
 

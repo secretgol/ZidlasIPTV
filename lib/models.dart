@@ -252,3 +252,18 @@ class TmdbInfo {
     this.backdropUrl = '',
   });
 }
+
+class VodDetail {
+  final String overview, genres, releaseDate, duration, rating, director, cast, backdropUrl, trailerUrl;
+  const VodDetail({
+    this.overview = '',
+    this.genres = '',
+    this.releaseDate = '',
+    this.duration = '',
+    this.rating = '',
+    this.director = '',
+    this.cast = '',
+    this.backdropUrl = '',
+    this.trailerUrl = '',
+  });
+}

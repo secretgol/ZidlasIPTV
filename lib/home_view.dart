@@ -8,7 +8,6 @@ import 'store.dart';
 import 'theme.dart';
 import 'util.dart';
 import 'views.dart';
-import 'xtream.dart';
 
 /// IPTV Deck tarzı Ana Sayfa: Hero Spotlight, İzlemeye Devam Et, Favori Kanallar, Filmler & Diziler.
 class HomeDashboardView extends StatefulWidget {
@@ -82,21 +81,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 
   void _openMedia(MediaItem it) {
-    final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
-    if (src == null) return;
-    final Widget page = it.kind == 'series'
-        ? SeriesScreen(s, it)
-        : PlayerScreen(
-            s,
-            PlayItem(
-              title: it.name,
-              url: movieUrl(src, it),
-              key: it.key,
-              kind: 'movie',
-              poster: it.poster,
-              userAgent: src.effectiveUa,
-            ),
-          );
+    final Widget page = it.kind == 'series' ? SeriesScreen(s, it) : MovieDetailScreen(s, it);
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
@@ -515,19 +500,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
                             title: Text(m.name, maxLines: 1, overflow: TextOverflow.ellipsis),
                             subtitle: Text(m.cat),
                             trailing: RatingBadge(m.rating),
-                            onTap: () {
-                              final src = s.sources.where((x) => x.id == m.sourceId).firstOrNull ?? s.active;
-                              if (src == null) return;
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (_) => PlayerScreen(
-                                    s,
-                                    PlayItem(title: m.name, url: movieUrl(src, m), key: m.key, kind: 'movie', poster: m.poster, userAgent: src.effectiveUa),
-                                  ),
-                                ),
-                              );
-                            },
+                            onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MovieDetailScreen(s, m))),
                           ),
                       ],
                       if (_series.isNotEmpty) ...[

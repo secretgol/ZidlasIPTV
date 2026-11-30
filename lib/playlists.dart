@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'models.dart';
 import 'stalker.dart';
 import 'store.dart';
@@ -378,34 +379,44 @@ class SettingsView extends StatelessWidget {
     if (val != null) await s.setTmdbKey(val);
   }
 
-  Future<void> _editMacPanel(BuildContext context) async {
-    final ctrl = TextEditingController(text: s.macPanelUrl);
-    final val = await showDialog<String>(
+  void _showQrDialog(BuildContext context, String title, String url) {
+    final qrUrl = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${Uri.encodeComponent(url)}';
+    showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('MAC Yönetim Sunucusu'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            labelText: 'Sunucu Adresi',
-            hintText: 'http://192.168.1.50:8787',
+        title: Text(title),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          ClipRRect(
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              color: Colors.white,
+              padding: const EdgeInsets.all(8),
+              child: Image.network(
+                qrUrl,
+                width: 220,
+                height: 220,
+                errorBuilder: (_, __, ___) => const SizedBox(
+                  width: 220,
+                  height: 220,
+                  child: Center(child: Text('QR yüklenemedi', style: TextStyle(color: Colors.black))),
+                ),
+              ),
+            ),
           ),
-        ),
+          const SizedBox(height: 12),
+          const Text('Telefon kameranızla okutabilirsiniz.', style: TextStyle(color: kTextSoft, fontSize: 12.5)),
+          const SizedBox(height: 4),
+          SelectableText(url, style: const TextStyle(color: kCyan, fontSize: 12)),
+        ]),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+          TextButton(
+            onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
+            child: const Text('Tarayıcıda Aç'),
+          ),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
         ],
       ),
     );
-    ctrl.dispose();
-    if (val != null) {
-      await s.setMacPanelUrl(val.isEmpty ? '' : normalizeUrl(val));
-      if (val.isNotEmpty && context.mounted) {
-        final msg = await s.syncFromMacPanel();
-        if (context.mounted && msg.isNotEmpty) _snack(context, msg);
-      }
-    }
   }
 
   Future<void> _importBackup(BuildContext context) async {
@@ -495,19 +506,14 @@ class SettingsView extends StatelessWidget {
               const Divider(height: 1),
               ListTile(
                 leading: const Icon(Icons.cloud_sync_rounded, color: kCyan),
-                title: const Text('MAC Yönetim Sunucusu'),
-                subtitle: Text(s.macPanelUrl.isEmpty ? 'Ayarlı değil (ör. http://192.168.1.50:8787)' : s.macPanelUrl),
-                onTap: () => _editMacPanel(context),
+                title: const Text('Uzaktan Yayın Senkronizasyonu'),
+                subtitle: const Text('Zıdlas Bulut · Otomatik aktif'),
                 trailing: FilledButton(
                   onPressed: () async {
-                    if (s.macPanelUrl.isEmpty) {
-                      await _editMacPanel(context);
-                      return;
-                    }
                     final msg = await s.syncFromMacPanel();
                     if (context.mounted && msg.isNotEmpty) _snack(context, msg);
                   },
-                  child: const Text('Listeyi Çek'),
+                  child: const Text('Şimdi Kontrol Et'),
                 ),
               ),
             ]),
@@ -650,6 +656,48 @@ class SettingsView extends StatelessWidget {
                 child: const Text('Kontrol Et'),
               ),
             ),
+          ),
+          const SizedBox(height: 16),
+          const Text('HAKKINDA & DESTEK OL', style: TextStyle(color: kTextMuted, fontSize: 12, fontWeight: FontWeight.w700)),
+          const SizedBox(height: 8),
+          Card(
+            child: Column(children: [
+              ListTile(
+                leading: const Icon(Icons.star_rounded, color: kGold),
+                title: const Text('GitHub\'da Yıldız Ver'),
+                subtitle: const Text('Projeyi beğendiyseniz yıldız vererek destek olabilirsiniz'),
+                onTap: () => launchUrl(Uri.parse('https://github.com/$kGithubRepo'), mode: LaunchMode.externalApplication),
+                trailing: IconButton(
+                  icon: const Icon(Icons.qr_code_2_rounded, color: kCyan),
+                  tooltip: 'QR Kod Göster',
+                  onPressed: () => _showQrDialog(context, 'GitHub\'da Yıldız Ver', 'https://github.com/$kGithubRepo'),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.coffee_rounded, color: kGold),
+                title: const Text('Kahve Ismarla (Buy Me a Coffee)'),
+                subtitle: const Text('Geliştirmeye destek olun'),
+                onTap: () => launchUrl(Uri.parse('https://buymeacoffee.com/secretgol'), mode: LaunchMode.externalApplication),
+                trailing: IconButton(
+                  icon: const Icon(Icons.qr_code_2_rounded, color: kCyan),
+                  tooltip: 'QR Kod Göster',
+                  onPressed: () => _showQrDialog(context, 'Buy Me a Coffee', 'https://buymeacoffee.com/secretgol'),
+                ),
+              ),
+              const Divider(height: 1),
+              ListTile(
+                leading: const Icon(Icons.favorite_rounded, color: Color(0xFFEA4AAA)),
+                title: const Text('GitHub Sponsors ile Destek Ol'),
+                subtitle: const Text('Resmi GitHub sponsorluğu'),
+                onTap: () => launchUrl(Uri.parse('https://github.com/sponsors/secretgol'), mode: LaunchMode.externalApplication),
+                trailing: IconButton(
+                  icon: const Icon(Icons.qr_code_2_rounded, color: kCyan),
+                  tooltip: 'QR Kod Göster',
+                  onPressed: () => _showQrDialog(context, 'GitHub Sponsors', 'https://github.com/sponsors/secretgol'),
+                ),
+              ),
+            ]),
           ),
         ],
       ),

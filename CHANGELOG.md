@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.1.1
+### Yenilikler & İyileştirmeler
+- **Otomatik Daralan Yan Menüler (Android TV / Geniş Ekran):** Sol ana menü ve kategori panelleri kumanda veya odak sağa (kanal/film listesine) kaydığında otomatik olarak ince simge/şerit haline daralır; sola geçildiğinde yeniden genişler. Filmler duvarındaki daraltıcı sağ yan panel kaldırılarak afiş ızgarasına tam ekran alanı açıldı.
+- **Temiz Canlı TV / Filmler / Diziler Ayrımı (M3U + Xtream):** M3U listelerindeki film (`/movie/`, `.mp4/.mkv/.avi`) ve dizi (`/series/`, `S01E01`) kayıtları artık Canlı TV'yi kirletmez; otomatik olarak **Filmler** ve sezon/bölüm gruplu **Diziler** sekmelerine ayrılır.
+- **Sinema Tarzı Film Detay & Fragman Ekranı:** Bir filme tıklandığında hemen oynatmak yerine afiş, arka plan görseli, özet açıklama, tür, yıl, süre, puan, yönetmen ve oyuncularla birlikte **`Şimdi İzle`** ve **`Fragman İzle`** (Xtream YouTube fragmanı veya tek tıkla YouTube fragman araması) ekranı açılır.
+- **MAC Bulut Sunucu Gizliliği:** Ayarlar ekranındaki Cloudflare MAC sunucu adresi gizlendi; yerine sade *"Uzaktan Yayın Senkronizasyonu · Zıdlas Bulut · Otomatik aktif"* göstergesi ve *"Şimdi Kontrol Et"* düğmesi konuldu.
+- **Hakkında & Destek Ol Kartı:** Ayarlar bölümüne GitHub Stars, Buy Me a Coffee ve GitHub Sponsors bağlantıları ile TV kumandasından telefonla kolayca okutulabilir **QR Kod** penceresi eklendi.
+
 ## v1.1.0
 ### Yenilikler & Düzeltmeler
 - **Android TV / Mobil Geri Tuşu Düzeltmesi:** Yayın izlerken `Geri` tuşuna basıldığında uygulamadan atma (çift geri) hatası giderildi — artık doğrudan kanal listesine döner; ana ekranda ise yanlışlıkla çıkmayı önleyen *"Çıkmak için Geri tuşuna tekrar basın"* koruması eklendi.
