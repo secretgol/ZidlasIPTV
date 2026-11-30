@@ -1,4 +1,4 @@
-const kAppVersion = '1.3.3';
+const kAppVersion = '1.4.0';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
 const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 const kGithubRepo = 'secretgol/workflows';
@@ -58,6 +58,66 @@ String smartChannelGroup(String rawGroup, String channelName) {
     return 'Ulusal / Yerel';
   }
   return g.isEmpty ? 'Ulusal / Yerel' : g;
+}
+
+const _tvLogoBase = 'https://raw.githubusercontent.com/tv-logos/tv-logos/main/countries/turkey';
+const _knownTrLogos = <String, String>{
+  'trt1': '$_tvLogoBase/trt-1-tr.png',
+  'trthaber': '$_tvLogoBase/trt-haber-tr.png',
+  'trtspor': '$_tvLogoBase/trt-spor-tr.png',
+  'trtbelgesel': '$_tvLogoBase/trt-belgesel-tr.png',
+  'trtcocuk': '$_tvLogoBase/trt-cocuk-tr.png',
+  'trtmuzik': '$_tvLogoBase/trt-muzik-tr.png',
+  'atv': '$_tvLogoBase/atv-tr.png',
+  'showtv': '$_tvLogoBase/show-tv-tr.png',
+  'startv': '$_tvLogoBase/star-tv-tr.png',
+  'kanald': '$_tvLogoBase/kanal-d-tr.png',
+  'now': '$_tvLogoBase/now-tr.png',
+  'nowtv': '$_tvLogoBase/now-tr.png',
+  'foxtv': '$_tvLogoBase/now-tr.png',
+  'tv8': '$_tvLogoBase/tv8-tr.png',
+  'tv85': '$_tvLogoBase/tv8-5-tr.png',
+  'kanal7': '$_tvLogoBase/kanal-7-tr.png',
+  'beyaztv': '$_tvLogoBase/beyaz-tv-tr.png',
+  'teve2': '$_tvLogoBase/teve2-tr.png',
+  '360': '$_tvLogoBase/360-tr.png',
+  'a2': '$_tvLogoBase/a2-tr.png',
+  'ahaber': '$_tvLogoBase/a-haber-tr.png',
+  'aspor': '$_tvLogoBase/a-spor-tr.png',
+  'cnnturk': '$_tvLogoBase/cnn-turk-tr.png',
+  'ntv': '$_tvLogoBase/ntv-tr.png',
+  'haberturk': '$_tvLogoBase/haberturk-tr.png',
+  'halktv': '$_tvLogoBase/halk-tv-tr.png',
+  'sozcutv': '$_tvLogoBase/sozcu-tv-tr.png',
+  'tgrthaber': '$_tvLogoBase/tgrt-haber-tr.png',
+  'bloomberght': '$_tvLogoBase/bloomberg-ht-tr.png',
+  'tlc': '$_tvLogoBase/tlc-tr.png',
+  'dmax': '$_tvLogoBase/dmax-tr.png',
+  'beinsports1': '$_tvLogoBase/bein-sports-1-tr.png',
+  'beinsports2': '$_tvLogoBase/bein-sports-2-tr.png',
+  'beinsports3': '$_tvLogoBase/bein-sports-3-tr.png',
+  'beinsports4': '$_tvLogoBase/bein-sports-4-tr.png',
+  'beinsportsmax1': '$_tvLogoBase/bein-sports-max-1-tr.png',
+  'beinsportsmax2': '$_tvLogoBase/bein-sports-max-2-tr.png',
+  'ssport': '$_tvLogoBase/s-sport-tr.png',
+  'ssport2': '$_tvLogoBase/s-sport-2-tr.png',
+  'cartoonnetwork': '$_tvLogoBase/cartoon-network-tr.png',
+  'minikago': '$_tvLogoBase/minika-go-tr.png',
+  'minikacocuk': '$_tvLogoBase/minika-cocuk-tr.png',
+  'kralpop': '$_tvLogoBase/kral-pop-tv-tr.png',
+  'powerturk': '$_tvLogoBase/powerturk-tv-tr.png',
+};
+
+/// Kanalın yayından logosu gelmediğinde veya linki bozuksa açık kaynak tv-logos eşleştirmesi döndürür.
+String fallbackLogoUrl(String channelName) {
+  final key = normName(channelName);
+  if (key.isEmpty) return '';
+  final exact = _knownTrLogos[key];
+  if (exact != null) return exact;
+  for (final e in _knownTrLogos.entries) {
+    if (key.startsWith(e.key) || key.contains(e.key)) return e.value;
+  }
+  return '';
 }
 
 const _from = 'àáâãäåçèéêëìíîïñòóôõöøùúûüýÿğışčšž';

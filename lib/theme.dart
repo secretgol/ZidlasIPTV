@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-// Default palette: IPVIO Stream tarzı derin gece laciverti & zümrüt yeşili
+// Default palette: Zümrüt Gece — derin gece laciverti & zümrüt yeşili
 const kBg = Color(0xFF0B0E17);
 const kPanel = Color(0xFF131826);
 const kSurface = Color(0xFF181E30);
@@ -8,7 +8,7 @@ const kSurface2 = Color(0xFF1E263B);
 const kBorder = Color(0x1AFFFFFF); // rgba(255,255,255,0.10)
 const kBorderSoft = Color(0x0FFFFFFF); // rgba(255,255,255,0.06)
 
-const kCyan = Color(0xFF10B981); // Primary accent (IPVIO Emerald default)
+const kCyan = Color(0xFF10B981); // Primary accent (Zümrüt Gece default)
 const kGold = Color(0xFFD9BC84);
 const kGoldInk = Color(0xFF17130A);
 const kLive = Color(0xFFEF4444);
@@ -37,8 +37,8 @@ class AppThemeSpec {
 
 const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
-    id: 'ipvio',
-    name: 'IPVIO Emerald',
+    id: 'emerald_night',
+    name: 'Zümrüt Gece',
     subtitle: 'Derin gece laciverti & zümrüt yeşili (Varsayılan)',
     bg: Color(0xFF0B0E17),
     panel: Color(0xFF131826),
@@ -69,7 +69,7 @@ const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
     id: 'obsidian',
     name: 'Obsidian Cyan',
-    subtitle: 'Obsidyen siyah-lacivert & parlak cyan',
+    subtitle: 'Orijinal obsidyen siyah-lacivert & parlak cyan',
     bg: Color(0xFF05060B),
     panel: Color(0xFF0C0E16),
     surface2: Color(0xFF171B2A),
@@ -81,7 +81,7 @@ const kAppThemes = <AppThemeSpec>[
 AppThemeSpec themeSpecById(String id) =>
     kAppThemes.where((t) => t.id == id).firstOrNull ?? kAppThemes.first;
 
-ThemeData buildTheme([String themeId = 'ipvio']) {
+ThemeData buildTheme([String themeId = 'emerald_night']) {
   final spec = themeSpecById(themeId);
   final bg = spec.bg;
   final panel = spec.panel;

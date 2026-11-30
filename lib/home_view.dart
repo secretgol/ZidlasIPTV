@@ -440,7 +440,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       border: Border.all(color: kBorder),
                     ),
                     child: Row(children: [
-                      ChannelLogo(c.logo),
+                      ChannelLogo(c.logo, name: c.displayName),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(

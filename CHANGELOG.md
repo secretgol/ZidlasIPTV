@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.4.0
+### Büyük Arayüz, Oynatıcı & Yerel Ağ QR Güncellemesi
+- **Yeni Varsayılan `Zümrüt Gece` Teması + 4 Tema Seçici:** İnce `60dp` sol ikon şeridi, üstte arama hapı + canlı saat/tarih ve canlı sayılarla **5 renkli degrade kart** (*Canlı TV, Filmler, Diziler, Favoriler, Listem*). Ayarlar'dan *Zümrüt Gece*, *Crimson Cinema*, *Midnight Indigo* ve orijinal *Obsidian Cyan* arasında anında geçiş yapılabilir.
+- **3 Sütunlu Canlı TV & 2 Aşamalı Mobil Uyum:** TV ve Windows'ta sol sütunda `★ Favoriler`, akıllı üst gruplar (*Spor, Filmler, Belgeseller, Çocuk, Haberler, Müzik*) ve gerçek kanal sayılarıyla tüm sağlayıcı kategorileri, ortada `4K`/`HD` rozetli modern kanal kartları, sağda **`• LIVE` + EPG bilgi paneli**. Telefonlarda ise 2 aşamalı dokunmatik (Kategori → Kanal) görünüm ve yeni mobil alt gezinme çubuğu.
+- **Kusursuz ExoPlayer Kanal Geçişi (Zap) & Harici VLC Seçeneği:** Android TV & Android Box (RK3518 vb.) cihazlarda ExoPlayer için akıllı `.ts` ↔ `.m3u8` + yedek varyant zinciri eklendi (`HTTP 404` zap hatası giderildi); ayrıca Ayarlar'a **Harici VLC** seçeneği eklendi.
+- **Yerel Ağ (Wi-Fi) 4 Haneli Güvenlik Kodlu QR Eşleştirme:** Harici sunucu kullanmadan, TV içinde geçici yerel HTTP sunucu ve 4 haneli güvenlik koduyla aynı Wi-Fi ağındaki telefondan tek tıkla M3U/Xtream gönderimi.
+- **Otomatik Eksik Kanal Logosu + Renkli Monogram:** Yayından logosu gelmeyen veya kırık olan kanallar için otomatik açık kaynak `tv-logos` eşleştirmesi ve şık renkli baş harf rozeti.
+
 ## v1.3.0
 ### Büyük Sürüm — ExoPlayer, Çoklu Dil, Altyazı & Akıllı Oynatıcı
 - **Android ExoPlayer (Media3) + Kusursuz Kanal Geçişi:** Android TV ve Android Box (RK3518 vb.) cihazlarda varsayılan oynatıcı **Google Media3 / ExoPlayer** yapıldı; kanal geçişlerindeki tek bağlantılı IPTV soketi / donanım çözücü çakışması giderildi (tembel `libmpv` + 380ms serbest kalma + otomatik yeniden deneme + Harici VLC seçeneği).

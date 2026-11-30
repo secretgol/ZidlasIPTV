@@ -34,27 +34,72 @@ PlayItem channelItem(
 
 class ChannelLogo extends StatelessWidget {
   final String url;
-  const ChannelLogo(this.url, {super.key});
+  final String name;
+  const ChannelLogo(this.url, {this.name = '', super.key});
+
+  static const _badgeColors = [
+    Color(0xFF0D9488),
+    Color(0xFF2563EB),
+    Color(0xFF7C3AED),
+    Color(0xFFDB2777),
+    Color(0xFFD97706),
+    Color(0xFF059669),
+    Color(0xFFDC2626),
+    Color(0xFF4F46E5),
+  ];
+
+  Widget _monogram() {
+    final clean = name.replaceAll(RegExp(r'[^a-zA-Z0-9çğıöşüÇĞİÖŞÜ\s]'), '').trim();
+    if (clean.isEmpty) {
+      return const Icon(Icons.tv_rounded, size: 18, color: kTextMuted);
+    }
+    final parts = clean.split(RegExp(r'\s+')).where((x) => x.isNotEmpty).toList();
+    final initials = parts.length >= 2
+        ? '${parts[0][0]}${parts[1][0]}'.toUpperCase()
+        : clean.substring(0, clean.length >= 2 ? 2 : 1).toUpperCase();
+    final c = _badgeColors[clean.codeUnits.fold<int>(0, (a, b) => a + b) % _badgeColors.length];
+    return Container(
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(colors: [c, c.withValues(alpha: 0.65)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(initials, style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w800)),
+    );
+  }
+
   @override
-  Widget build(BuildContext context) => Container(
-        width: 50,
-        height: 38,
-        padding: const EdgeInsets.all(4),
-        decoration: BoxDecoration(
-          color: kSurface2,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: kBorderSoft),
-        ),
-        child: url.isEmpty
-            ? const Icon(Icons.tv_rounded, size: 18, color: kTextMuted)
-            : Image.network(
-                url,
-                fit: BoxFit.contain,
-                cacheWidth: 120,
-                filterQuality: FilterQuality.low,
-                errorBuilder: (_, __, ___) => const Icon(Icons.tv_rounded, size: 18, color: kTextMuted),
-              ),
-      );
+  Widget build(BuildContext context) {
+    final fb = name.isNotEmpty ? fallbackLogoUrl(name) : '';
+    Widget fallbackWidget() => fb.isEmpty
+        ? _monogram()
+        : Image.network(
+            fb,
+            fit: BoxFit.contain,
+            cacheWidth: 120,
+            filterQuality: FilterQuality.low,
+            errorBuilder: (_, __, ___) => _monogram(),
+          );
+    return Container(
+      width: 50,
+      height: 38,
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: kSurface2,
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(color: kBorderSoft),
+      ),
+      child: url.isEmpty
+          ? fallbackWidget()
+          : Image.network(
+              url,
+              fit: BoxFit.contain,
+              cacheWidth: 120,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (_, __, ___) => fallbackWidget(),
+            ),
+    );
+  }
 }
 
 InputDecoration searchDecoration(String hint) => InputDecoration(
@@ -985,7 +1030,7 @@ class _ChannelsViewState extends State<ChannelsView> {
                 ),
               ),
               child: Row(children: [
-                ChannelLogo(c.logo),
+                ChannelLogo(c.logo, name: c.displayName),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [

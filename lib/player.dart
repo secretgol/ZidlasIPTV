@@ -1138,7 +1138,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
                             ),
                           ),
                           child: Row(children: [
-                            ChannelLogo(c.logo),
+                            ChannelLogo(c.logo, name: c.displayName),
                             const SizedBox(width: 10),
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
