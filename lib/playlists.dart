@@ -133,6 +133,7 @@ class SettingsView extends StatelessWidget {
     final epg = TextEditingController(text: existing?.epgUrl ?? '');
     final ua = TextEditingController(text: existing?.userAgent ?? '');
     String type = existing?.type ?? 'm3u';
+    String contentMode = existing?.contentMode ?? 'all';
     int refreshH = existing?.refreshHours ?? 12;
     int epgOff = existing?.epgOffsetMin ?? 0;
 
@@ -282,6 +283,20 @@ class SettingsView extends StatelessWidget {
                 TextField(controller: ua, decoration: const InputDecoration(labelText: 'Özel User-Agent (isteğe bağlı)')),
                 const SizedBox(height: 12),
                 Row(children: [
+                  const Text('İçerik:', style: TextStyle(color: kTextSoft, fontSize: 13)),
+                  const SizedBox(width: 8),
+                  for (final cm in [('all', 'Tümü'), ('live', 'Sadece Canlı'), ('vod', 'Sadece Film/Dizi')])
+                    Padding(
+                      padding: const EdgeInsets.only(right: 6),
+                      child: ChoiceChip(
+                        label: Text(cm.$2),
+                        selected: contentMode == cm.$1,
+                        onSelected: (_) => set(() => contentMode = cm.$1),
+                      ),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                Row(children: [
                   const Text('Yenileme:', style: TextStyle(color: kTextSoft, fontSize: 13)),
                   const SizedBox(width: 8),
                   for (final h in [6, 12, 24])
@@ -345,6 +360,7 @@ class SettingsView extends StatelessWidget {
         pass: sPass,
         epgUrl: sEpg,
         userAgent: sUa,
+        contentMode: contentMode,
         refreshHours: refreshH,
         epgOffsetMin: epgOff,
       );
@@ -354,6 +370,59 @@ class SettingsView extends StatelessWidget {
         await s.updateSource(src);
       }
     }
+  }
+
+  void _showQrPairDialog(BuildContext context) {
+    final pairUrl = '${s.macPanelUrl.isNotEmpty ? s.macPanelUrl : kDefaultMacPanelUrl}/?mac=${Uri.encodeComponent(s.deviceMac)}';
+    final qrImg = 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${Uri.encodeComponent(pairUrl)}';
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(children: [
+          Icon(Icons.qr_code_scanner_rounded, color: kGold),
+          SizedBox(width: 10),
+          Expanded(child: Text('QR ile Telefondan Ekle')),
+        ]),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          Container(
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
+            child: Image.network(
+              qrImg,
+              width: 210,
+              height: 210,
+              cacheWidth: 260,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (_, __, ___) => const SizedBox(
+                width: 210,
+                height: 210,
+                child: Center(child: Icon(Icons.qr_code_2_rounded, size: 72, color: Colors.black54)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text('Cihaz MAC: ${s.deviceMac}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700, fontSize: 13)),
+          const SizedBox(height: 6),
+          const Text(
+            'Telefonunuzla bu QR kodu okutup M3U veya Xtream hattınızı gönderin; TV otomatik olarak yükleyecektir.',
+            textAlign: TextAlign.center,
+            style: TextStyle(color: kTextSoft, fontSize: 12.5),
+          ),
+        ]),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+          FilledButton.icon(
+            onPressed: () async {
+              final msg = await s.syncFromMacPanel();
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (context.mounted && msg.isNotEmpty) _snack(context, msg);
+            },
+            icon: const Icon(Icons.cloud_sync_rounded, size: 18),
+            label: const Text('Şimdi Kontrol Et'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _editTmdb(BuildContext context) async {
@@ -533,6 +602,12 @@ class SettingsView extends StatelessWidget {
               ),
               const SizedBox(width: 8),
             ],
+            OutlinedButton.icon(
+              onPressed: () => _showQrPairDialog(context),
+              icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: kGold),
+              label: const Text('QR ile Ekle'),
+            ),
+            const SizedBox(width: 8),
             FilledButton.icon(
               onPressed: () => _editSource(context),
               icon: const Icon(Icons.add, size: 18),
@@ -581,6 +656,49 @@ class SettingsView extends StatelessWidget {
           const SizedBox(height: 8),
           Card(
             child: Column(children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.palette_outlined, color: kGold, size: 20),
+                    SizedBox(width: 10),
+                    Text('Uygulama Teması', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                  ]),
+                  const SizedBox(height: 10),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final t in kAppThemes)
+                      ChoiceChip(
+                        avatar: CircleAvatar(radius: 7, backgroundColor: t.accent),
+                        label: Text(t.name),
+                        selected: s.themeId == t.id,
+                        onSelected: (_) => s.setThemeId(t.id),
+                      ),
+                  ]),
+                ]),
+              ),
+              const Divider(height: 1),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  const Row(children: [
+                    Icon(Icons.memory_rounded, color: kGold, size: 20),
+                    SizedBox(width: 10),
+                    Text('Video Çözücü (Codec / Donanım Hızlandırma)', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 14.5)),
+                  ]),
+                  const SizedBox(height: 4),
+                  const Text('Tüm kodekler (H.264/HEVC/AV1/AC3/DTS) yerleşiktir. Donma olursa Yazılım (SW) seçin.', style: TextStyle(color: kTextMuted, fontSize: 12)),
+                  const SizedBox(height: 8),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    for (final h in [('auto-safe', 'Otomatik'), ('auto', 'Donanım (HW)'), ('no', 'Yazılım (SW)')])
+                      ChoiceChip(
+                        label: Text(h.$2),
+                        selected: s.hwdecMode == h.$1,
+                        onSelected: (_) => s.setHwdecMode(h.$1),
+                      ),
+                  ]),
+                ]),
+              ),
+              const Divider(height: 1),
               SwitchListTile(
                 secondary: const Icon(Icons.layers_outlined, color: kCyan),
                 title: const Text('Kanal varyantlarını otomatik grupla'),

@@ -136,6 +136,7 @@ class Profile {
 /// type: 'm3u' | 'local_m3u' | 'xtream' | 'jellyfin'
 class Source {
   final String id, name, type, url, user, pass, epgUrl, userAgent;
+  final String contentMode; // 'all' | 'live' | 'vod'
   final int refreshHours; // 6, 12, 24
   final int epgOffsetMin; // -180 .. +180
 
@@ -148,6 +149,7 @@ class Source {
     this.pass = '',
     this.epgUrl = '',
     this.userAgent = '',
+    this.contentMode = 'all',
     this.refreshHours = 12,
     this.epgOffsetMin = 0,
   });
@@ -164,6 +166,7 @@ class Source {
         'pass': pass,
         'epgUrl': epgUrl,
         'userAgent': userAgent,
+        'contentMode': contentMode,
         'refreshHours': refreshHours,
         'epgOffsetMin': epgOffsetMin,
       };
@@ -177,8 +180,21 @@ class Source {
         pass: j['pass'] ?? '',
         epgUrl: j['epgUrl'] ?? '',
         userAgent: j['userAgent'] ?? '',
+        contentMode: j['contentMode'] ?? 'all',
         refreshHours: (j['refreshHours'] as int?) ?? 12,
         epgOffsetMin: (j['epgOffsetMin'] as int?) ?? 0,
+      );
+}
+
+class RecentChannel {
+  final String title, url, logo, subtitle;
+  const RecentChannel({required this.title, required this.url, this.logo = '', this.subtitle = ''});
+  Map<String, dynamic> toJson() => {'title': title, 'url': url, 'logo': logo, 'subtitle': subtitle};
+  factory RecentChannel.fromJson(Map<String, dynamic> j) => RecentChannel(
+        title: '${j['title'] ?? ''}',
+        url: '${j['url'] ?? ''}',
+        logo: '${j['logo'] ?? ''}',
+        subtitle: '${j['subtitle'] ?? ''}',
       );
 }
 

@@ -75,6 +75,7 @@ class _CategorySidebar extends StatefulWidget {
   final String selectedId;
   final bool selectedIsCustom;
   final void Function(String id, bool isCustom) onSelect;
+  final VoidCallback? onManageHidden;
 
   const _CategorySidebar({
     required this.title,
@@ -82,6 +83,7 @@ class _CategorySidebar extends StatefulWidget {
     required this.selectedId,
     required this.selectedIsCustom,
     required this.onSelect,
+    this.onManageHidden,
   });
 
   @override
@@ -90,7 +92,7 @@ class _CategorySidebar extends StatefulWidget {
 
 class _CategorySidebarState extends State<_CategorySidebar> {
   final ScrollController _sc = ScrollController();
-  double _width = 208;
+  double _width = 172;
   bool _collapsed = false;
   bool _manualPin = false;
   String _filter = '';
@@ -104,6 +106,8 @@ class _CategorySidebarState extends State<_CategorySidebar> {
   @override
   Widget build(BuildContext context) {
     final screenW = MediaQuery.of(context).size.width;
+    final accent = Theme.of(context).colorScheme.primary;
+    final panelBg = Theme.of(context).colorScheme.surface;
     if (_collapsed) {
       return Focus(
         skipTraversal: true,
@@ -115,27 +119,27 @@ class _CategorySidebarState extends State<_CategorySidebar> {
             _collapsed = false;
             _manualPin = true;
           }),
-          focusColor: kCyan.withValues(alpha: 0.24),
+          focusColor: accent.withValues(alpha: 0.24),
           child: Container(
-            width: 42,
-            decoration: const BoxDecoration(
-              color: kPanel,
-              border: Border(right: BorderSide(color: kBorder)),
+            width: 40,
+            decoration: BoxDecoration(
+              color: panelBg,
+              border: const Border(right: BorderSide(color: kBorder)),
             ),
             child: Column(children: [
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               IconButton(
                 tooltip: 'Kategorileri genişlet',
-                icon: const Icon(Icons.chevron_right_rounded, color: kCyan),
+                icon: Icon(Icons.chevron_right_rounded, color: accent),
                 onPressed: () => setState(() {
                   _collapsed = false;
                   _manualPin = true;
                 }),
               ),
-              const SizedBox(height: 8),
+              const SizedBox(height: 6),
               const RotatedBox(
                 quarterTurns: 3,
-                child: Text('KATEGORİLER', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                child: Text('KATEGORİLER', style: TextStyle(color: kTextMuted, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
               ),
             ]),
           ),
@@ -158,23 +162,30 @@ class _CategorySidebarState extends State<_CategorySidebar> {
       child: Row(mainAxisSize: MainAxisSize.min, children: [
       Container(
         width: _width,
-        color: kPanel,
+        color: panelBg,
         child: Column(children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 6, 6),
+            padding: const EdgeInsets.fromLTRB(10, 8, 4, 4),
             child: Row(children: [
               Expanded(
                 child: Text(
-                  '${widget.title} (${widget.entries.length - 1})',
+                  '${widget.title} (${(widget.entries.length - 1).clamp(0, 9999)})',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(color: kTextMuted, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 0.4),
+                  style: const TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 0.3),
                 ),
               ),
+              if (widget.onManageHidden != null)
+                IconButton(
+                  visualDensity: VisualDensity.compact,
+                  tooltip: 'Kategorileri Gizle / Göster',
+                  icon: const Icon(Icons.visibility_off_outlined, size: 16, color: kTextMuted),
+                  onPressed: widget.onManageHidden,
+                ),
               IconButton(
                 visualDensity: VisualDensity.compact,
                 tooltip: 'Kategorileri daralt',
-                icon: const Icon(Icons.chevron_left_rounded, size: 20, color: kTextSoft),
+                icon: const Icon(Icons.chevron_left_rounded, size: 18, color: kTextSoft),
                 onPressed: () => setState(() {
                   _collapsed = true;
                   _manualPin = false;
@@ -216,37 +227,37 @@ class _CategorySidebarState extends State<_CategorySidebar> {
                   final e = filtered[i];
                   final sel = e.id == widget.selectedId && e.isCustom == widget.selectedIsCustom;
                   return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 1.5),
+                    padding: const EdgeInsets.symmetric(vertical: 1),
                     child: StatefulBuilder(builder: (ctx, setLocal) {
                       return InkWell(
-                        borderRadius: BorderRadius.circular(9),
-                        focusColor: kCyan.withValues(alpha: 0.24),
+                        borderRadius: BorderRadius.circular(8),
+                        focusColor: accent.withValues(alpha: 0.24),
                         onFocusChange: (_) => setLocal(() {}),
                         onTap: () => widget.onSelect(e.id, e.isCustom),
                         child: Builder(builder: (innerCtx) {
                           final focused = Focus.of(innerCtx).hasFocus;
                           return Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5.5),
                             decoration: BoxDecoration(
                               color: focused
-                                  ? kCyan.withValues(alpha: 0.24)
+                                  ? accent.withValues(alpha: 0.24)
                                   : sel
-                                      ? kCyan.withValues(alpha: 0.16)
+                                      ? accent.withValues(alpha: 0.16)
                                       : Colors.transparent,
-                              borderRadius: BorderRadius.circular(9),
+                              borderRadius: BorderRadius.circular(8),
                               border: Border.all(
                                 color: focused
-                                    ? kCyan
+                                    ? accent
                                     : sel
-                                        ? kCyan.withValues(alpha: 0.55)
+                                        ? accent.withValues(alpha: 0.55)
                                         : Colors.transparent,
-                                width: focused ? 2 : 1,
+                                width: focused ? 1.8 : 1,
                               ),
                             ),
                             child: Row(children: [
                               if (e.isCustom) ...[
-                                const Icon(Icons.folder_special_rounded, size: 15, color: kGold),
-                                const SizedBox(width: 6),
+                                const Icon(Icons.folder_special_rounded, size: 14, color: kGold),
+                                const SizedBox(width: 5),
                               ],
                               Expanded(
                                 child: Text(
@@ -254,7 +265,7 @@ class _CategorySidebarState extends State<_CategorySidebar> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 12.5,
+                                    fontSize: 12,
                                     color: (sel || focused) ? kText : kTextSoft,
                                     fontWeight: (sel || focused) ? FontWeight.w700 : FontWeight.w500,
                                   ),
@@ -290,6 +301,62 @@ class _CategorySidebarState extends State<_CategorySidebar> {
     ]),
     );
   }
+}
+
+Future<void> _showCategoryManagerDialog(BuildContext context, AppState s, String prefix, List<String> allCats) async {
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) => AlertDialog(
+        title: const Text('Kategorileri Yönet (Gizle / Göster)'),
+        content: SizedBox(
+          width: 420,
+          height: 400,
+          child: Column(children: [
+            Row(children: [
+              OutlinedButton(
+                onPressed: () async {
+                  await s.setHiddenCatsBulk([for (final c in allCats) '$prefix|$c'], false);
+                  setLocal(() {});
+                },
+                child: const Text('Tümünü Aç'),
+              ),
+              const SizedBox(width: 8),
+              OutlinedButton(
+                onPressed: () async {
+                  await s.setHiddenCatsBulk([for (final c in allCats) '$prefix|$c'], true);
+                  setLocal(() {});
+                },
+                child: const Text('Tümünü Kapat'),
+              ),
+            ]),
+            const SizedBox(height: 8),
+            const Divider(height: 1),
+            Expanded(
+              child: ListView.builder(
+                itemCount: allCats.length,
+                itemBuilder: (_, i) {
+                  final c = allCats[i];
+                  final k = '$prefix|$c';
+                  final visible = !s.hiddenCats.contains(k);
+                  return CheckboxListTile(
+                    dense: true,
+                    value: visible,
+                    title: Text(c, maxLines: 1, overflow: TextOverflow.ellipsis),
+                    onChanged: (_) async {
+                      await s.toggleHiddenCat(k);
+                      setLocal(() {});
+                    },
+                  );
+                },
+              ),
+            ),
+          ]),
+        ),
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+      ),
+    ),
+  );
 }
 
 // ===================== Canlı Kanallar / Mobil Rehber / Favoriler =====================
@@ -661,10 +728,11 @@ class _ChannelsViewState extends State<ChannelsView> {
     ]);
 
     if (!wideCats) return mainCol;
+    final visibleGroups = [for (final g in groups) if (!s.hiddenCats.contains('live|$g')) g];
     final entries = <({String id, String label, bool isCustom})>[
       (id: '', label: 'Tümü', isCustom: false),
       for (final cg in customGroups) (id: cg.id, label: '${cg.name} (${cg.count})', isCustom: true),
-      for (final g in groups) (id: g, label: g, isCustom: false),
+      for (final g in visibleGroups) (id: g, label: g, isCustom: false),
     ];
     return Row(children: [
       FocusTraversalGroup(
@@ -673,6 +741,7 @@ class _ChannelsViewState extends State<ChannelsView> {
           entries: entries,
           selectedId: customGroupId.isNotEmpty ? customGroupId : group,
           selectedIsCustom: customGroupId.isNotEmpty,
+          onManageHidden: groups.isEmpty ? null : () => _showCategoryManagerDialog(context, s, 'live', groups),
           onSelect: (id, isCustom) {
             if (isCustom) {
               customGroupId = id;
@@ -1032,9 +1101,11 @@ class _VodViewState extends State<VodView> {
     ]);
 
     if (!wideCats) return gridArea;
+    final catPrefix = widget.kind ?? 'vod';
+    final visibleCats = [for (final c in cats) if (!s.hiddenCats.contains('$catPrefix|$c')) c];
     final entries = <({String id, String label, bool isCustom})>[
       (id: '', label: 'Tümü', isCustom: false),
-      for (final c in cats) (id: c, label: c, isCustom: false),
+      for (final c in visibleCats) (id: c, label: c, isCustom: false),
     ];
     return Row(children: [
       FocusTraversalGroup(
@@ -1043,6 +1114,7 @@ class _VodViewState extends State<VodView> {
           entries: entries,
           selectedId: cat,
           selectedIsCustom: false,
+          onManageHidden: cats.isEmpty ? null : () => _showCategoryManagerDialog(context, s, catPrefix, cats),
           onSelect: (id, _) {
             cat = id;
             _filterChanged();

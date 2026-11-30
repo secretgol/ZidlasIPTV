@@ -26,9 +26,13 @@ class AppState extends ChangeNotifier {
   late Profile profile;
 
   bool groupVariants = true;
+  String themeId = 'crimson';
+  String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
   String tmdbApiKey = '';
   String deviceMac = '';
   String macPanelUrl = '';
+  Set<String> hiddenCats = {};
+  List<RecentChannel> recentChannels = [];
 
   bool loading = false;
   String? error;
@@ -79,7 +83,18 @@ class AppState extends ChangeNotifier {
     profile = profiles.where((x) => x.id == pid).firstOrNull ?? profiles.first;
 
     groupVariants = _prefs.getBool('group_variants') ?? true;
+    themeId = _prefs.getString('theme_id') ?? 'crimson';
+    hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
     tmdbApiKey = _prefs.getString('tmdb_key') ?? '';
+    hiddenCats = (_prefs.getStringList('hidden_cats') ?? const []).toSet();
+    try {
+      recentChannels = [
+        for (final j in jsonDecode(_prefs.getString('recent_channels') ?? '[]'))
+          if (j is Map) RecentChannel.fromJson(Map<String, dynamic>.from(j))
+      ];
+    } catch (_) {
+      recentChannels = [];
+    }
     deviceMac = _prefs.getString('device_mac') ?? '';
     if (deviceMac.isEmpty) {
       deviceMac = generateDeviceMac();
@@ -169,6 +184,53 @@ class AppState extends ChangeNotifier {
   Future<void> setTmdbKey(String key) async {
     tmdbApiKey = key.trim();
     await _prefs.setString('tmdb_key', tmdbApiKey);
+    notifyListeners();
+  }
+
+  Future<void> setThemeId(String id) async {
+    themeId = id;
+    await _prefs.setString('theme_id', id);
+    notifyListeners();
+  }
+
+  Future<void> setHwdecMode(String mode) async {
+    hwdecMode = mode;
+    await _prefs.setString('hwdec_mode', mode);
+    notifyListeners();
+  }
+
+  Future<void> toggleHiddenCat(String catKey) async {
+    if (hiddenCats.contains(catKey)) {
+      hiddenCats.remove(catKey);
+    } else {
+      hiddenCats.add(catKey);
+    }
+    await _prefs.setStringList('hidden_cats', hiddenCats.toList());
+    dataVersion++;
+    vodVersion++;
+    notifyListeners();
+  }
+
+  Future<void> setHiddenCatsBulk(Iterable<String> keys, bool hide) async {
+    if (hide) {
+      hiddenCats.addAll(keys);
+    } else {
+      hiddenCats.removeAll(keys);
+    }
+    await _prefs.setStringList('hidden_cats', hiddenCats.toList());
+    dataVersion++;
+    vodVersion++;
+    notifyListeners();
+  }
+
+  Future<void> recordRecentChannel(RecentChannel c) async {
+    if (c.url.trim().isEmpty) return;
+    recentChannels.removeWhere((x) => x.url == c.url);
+    recentChannels.insert(0, c);
+    if (recentChannels.length > 10) {
+      recentChannels = recentChannels.sublist(0, 10);
+    }
+    await _prefs.setString('recent_channels', jsonEncode([for (final x in recentChannels) x.toJson()]));
     notifyListeners();
   }
 
@@ -411,7 +473,17 @@ class AppState extends ChangeNotifier {
         m3uSeries = res.series;
         if (res.epgUrl.isNotEmpty) epg ??= res.epgUrl;
       }
+      if (s.contentMode == 'vod') list = const [];
+      if (s.contentMode == 'live') {
+        m3uMovies = const [];
+        m3uSeries = const [];
+      }
       await Db.replaceChannels(s.id, list);
+      if (s.contentMode == 'live') {
+        await Db.replaceItems(s.id, 'movie', const []);
+        await Db.replaceItems(s.id, 'series', const []);
+        vodVersion++;
+      }
       if (m3uMovies.isNotEmpty) {
         final tagged = [
           for (final m in m3uMovies)
@@ -454,21 +526,23 @@ class AppState extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (s.type == 'xtream' || s.type == 'jellyfin') await _loadVod(s);
-    if (s.type == 'stalker') {
-      try {
-        vodStatus = 'Filmler yükleniyor…';
-        notifyListeners();
-        final stMovies = await loadStalkerMovies(s);
-        if (stMovies.isNotEmpty) {
-          await Db.replaceItems(s.id, 'movie', stMovies);
-          vodVersion++;
+    if (s.contentMode != 'live') {
+      if (s.type == 'xtream' || s.type == 'jellyfin') await _loadVod(s);
+      if (s.type == 'stalker') {
+        try {
+          vodStatus = 'Filmler yükleniyor…';
+          notifyListeners();
+          final stMovies = await loadStalkerMovies(s);
+          if (stMovies.isNotEmpty) {
+            await Db.replaceItems(s.id, 'movie', stMovies);
+            vodVersion++;
+          }
+          vodStatus = '';
+        } catch (_) {
+          vodStatus = '';
         }
-        vodStatus = '';
-      } catch (_) {
-        vodStatus = '';
+        notifyListeners();
       }
-      notifyListeners();
     }
     if (epg != null && epg.isNotEmpty) await _loadEpg(s, epg);
   }

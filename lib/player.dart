@@ -46,6 +46,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   Timer? _sleepTimer;
   Timer? _hudTimer;
   Timer? _osdTimer;
+  Timer? _reconnectTimer;
 
   bool _playing = true;
   Duration _pos = Duration.zero;
@@ -56,6 +57,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   double _rate = 1.0;
   double _subScale = 1.0;
   double _subDelay = 0.0;
+  String _audioMode = 'default'; // 'default' | 'speech' | 'night'
   BoxFit _fit = BoxFit.contain;
   String? _error;
 
@@ -63,6 +65,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
   bool _showChannelDrawer = false;
   bool _showZapOsd = false;
   bool _triedTsFallback = false;
+  int _reconnectAttempts = 0;
 
   static const _langNames = {
     'tur': 'Türkçe',
@@ -127,12 +130,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
         }
       }
       if (mounted) setState(() => _error = sanitizeError(e));
+      if (_cur.isLive && _reconnectAttempts < 15) {
+        _reconnectTimer?.cancel();
+        _reconnectAttempts++;
+        _reconnectTimer = Timer(const Duration(seconds: 4), () {
+          if (mounted && _error != null) _start();
+        });
+      }
     });
     _playSub = player.stream.playing.listen((isPlaying) {
       if (!mounted) return;
       setState(() {
         _playing = isPlaying;
-        if (isPlaying && _error != null) _error = null;
+        if (isPlaying) {
+          _reconnectAttempts = 0;
+          _reconnectTimer?.cancel();
+          if (_error != null) _error = null;
+        }
       });
     });
     _posSub = player.stream.position.listen((d) {
@@ -180,7 +194,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     if (native is NativePlayer) {
       await native.setProperty('user-agent', _cur.userAgent);
       await native.setProperty('ytdl', 'no');
-      await native.setProperty('hwdec', 'auto-safe');
+      await native.setProperty('hwdec', widget.state.hwdecMode);
       await native.setProperty('load-unsafe-playlists', 'yes');
       await native.setProperty('tls-verify', 'no');
       await native.setProperty('network-timeout', '30');
@@ -189,16 +203,32 @@ class _PlayerScreenState extends State<PlayerScreen> {
       await native.setProperty('slang', 'tur,tr,eng,en');
       await native.setProperty('sub-scale', _subScale.toStringAsFixed(2));
       await native.setProperty('sub-delay', _subDelay.toStringAsFixed(2));
+      await _applyAudioFilter(native);
     }
+  }
+
+  Future<void> _applyAudioFilter(NativePlayer native) async {
+    final af = switch (_audioMode) {
+      'speech' => 'lavfi=[highpass=f=200,lowpass=f=3500,dynaudnorm=f=150:g=15]',
+      'night' => 'lavfi=[dynaudnorm=f=100:g=11:m=10]',
+      _ => '',
+    };
+    await native.setProperty('af', af);
+  }
+
+  Future<void> _setAudioMode(String mode) async {
+    setState(() => _audioMode = mode);
+    final native = player.platform;
+    if (native is NativePlayer) await _applyAudioFilter(native);
   }
 
   /// IPTV 301/302 yönlendirmelerini temiz VLC User-Agent ile önceden çözer.
   Future<String> _resolveRedirects(String startUrl, String ua) async {
     if (!startUrl.startsWith('http://') && !startUrl.startsWith('https://')) return startUrl;
     var cur = startUrl;
-    final client = HttpClient()
-      ..badCertificateCallback = (_, __, ___) => true
-      ..connectionTimeout = const Duration(seconds: 4);
+    final client = HttpClient();
+    client.badCertificateCallback = (_, __, ___) => true;
+    client.connectionTimeout = const Duration(seconds: 4);
     try {
       for (var i = 0; i < 4; i++) {
         final req = await client.getUrl(Uri.parse(cur)).timeout(const Duration(seconds: 4));
@@ -253,6 +283,14 @@ class _PlayerScreenState extends State<PlayerScreen> {
       url = await _resolveRedirects(url, _cur.userAgent);
     }
     if (!mounted) return;
+    if (_cur.isLive) {
+      unawaited(widget.state.recordRecentChannel(RecentChannel(
+        title: _cur.title,
+        url: _cur.url,
+        logo: _cur.poster,
+        subtitle: _cur.subtitle,
+      )));
+    }
     await player.open(Media(url, start: start));
     _saveTimer?.cancel();
     if (!_cur.isLive) {
@@ -294,6 +332,35 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _triggerZapOsd();
     _start();
     _focus.requestFocus();
+  }
+
+  void _switchToRecent(RecentChannel rc) {
+    _reconnectTimer?.cancel();
+    _reconnectAttempts = 0;
+    final idx = _cur.zapList.indexWhere((c) => c.url == rc.url);
+    if (idx >= 0) {
+      _switchToChannelIndex(idx);
+      return;
+    }
+    setState(() {
+      _triedTsFallback = false;
+      _variantIdx = 0;
+      _cur = PlayItem(
+        title: rc.title,
+        url: rc.url,
+        isLive: true,
+        key: rc.url,
+        kind: 'live',
+        poster: rc.logo,
+        subtitle: rc.subtitle,
+        userAgent: _cur.userAgent,
+        zapList: _cur.zapList,
+        zapIndex: -1,
+      );
+    });
+    _triggerZapOsd();
+    _start();
+    _bumpHud();
   }
 
   void _zap(int delta) {
@@ -393,6 +460,7 @@ class _PlayerScreenState extends State<PlayerScreen> {
     _sleepTimer?.cancel();
     _hudTimer?.cancel();
     _osdTimer?.cancel();
+    _reconnectTimer?.cancel();
     _focus.dispose();
     _playBtnFocus.dispose();
     _save();
@@ -447,6 +515,25 @@ class _PlayerScreenState extends State<PlayerScreen> {
                     Navigator.pop(ctx);
                   },
                 ),
+              const Divider(),
+              const ListTile(
+                leading: Icon(Icons.graphic_eq_rounded, color: kGold),
+                title: Text('Ses Dengeleme', style: TextStyle(fontWeight: FontWeight.bold, color: kGold, fontSize: 13.5)),
+              ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                child: Wrap(spacing: 8, children: [
+                  for (final m in [('default', 'Varsayılan'), ('speech', 'Net Konuşma'), ('night', 'Gece Modu')])
+                    ChoiceChip(
+                      label: Text(m.$2),
+                      selected: _audioMode == m.$1,
+                      onSelected: (_) {
+                        _setAudioMode(m.$1);
+                        Navigator.pop(ctx);
+                      },
+                    ),
+                ]),
+              ),
             ],
           );
         },
@@ -592,6 +679,23 @@ class _PlayerScreenState extends State<PlayerScreen> {
               Navigator.pop(ctx);
               _showSubtitleSheet();
             },
+          ),
+          const Divider(),
+          const ListTile(title: Text('Video Çözücü (Codec / Hızlandırma)', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan))),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            child: Wrap(spacing: 8, children: [
+              for (final h in [('auto-safe', 'Otomatik'), ('auto', 'Donanım (HW)'), ('no', 'Yazılım (SW)')])
+                ChoiceChip(
+                  label: Text(h.$2),
+                  selected: widget.state.hwdecMode == h.$1,
+                  onSelected: (_) async {
+                    await widget.state.setHwdecMode(h.$1);
+                    await _setMpvProp('hwdec', h.$1);
+                    if (ctx.mounted) Navigator.pop(ctx);
+                  },
+                ),
+            ]),
           ),
           const Divider(),
           const ListTile(title: Text('Uyku Zamanlayıcı', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan))),
@@ -822,6 +926,40 @@ class _PlayerScreenState extends State<PlayerScreen> {
           child: SafeArea(
             top: false,
             child: Column(mainAxisSize: MainAxisSize.min, children: [
+              // Canlı TV: Son İzlenen 10 Kanal şeridi (alt barın hemen üstünde)
+              if (_cur.isLive && widget.state.recentChannels.length > 1) ...[
+                SizedBox(
+                  height: 36,
+                  child: ListView.separated(
+                    scrollDirection: Axis.horizontal,
+                    itemCount: widget.state.recentChannels.length,
+                    separatorBuilder: (_, __) => const SizedBox(width: 8),
+                    itemBuilder: (_, i) {
+                      final rc = widget.state.recentChannels[i];
+                      final isCur = rc.url == _cur.url;
+                      return ActionChip(
+                        avatar: Icon(
+                          isCur ? Icons.play_arrow_rounded : Icons.history_rounded,
+                          size: 15,
+                          color: isCur ? Theme.of(context).colorScheme.primary : kTextMuted,
+                        ),
+                        label: Text(
+                          rc.title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: isCur ? FontWeight.w700 : FontWeight.w500,
+                            color: isCur ? kText : kTextSoft,
+                          ),
+                        ),
+                        onPressed: isCur ? null : () => _switchToRecent(rc),
+                      );
+                    },
+                  ),
+                ),
+                const SizedBox(height: 6),
+              ],
               // Film / Dizi sahne kaydırma (timeline) çubuğu
               if (!_cur.isLive)
                 Row(children: [

@@ -1,5 +1,17 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.2.0
+### Büyük Görsel & Oynatıcı Güncellemesi
+- **Yeni Varsayılan Tema — Crimson Cinema + 3 Tema Seçici:** Mat kömür zemin + sinema kırmızısı + altın rozetli **Crimson Cinema** varsayılan tema yapıldı; **Ayarlar → Uygulama Teması** üzerinden *Crimson Cinema*, *Obsidian Cyan* ve *Aurora Emerald* arasında tek tıkla geçiş yapılabilir.
+- **Daha Dar & Sıkı Yan Menüler:** Sol ana menü (`156dp` ↔ `58dp`) ve kategori paneli (`172dp` ↔ `40dp`) daraltılıp sekme aralıkları sıkılaştırıldı — iki menü açıkken bile ekranın %70'inden fazlası içeriklere kalır.
+- **Oynatıcıda Son İzlenen 10 Kanal Şeridi:** Canlı yayın izlerken alt barın hemen üstünde son izlediğiniz 10 kanal tek tıkla geçiş için listelenir.
+- **Ses Dengeleme (Net Konuşma / Gece Modu):** Kısık veya dengesiz sesli kanallar için oynatıcı Ses/Dil menüsüne *Varsayılan / Net Konuşma / Gece Modu* eklendi.
+- **Video Çözücü Seçeneği (`Otomatik` / `Donanım HW` / `Yazılım SW`):** Tüm kodekler yerleşik gelir; donma/takılma olan cihazlarda Ayarlar'dan veya oynatıcı içinden çözücü değiştirilebilir.
+- **Canlı Yayında Akıllı Otomatik Yeniden Bağlanma:** Kopan canlı yayınlarda otomatik yeniden bağlanma denemesi eklendi.
+- **Playlist Başına İçerik Modu & Kategori Gizleme:** Her kaynakta *Tümü / Sadece Canlı / Sadece Film-Dizi* seçilebilir; kategori panelinden istenmeyen kategoriler *Tümünü Aç / Kapat* ile gizlenebilir.
+- **QR Kod ile Telefondan TV'ye Playlist Ekleme:** Ayarlar → Kaynaklar bölümüne TV kumandasıyla yazma derdini bitiren **`QR ile Ekle`** penceresi eklendi.
+- **IPTV Sunucu Uyumluluğu:** Standart `VLC/3.0.20` User-Agent (çift başlık çakışması yok) ve otomatik HTTP 301/302 yönlendirme çözücü.
+
 ## v1.1.5
 ### Düzeltmeler
 - **IPTV Sunucu Uyumluluğu (VLC User-Agent & Yönlendirme Çözücü):** Varsayılan `User-Agent` tüm IPTV panelleriyle uyumlu `VLC/3.0.20 LibVLC/3.0.20` olarak güncellendi, `libmpv`'deki çift `User-Agent` başlık çakışması giderildi (`native.setProperty('user-agent', ...)`), HTTP 301/302 yönlendirmeleri oynatma öncesi otomatik çözülür ve RK3518/Android TV için `hwdec=auto-safe` aktif edildi.

@@ -26,18 +26,21 @@ void main() async {
   MediaKit.ensureInitialized();
   final state = AppState();
   await state.init();
-  runApp(MaterialApp(
-    title: 'Zıdlas IPTV',
-    debugShowCheckedModeBanner: false,
-    theme: buildTheme(),
-    // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
-    shortcuts: <ShortcutActivator, Intent>{
-      ...WidgetsApp.defaultShortcuts,
-      const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
-      const SingleActivator(LogicalKeyboardKey.enter): const ActivateIntent(),
-      const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
-    },
-    home: HomeScreen(state),
+  runApp(ListenableBuilder(
+    listenable: state,
+    builder: (_, __) => MaterialApp(
+      title: 'Zıdlas IPTV',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(state.themeId),
+      // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
+      shortcuts: <ShortcutActivator, Intent>{
+        ...WidgetsApp.defaultShortcuts,
+        const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
+        const SingleActivator(LogicalKeyboardKey.enter): const ActivateIntent(),
+        const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
+      },
+      home: HomeScreen(state),
+    ),
   ));
 }
 
@@ -104,152 +107,157 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _desktopSidebar(AppState s) => MouseRegion(
-        onEnter: (_) {
-          if (!_navExpanded) setState(() => _navExpanded = true);
+  Widget _desktopSidebar(AppState s) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final panelBg = Theme.of(context).colorScheme.surface;
+    return MouseRegion(
+      onEnter: (_) {
+        if (!_navExpanded) setState(() => _navExpanded = true);
+      },
+      child: Focus(
+        skipTraversal: true,
+        onFocusChange: (hasFocus) {
+          if (_navExpanded != hasFocus) setState(() => _navExpanded = hasFocus);
         },
-        child: Focus(
-          skipTraversal: true,
-          onFocusChange: (hasFocus) {
-            if (_navExpanded != hasFocus) setState(() => _navExpanded = hasFocus);
-          },
-          child: AnimatedContainer(
-            duration: const Duration(milliseconds: 180),
-            curve: Curves.easeOut,
-            width: _navExpanded ? 204 : 66,
-            decoration: const BoxDecoration(
-              color: kPanel,
-              border: Border(right: BorderSide(color: kBorder)),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOut,
+          width: _navExpanded ? 156 : 58,
+          decoration: BoxDecoration(
+            color: panelBg,
+            border: const Border(right: BorderSide(color: kBorder)),
+          ),
+          child: Column(children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(_navExpanded ? 12 : 0, 12, _navExpanded ? 8 : 0, 8),
+              child: Row(
+                mainAxisAlignment: _navExpanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+                children: [
+                  Container(width: 9, height: 9, decoration: BoxDecoration(color: accent, shape: BoxShape.circle)),
+                  if (_navExpanded) ...[
+                    const SizedBox(width: 8),
+                    const Expanded(
+                      child: Text(
+                        'Zıdlas IPTV',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, letterSpacing: -0.3),
+                      ),
+                    ),
+                    if (s.media.activeRecordings.isNotEmpty) const LiveBadge(text: 'REC'),
+                  ],
+                ],
+              ),
             ),
-            child: Column(children: [
+            if (_navExpanded)
               Padding(
-                padding: EdgeInsets.fromLTRB(_navExpanded ? 16 : 0, 16, _navExpanded ? 12 : 0, 12),
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
+                child: Align(alignment: Alignment.centerLeft, child: _playlistSwitcher(s)),
+              ),
+            const Divider(height: 1),
+            const SizedBox(height: 4),
+            Expanded(
+              child: ListView(
+                padding: EdgeInsets.symmetric(horizontal: _navExpanded ? 7 : 6),
+                children: [
+                  for (var i = 0; i < _desktopNav.length; i++) _navTile(i, _desktopNav[i].$1, _desktopNav[i].$2),
+                  const Divider(height: 14),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(10),
+                    focusColor: accent.withValues(alpha: 0.24),
+                    onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: _navExpanded ? 9 : 0, vertical: 7),
+                      child: Row(
+                        mainAxisAlignment: _navExpanded ? MainAxisAlignment.start : MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.grid_view_rounded, size: 18, color: kGold),
+                          if (_navExpanded) ...[
+                            const SizedBox(width: 9),
+                            const Expanded(
+                              child: Text('Çoklu İzleme', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            InkWell(
+              onTap: () => setState(() => tab = 7),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 10),
                 child: Row(
                   mainAxisAlignment: _navExpanded ? MainAxisAlignment.start : MainAxisAlignment.center,
                   children: [
-                    Container(width: 10, height: 10, decoration: const BoxDecoration(color: kGold, shape: BoxShape.circle)),
-                    if (_navExpanded) ...[
-                      const SizedBox(width: 10),
-                      const Expanded(
-                        child: Text(
-                          'Zıdlas IPTV',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(fontSize: 16.5, fontWeight: FontWeight.w800, letterSpacing: -0.4),
-                        ),
-                      ),
-                      if (s.media.activeRecordings.isNotEmpty) const LiveBadge(text: 'REC'),
-                    ],
-                  ],
-                ),
-              ),
-              if (_navExpanded)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 0, 12, 10),
-                  child: Align(alignment: Alignment.centerLeft, child: _playlistSwitcher(s)),
-                ),
-              const Divider(height: 1),
-              const SizedBox(height: 6),
-              Expanded(
-                child: ListView(
-                  padding: EdgeInsets.symmetric(horizontal: _navExpanded ? 10 : 8),
-                  children: [
-                    for (var i = 0; i < _desktopNav.length; i++) _navTile(i, _desktopNav[i].$1, _desktopNav[i].$2),
-                    const Divider(height: 20),
-                    InkWell(
-                      borderRadius: BorderRadius.circular(12),
-                      focusColor: kCyan.withValues(alpha: 0.24),
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(horizontal: _navExpanded ? 12 : 0, vertical: 10),
-                        child: Row(
-                          mainAxisAlignment: _navExpanded ? MainAxisAlignment.start : MainAxisAlignment.center,
-                          children: [
-                            const Icon(Icons.grid_view_rounded, size: 20, color: kGold),
-                            if (_navExpanded) ...[
-                              const SizedBox(width: 12),
-                              const Expanded(
-                                child: Text('Çoklu İzleme', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w600)),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
+                    CircleAvatar(
+                      radius: 13,
+                      backgroundColor: accent.withValues(alpha: 0.18),
+                      child: Icon(s.profile.kids ? Icons.child_care : Icons.person, size: 15, color: accent),
                     ),
+                    if (_navExpanded) ...[
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          Text(s.profile.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+                          Text(s.profile.kids ? 'Çocuk' : 'Profil', style: const TextStyle(fontSize: 10, color: kTextMuted)),
+                        ]),
+                      ),
+                    ],
                   ],
                 ),
               ),
-              const Divider(height: 1),
-              InkWell(
-                onTap: () => setState(() => tab = 7),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                  child: Row(
-                    mainAxisAlignment: _navExpanded ? MainAxisAlignment.start : MainAxisAlignment.center,
-                    children: [
-                      CircleAvatar(
-                        radius: 14,
-                        backgroundColor: kCyan.withValues(alpha: 0.18),
-                        child: Icon(s.profile.kids ? Icons.child_care : Icons.person, size: 16, color: kCyan),
-                      ),
-                      if (_navExpanded) ...[
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(s.profile.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
-                            Text(s.profile.kids ? 'Çocuk profili' : 'Profil', style: const TextStyle(fontSize: 10.5, color: kTextMuted)),
-                          ]),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ),
-            ]),
-          ),
+            ),
+          ]),
         ),
-      );
+      ),
+    );
+  }
 
   Widget _navTile(int index, IconData icon, String label) {
     final active = tab == index;
+    final accent = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: FocusTraversalOrder(
         order: NumericFocusOrder(index.toDouble()),
         child: Builder(builder: (ctx) {
           return StatefulBuilder(builder: (ctx, setLocal) {
             return InkWell(
               autofocus: index == 0,
-              borderRadius: BorderRadius.circular(12),
-              focusColor: kCyan.withValues(alpha: 0.24),
+              borderRadius: BorderRadius.circular(10),
+              focusColor: accent.withValues(alpha: 0.24),
               onFocusChange: (_) => setLocal(() {}),
               onTap: () => setState(() => tab = index),
               child: Builder(builder: (innerCtx) {
                 final focused = Focus.of(innerCtx).hasFocus;
                 return Container(
-                  padding: EdgeInsets.symmetric(horizontal: _navExpanded ? 12 : 0, vertical: 10),
+                  padding: EdgeInsets.symmetric(horizontal: _navExpanded ? 9 : 0, vertical: 7),
                   decoration: BoxDecoration(
                     color: focused
-                        ? kCyan.withValues(alpha: 0.22)
+                        ? accent.withValues(alpha: 0.24)
                         : active
-                            ? kCyan.withValues(alpha: 0.14)
+                            ? accent.withValues(alpha: 0.16)
                             : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(10),
                     border: Border.all(
                       color: focused
-                          ? kCyan
+                          ? accent
                           : active
-                              ? kCyan.withValues(alpha: 0.55)
+                              ? accent.withValues(alpha: 0.55)
                               : Colors.transparent,
-                      width: focused ? 2 : 1,
+                      width: focused ? 1.8 : 1,
                     ),
                   ),
                   child: Row(
                     mainAxisAlignment: _navExpanded ? MainAxisAlignment.start : MainAxisAlignment.center,
                     children: [
-                      Icon(icon, size: 20, color: (active || focused) ? kCyan : kTextMuted),
+                      Icon(icon, size: 18, color: (active || focused) ? accent : kTextMuted),
                       if (_navExpanded) ...[
-                        const SizedBox(width: 12),
+                        const SizedBox(width: 9),
                         Expanded(
                           child: Text(
                             label,
@@ -257,16 +265,16 @@ class _HomeScreenState extends State<HomeScreen> {
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
                               color: (active || focused) ? kText : kTextSoft,
-                              fontSize: 13.5,
+                              fontSize: 12.5,
                               fontWeight: (active || focused) ? FontWeight.w700 : FontWeight.w500,
                             ),
                           ),
                         ),
                         if (active)
                           Container(
-                            width: 6,
-                            height: 6,
-                            decoration: const BoxDecoration(color: kCyan, shape: BoxShape.circle),
+                            width: 5,
+                            height: 5,
+                            decoration: BoxDecoration(color: accent, shape: BoxShape.circle),
                           ),
                       ],
                     ],
