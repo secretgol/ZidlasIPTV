@@ -28,6 +28,9 @@ class AppState extends ChangeNotifier {
   bool groupVariants = true;
   bool mergeVodSources = false;
   bool showSportsOverlay = false;
+  bool autoEpg = true;
+  String epgRegion = 'tr';
+  double playerVolume = 100.0;
   String themeId = 'emerald_night';
   String appLang = 'tr'; // 'tr' | 'en' | 'de' | 'fr' | 'ar'
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
@@ -90,6 +93,9 @@ class AppState extends ChangeNotifier {
     groupVariants = _prefs.getBool('group_variants') ?? true;
     mergeVodSources = _prefs.getBool('merge_vod_sources') ?? false;
     showSportsOverlay = _prefs.getBool('show_sports_overlay') ?? false;
+    autoEpg = _prefs.getBool('auto_epg') ?? true;
+    epgRegion = _prefs.getString('epg_region') ?? 'tr';
+    playerVolume = (_prefs.getDouble('player_volume') ?? 100.0).clamp(0.0, 100.0);
     themeId = _prefs.getString('theme_id') ?? 'emerald_night';
     if (themeId == 'ipvio') themeId = 'emerald_night';
     appLang = _prefs.getString('app_lang') ?? 'tr';
@@ -122,7 +128,14 @@ class AppState extends ChangeNotifier {
     if (a != null) {
       final last = _p_last(a.id);
       final stale = DateTime.now().millisecondsSinceEpoch - last > a.refreshHours * 3600 * 1000;
-      if (stale || await Db.countChannels(a.id) == 0) refresh(a);
+      if (stale || await Db.countChannels(a.id) == 0) {
+        refresh(a);
+      } else if (autoEpg) {
+        final lastEpg = _prefs.getInt('last_epg_${a.id}') ?? 0;
+        if (DateTime.now().millisecondsSinceEpoch - lastEpg > 12 * 3600 * 1000) {
+          unawaited(refreshAutoEpg(target: a));
+        }
+      }
     }
 
     _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkReminders());
@@ -203,6 +216,25 @@ class AppState extends ChangeNotifier {
     showSportsOverlay = v;
     await _prefs.setBool('show_sports_overlay', v);
     notifyListeners();
+  }
+
+  Future<void> setAutoEpg(bool v) async {
+    autoEpg = v;
+    await _prefs.setBool('auto_epg', v);
+    notifyListeners();
+    if (v && active != null) unawaited(refreshAutoEpg(target: active));
+  }
+
+  Future<void> setEpgRegion(String region) async {
+    epgRegion = region;
+    await _prefs.setString('epg_region', region);
+    notifyListeners();
+    if (autoEpg && active != null) unawaited(refreshAutoEpg(target: active, forcePublic: true));
+  }
+
+  Future<void> setPlayerVolume(double vol) async {
+    playerVolume = vol.clamp(0.0, 100.0);
+    await _prefs.setDouble('player_volume', playerVolume);
   }
 
   /// Trakt (JSON) veya Letterboxd (CSV) dışa aktarımından izleme listesini içe aktarır.
@@ -663,7 +695,28 @@ class AppState extends ChangeNotifier {
         notifyListeners();
       }
     }
-    if (epg != null && epg.isNotEmpty) await _loadEpg(s, epg);
+    await _loadEpgWithFallback(s, epg);
+  }
+
+  Future<void> refreshAutoEpg({Source? target, bool forcePublic = false}) async {
+    final s = target ?? active;
+    if (s == null) return;
+    final srcEpg = forcePublic
+        ? null
+        : (s.epgUrl.isNotEmpty ? s.epgUrl : (s.type == 'xtream' ? xtreamEpgUrl(s) : null));
+    await _loadEpgWithFallback(s, srcEpg);
+  }
+
+  Future<void> _loadEpgWithFallback(Source s, String? primaryUrl) async {
+    if (primaryUrl != null && primaryUrl.isNotEmpty) {
+      final ok = await _loadEpg(s, primaryUrl);
+      if (ok) return;
+    }
+    if (!autoEpg) return;
+    for (final pubUrl in publicEpgUrlsFor(epgRegion)) {
+      final ok = await _loadEpg(s, pubUrl);
+      if (ok) return;
+    }
   }
 
   Future<void> _loadVod(Source s) async {
@@ -684,22 +737,27 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _loadEpg(Source s, String url) async {
+  Future<bool> _loadEpg(Source s, String url) async {
     epgStatus = 'Rehber indiriliyor…';
     notifyListeners();
     try {
-      final r = await http.get(Uri.parse(url), headers: {'User-Agent': s.effectiveUa}).timeout(const Duration(minutes: 5));
+      final r = await http.get(Uri.parse(url), headers: {'User-Agent': s.effectiveUa}).timeout(const Duration(minutes: 3));
       if (r.statusCode < 200 || r.statusCode >= 300) throw Exception('HTTP ${r.statusCode}');
       epgStatus = 'Rehber işleniyor…';
       notifyListeners();
       final parsed = await compute(parseXmltvInput, EpgParseInput(r.bodyBytes, s.epgOffsetMin));
+      if (parsed.progs.isEmpty) throw Exception('Boş EPG');
       await Db.replaceEpg(s.id, parsed.channels, parsed.progs);
+      await _prefs.setInt('last_epg_${s.id}', DateTime.now().millisecondsSinceEpoch);
       epgStatus = 'Rehber güncel (${parsed.progs.length} program)';
       dataVersion++;
+      notifyListeners();
+      return true;
     } catch (e) {
       epgStatus = 'Rehber yüklenemedi';
+      notifyListeners();
+      return false;
     }
-    notifyListeners();
   }
 
   // ---------- Yedekleme & Geri Yükleme (Windows <-> iOS aktarım) ----------

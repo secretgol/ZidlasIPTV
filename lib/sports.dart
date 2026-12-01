@@ -91,6 +91,31 @@ class SportsService {
     return all;
   }
 
+  static const _trDays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+  static const _trMonths = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+
+  static String _formatShortDay(DateTime dt) {
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final d = DateTime(dt.year, dt.month, dt.day);
+    final diff = d.difference(today).inDays;
+    if (diff == 0) return 'Bugün';
+    if (diff == -1) return 'Dün';
+    if (diff == 1) return 'Yarın';
+    return '${dt.day} ${_trMonths[dt.month - 1]}';
+  }
+
+  static String _formatMatchDateTime(DateTime dt) {
+    final hhmm = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+    final now = DateTime.now();
+    final today = DateTime(now.year, now.month, now.day);
+    final d = DateTime(dt.year, dt.month, dt.day);
+    final diff = d.difference(today).inDays;
+    if (diff == 0) return 'Bugün $hhmm';
+    if (diff == 1) return 'Yarın $hhmm';
+    return '${dt.day} ${_trMonths[dt.month - 1]} ${_trDays[dt.weekday - 1]} $hhmm';
+  }
+
   static Future<List<SportsMatch>> _fetchLeague(SportsLeague lg) async {
     try {
       final r = await http.get(Uri.parse(lg.endpoint)).timeout(const Duration(seconds: 8));
@@ -121,9 +146,9 @@ class SportsService {
         if (isLive) {
           statusLabel = rawClock.isNotEmpty ? rawClock : (shortDetail.isNotEmpty ? shortDetail : 'CANLI');
         } else if (isFinished) {
-          statusLabel = 'MS';
+          statusLabel = dt != null ? 'MS · ${_formatShortDay(dt)}' : 'MS';
         } else if (dt != null) {
-          statusLabel = '${dt.hour.toString().padLeft(2, '0')}:${dt.minute.toString().padLeft(2, '0')}';
+          statusLabel = _formatMatchDateTime(dt);
         } else {
           statusLabel = shortDetail.isNotEmpty ? shortDetail : 'Yakında';
         }

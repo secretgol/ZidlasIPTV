@@ -6,7 +6,7 @@
 [![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Destek%20Ol-EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/secretgol)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Destek%20Ol-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/secretgol)
 
-IPTV Deck tasarımından ilham alan, **Windows**, **iOS**, **Android**, **Android TV**, **Samsung Tizen** ve **LG webOS** için modern, açık kaynaklı IPTV oynatıcı. Uygulama içerik sağlamaz; kendi playlist'inizi eklersiniz.
+**Windows (64-Bit)**, **iOS**, **Android**, **Android TV / Google TV**, **Amazon Fire TV / Fire Stick**, **Samsung Tizen** ve **LG webOS** için modern, açık kaynaklı IPTV oynatıcı. Uygulama içerik sağlamaz; kendi playlist'inizi eklersiniz.
 
 > ⭐ **Projeyi beğendiyseniz sağ üstten Star (Yıldız) vererek veya [Buy Me a Coffee](https://buymeacoffee.com/secretgol) üzerinden kahve ısmarlayarak geliştirmeye destek olabilirsiniz!**
 
@@ -18,9 +18,9 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 | Platform | Dosya | Kurulum |
 | --- | --- | --- |
-| **Windows 10 / 11 (Kurulum - Önerilen)** | `ZidlasIPTV-Setup-x.x.x.exe` | Çift tıklayıp standart Windows kurulumunu tamamlayın (Başlat Menüsü ve Masaüstü kısayolu ekler). |
-| **Windows 10 / 11 (Taşınabilir ZIP)** | `ZidlasIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
-| **Android (Mobil & Android TV)** | `ZidlasIPTV-Android-x.x.x.apk` | APK dosyasını indirip doğrudan telefon/tablet/TV'ye kurun. |
+| **Windows 10 / 11 64-Bit (Kurulum - Önerilen)** | `ZidlasIPTV-Windows-x64-Setup-x.x.x.exe` | Çift tıklayıp 64-bit Windows kurulumunu tamamlayın (Başlat Menüsü ve Masaüstü kısayolu ekler). |
+| **Windows 10 / 11 64-Bit (Taşınabilir ZIP)** | `ZidlasIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
+| **Android / Android TV / Amazon Fire TV & Fire Stick** | `ZidlasIPTV-Android-x.x.x.apk` | APK dosyasını telefon, tablet, Android TV, Android Box veya Amazon Fire TV / Fire Stick cihazınıza doğrudan kurun. |
 | **iOS (iPhone / iPad)** | `ZidlasIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
 | **Samsung Tizen TV** | `ZidlasIPTV-Samsung-Tizen-x.x.x.wgt` | Tizen Developer Mode ile TV'ye yükleyin. |
 | **LG webOS TV** | `ZidlasIPTV-LG-webOS-x.x.x.ipk` | webOS Dev Manager / Developer Mode ile TV'ye yükleyin. |

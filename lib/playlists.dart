@@ -867,6 +867,56 @@ class SettingsView extends StatelessWidget {
     );
   }
 
+  void _showEpgDialog(BuildContext context) {
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => ListenableBuilder(
+        listenable: s,
+        builder: (_, __) => AlertDialog(
+          title: const Text('Otomatik TV Rehberi (EPG)'),
+          content: SizedBox(
+            width: 440,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                title: const Text('Otomatik Ücretsiz EPG Yedeği'),
+                subtitle: const Text('Sağlayıcıda EPG yoksa veya boşsa günlük açık XMLTV rehberini otomatik çeker.'),
+                value: s.autoEpg,
+                onChanged: s.setAutoEpg,
+              ),
+              const SizedBox(height: 8),
+              const Text('EPG Bölgesi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final r in kPublicEpgRegions)
+                  ChoiceChip(
+                    label: Text(r.$2),
+                    selected: s.epgRegion == r.$1,
+                    onSelected: (_) => s.setEpgRegion(r.$1),
+                  ),
+              ]),
+              const SizedBox(height: 12),
+              if (s.epgStatus.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 10),
+                  child: Text('Durum: ${s.epgStatus}', style: const TextStyle(color: kCyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                ),
+              FilledButton.icon(
+                onPressed: () {
+                  s.refreshAutoEpg(forcePublic: true);
+                  _snack(context, 'TV Rehberi (EPG) arka planda güncelleniyor…');
+                },
+                icon: const Icon(Icons.sync_rounded, size: 17),
+                label: const Text('Şimdi EPG Güncelle'),
+              ),
+            ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+        ),
+      ),
+    );
+  }
+
   void _showPlayerDialog(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -1169,6 +1219,18 @@ class SettingsView extends StatelessWidget {
         badge: s.groupVariants ? 'AÇIK' : 'KAPALI',
         badgeActive: s.groupVariants,
         onTap: () => s.setGroupVariants(!s.groupVariants),
+      ),
+      _bentoTile(
+        context: context,
+        icon: Icons.calendar_view_day_rounded,
+        iconColor: kCyan,
+        title: 'TV Rehberi (EPG)',
+        subtitle: s.epgStatus.isNotEmpty
+            ? s.epgStatus
+            : (s.autoEpg ? 'Otomatik (${s.epgRegion.toUpperCase()}) · 12s yenileme' : 'Kapalı'),
+        badge: s.autoEpg ? 'OTO' : 'KAPALI',
+        badgeActive: s.autoEpg,
+        onTap: () => _showEpgDialog(context),
       ),
       _bentoTile(
         context: context,

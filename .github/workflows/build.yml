@@ -246,7 +246,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         with:
           name: open-iptv-windows-setup
-          path: dist_installer/ZidlasIPTV-Setup-*.exe
+          path: dist_installer/ZidlasIPTV-Windows-x64-Setup-*.exe
       - uses: actions/upload-artifact@v4
         with:
           name: open-iptv-windows
@@ -314,7 +314,7 @@ jobs:
           TAG="${{ needs.version.outputs.tag }}"
           mkdir -p release_files
           for f in dist/open-iptv-windows-setup/*.exe; do
-            [ -f "$f" ] && cp "$f" "release_files/ZidlasIPTV-Setup-${VER}.exe"
+            [ -f "$f" ] && cp "$f" "release_files/ZidlasIPTV-Windows-x64-Setup-${VER}.exe"
           done
           if [ -f dist/open-iptv-windows/open-iptv-windows.zip ]; then
             cp dist/open-iptv-windows/open-iptv-windows.zip "release_files/ZidlasIPTV-Windows-x64-Portable-${VER}.zip"
@@ -341,9 +341,9 @@ jobs:
           {section}
 
           ## İndirme Dosyaları
-          - **Windows Kurulum (Önerilen):** `ZidlasIPTV-Setup-{ver}.exe` — Çift tıklayıp kurun (Başlat Menüsü ve Masaüstü kısayolu oluşturur).
-          - **Windows Taşınabilir (ZIP):** `ZidlasIPTV-Windows-x64-Portable-{ver}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
-          - **Android (Mobil & Android TV):** `ZidlasIPTV-Android-{ver}.apk` — Doğrudan telefon/tablet/TV cihazına kurabilirsiniz.
+          - **Windows 64-Bit Kurulum (Önerilen):** `ZidlasIPTV-Windows-x64-Setup-{ver}.exe` — Çift tıklayıp kurun (64-bit kurulum, Başlat Menüsü ve Masaüstü kısayolu).
+          - **Windows 64-Bit Taşınabilir (ZIP):** `ZidlasIPTV-Windows-x64-Portable-{ver}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
+          - **Android / Android TV / Amazon Fire TV & Fire Stick:** `ZidlasIPTV-Android-{ver}.apk` — Telefon, tablet, Android TV, Google TV, Android Box ve Amazon Fire TV / Fire Stick cihazlarına doğrudan kurabilirsiniz.
           - **iOS (iPhone / iPad):** `ZidlasIPTV-iOS-unsigned-{ver}.ipa` — Sideloadly veya AltStore ile imzalayıp kurabilirsiniz.
           - **Samsung Tizen TV:** `ZidlasIPTV-Samsung-Tizen-{ver}.wgt` — Tizen Developer Mode ile kurulur.
           - **LG webOS TV:** `ZidlasIPTV-LG-webOS-{ver}.ipk` — webOS Dev Manager / Developer Mode ile kurulur.
@@ -351,11 +351,11 @@ jobs:
           > ⭐ Projeyi beğendiyseniz **Star (Yıldız)** verin · ☕ Destek olmak için: [Buy Me a Coffee](https://buymeacoffee.com/secretgol)
 
           ## Uygulama Görünümü
-          | Ana Sayfa | Canlı TV & Kategori Paneli |
+          | Filmler & Diziler (Yatay Satırlar) | Canlı TV Timeshift & Canlı Skor |
           | :---: | :---: |
-          | ![Ana Sayfa](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/home.jpg) | ![Canlı TV](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/live.png) |
-          | **Film / Dizi Duvarı & Detay Paneli** | **Çoklu İzleme (Multiview)** |
-          | ![Diziler](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/series.jpg) | ![Çoklu İzleme](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/multiview.jpg) |
+          | ![Filmler ve Diziler](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/movies_rows.png) | ![Canlı TV Timeshift](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/live_timeshift.png) |
+          | **Spor Merkezi & Canlı Skorlar** | **Kompakt 3 Sütunlu Ayarlar** |
+          | ![Spor Merkezi](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/sports_hub_live_scores.png) | ![Kompakt Ayarlar](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/compact_settings.png) |
           """
           body = "\n".join(line[10:] if line.startswith("          ") else line for line in body.splitlines())
           Path("release_body.md").write_text(body.strip() + "\n", encoding="utf-8")

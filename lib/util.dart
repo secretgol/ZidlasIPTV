@@ -1,10 +1,57 @@
-const kAppVersion = '1.5.1';
+const kAppVersion = '1.5.2';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
 const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 const kGithubRepo = 'secretgol/workflows';
 const kFreeTrSourceId = 'free_tr_national';
 const kFreeTrSourceName = 'Ücretsiz Ulusal Kanallar (TR)';
 const kFreeTrPlaylistUrl = 'https://iptv-org.github.io/iptv/countries/tr.m3u';
+
+/// Ücretsiz, günlük güncellenen açık XMLTV EPG kaynakları (bölge bazlı).
+const kPublicEpgRegions = <(String, String, List<String>)>[
+  (
+    'tr',
+    'Türkiye (TR)',
+    [
+      'https://epgshare01.online/epgshare01/epg_ripper_TR1.xml.gz',
+      'https://www.open-epg.com/files/turkey1.xml.gz',
+    ],
+  ),
+  (
+    'de',
+    'Almanya (DE)',
+    [
+      'https://epgshare01.online/epgshare01/epg_ripper_DE1.xml.gz',
+    ],
+  ),
+  (
+    'uk',
+    'İngiltere (UK)',
+    [
+      'https://epgshare01.online/epgshare01/epg_ripper_UK1.xml.gz',
+    ],
+  ),
+  (
+    'fr',
+    'Fransa (FR)',
+    [
+      'https://epgshare01.online/epgshare01/epg_ripper_FR1.xml.gz',
+    ],
+  ),
+  (
+    'us',
+    'ABD (US)',
+    [
+      'https://epgshare01.online/epgshare01/epg_ripper_US1.xml.gz',
+    ],
+  ),
+];
+
+List<String> publicEpgUrlsFor(String region) {
+  for (final r in kPublicEpgRegions) {
+    if (r.$1 == region) return r.$3;
+  }
+  return kPublicEpgRegions.first.$3;
+}
 
 /// Hata mesajlarından URL, kullanıcı adı ve şifre gibi hassas bilgileri temizler.
 String sanitizeError(Object err) {
@@ -141,6 +188,7 @@ String normName(String s) {
   var x = b.toString();
   x = x.replaceFirst(RegExp(r'^\s*[\[\(\|]\s*[a-z]{2,3}\s*[\]\)\|]\s*'), '');
   x = x.replaceFirst(RegExp(r'^\s*[a-z]{2,3}\s*[:|\-]\s*'), '');
+  x = x.replaceFirst(RegExp(r'^\s*(tr|de|uk|us|fr)\s+'), '');
   x = x.replaceAll(RegExp(r'\(vod\)'), '');
   x = x.replaceAll(
     RegExp(r'\b(uhd|4k|2160p|fhd|1080p|hd|720p|sd|hevc|h265|h264|raw|vip|backup|50fps|60fps)\b'),

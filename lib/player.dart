@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -122,9 +123,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Timer? _sleepTimer;
   Timer? _hudTimer;
   Timer? _osdTimer;
+  Timer? _volOsdTimer;
   Timer? _reconnectTimer;
 
   bool _playing = true;
+  double _volume = 100.0;
+  bool _muted = false;
+  bool _showVolOsd = false;
   Duration _pos = Duration.zero;
   Duration _dur = Duration.zero;
   double? _dragPosSec;
@@ -206,6 +211,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     WidgetsBinding.instance.addObserver(this);
     _cur = widget.item;
     _zapIdx = widget.item.zapIndex;
+    _volume = widget.state.playerVolume.clamp(0.0, 100.0);
+    _muted = _volume <= 0.1;
     _bumpHud();
     _start();
   }
@@ -347,13 +354,47 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
   }
 
-  void _toggleMute() {
+  void _applyVolumeToEngine() {
+    final eff = _muted ? 0.0 : _volume.clamp(0.0, 100.0);
     final exo = _exo;
     if (exo != null && exo.value.isInitialized) {
-      exo.setVolume(exo.value.volume > 0 ? 0.0 : 1.0);
-    } else {
-      player.setVolume(player.state.volume > 0 ? 0 : 100);
+      exo.setVolume(eff / 100.0);
+    } else if (_mpv != null) {
+      _mpv!.setVolume(eff);
     }
+  }
+
+  void _triggerVolOsd() {
+    _volOsdTimer?.cancel();
+    if (mounted) setState(() => _showVolOsd = true);
+    _volOsdTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (mounted) setState(() => _showVolOsd = false);
+    });
+  }
+
+  void _setVolume(double v, {bool showOsd = true}) {
+    final clamped = v.clamp(0.0, 100.0);
+    setState(() {
+      _volume = clamped;
+      _muted = clamped <= 0.1;
+    });
+    _applyVolumeToEngine();
+    widget.state.setPlayerVolume(clamped);
+    if (showOsd) _triggerVolOsd();
+  }
+
+  void _adjustVolume(double delta) {
+    final base = _muted ? 0.0 : _volume;
+    _setVolume(base + delta);
+  }
+
+  void _toggleMute() {
+    setState(() {
+      _muted = !_muted;
+      if (!_muted && _volume <= 0.1) _volume = 60.0;
+    });
+    _applyVolumeToEngine();
+    _triggerVolOsd();
   }
 
   Future<void> _setMpvProp(String key, String value) async {
@@ -564,7 +605,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   void _seekBy(int sec) {
-    if (_cur.isLive) return;
+    if (_cur.isLive && _dur.inSeconds < 8) return;
     final curPos = (_exo != null && _exo!.value.isInitialized) ? _exo!.value.position : player.state.position;
     final target = curPos + Duration(seconds: sec);
     final clamped = target.isNegative
@@ -711,6 +752,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _sleepTimer?.cancel();
     _hudTimer?.cancel();
     _osdTimer?.cancel();
+    _volOsdTimer?.cancel();
     _reconnectTimer?.cancel();
     _focus.dispose();
     _playBtnFocus.dispose();
@@ -1058,6 +1100,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       return KeyEventResult.handled;
     } else if (k == LogicalKeyboardKey.keyM || k == LogicalKeyboardKey.audioVolumeMute) {
       _toggleMute();
+      return KeyEventResult.handled;
+    } else if (k == LogicalKeyboardKey.add ||
+        k == LogicalKeyboardKey.numpadAdd ||
+        k == LogicalKeyboardKey.equal ||
+        k == LogicalKeyboardKey.audioVolumeUp) {
+      _adjustVolume(5);
+      return KeyEventResult.handled;
+    } else if (k == LogicalKeyboardKey.minus ||
+        k == LogicalKeyboardKey.numpadSubtract ||
+        k == LogicalKeyboardKey.audioVolumeDown) {
+      _adjustVolume(-5);
       return KeyEventResult.handled;
     } else if (k == LogicalKeyboardKey.contextMenu || k == LogicalKeyboardKey.info) {
       _showOptionsSheet();
@@ -1427,6 +1480,86 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       onPressed: () => _zap(1),
                     ),
                   const SizedBox(width: 12),
+                  // Ses Açma / Kısma / Sessiz Kontrolü (Windows & Masaüstü ve Geniş Ekranlar)
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.white10,
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white12),
+                    ),
+                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+                        icon: Icon(
+                          _muted || _volume <= 0.1
+                              ? Icons.volume_off_rounded
+                              : (_volume < 50 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
+                          size: 19,
+                          color: _muted ? kLive : kCyan,
+                        ),
+                        tooltip: _muted ? 'Sesi aç (M)' : 'Sessiz (M)',
+                        onPressed: () {
+                          _toggleMute();
+                          _bumpHud();
+                        },
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 26, minHeight: 28),
+                        icon: const Icon(Icons.remove_rounded, size: 17),
+                        tooltip: 'Sesi kıs (-)',
+                        onPressed: () {
+                          _adjustVolume(-10);
+                          _bumpHud();
+                        },
+                      ),
+                      SizedBox(
+                        width: 82,
+                        child: SliderTheme(
+                          data: SliderTheme.of(context).copyWith(
+                            trackHeight: 3,
+                            thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
+                            overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
+                            activeTrackColor: _muted ? kLive : kCyan,
+                            inactiveTrackColor: Colors.white24,
+                            thumbColor: _muted ? kLive : kCyan,
+                          ),
+                          child: Slider(
+                            value: _muted ? 0.0 : _volume,
+                            min: 0,
+                            max: 100,
+                            onChanged: (v) {
+                              _setVolume(v, showOsd: false);
+                              _bumpHud();
+                            },
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        visualDensity: VisualDensity.compact,
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(minWidth: 26, minHeight: 28),
+                        icon: const Icon(Icons.add_rounded, size: 17),
+                        tooltip: 'Sesi aç (+)',
+                        onPressed: () {
+                          _adjustVolume(10);
+                          _bumpHud();
+                        },
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: Text(
+                          '${(_muted ? 0 : _volume).round()}%',
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: kTextSoft),
+                        ),
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(width: 8),
                   // Ses / Dil Seçici
                   ActionChip(
                     avatar: Icon(Icons.audiotrack_rounded, size: 16, color: realAudioCount > 1 ? kGold : kCyan),
@@ -1529,8 +1662,19 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         onKeyEvent: _handleKey,
         child: Scaffold(
           backgroundColor: Colors.black,
-          body: MouseRegion(
-            onHover: (_) => _bumpHud(),
+          body: Listener(
+            onPointerSignal: (signal) {
+              if (signal is PointerScrollEvent) {
+                final dy = signal.scrollDelta.dy;
+                if (dy < 0) {
+                  _adjustVolume(5);
+                } else if (dy > 0) {
+                  _adjustVolume(-5);
+                }
+              }
+            },
+            child: MouseRegion(
+              onHover: (_) => _bumpHud(),
             child: GestureDetector(
               behavior: HitTestBehavior.translucent,
               onTap: _bumpHud,
@@ -1625,6 +1769,38 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 // Hızlı Kanal Çekmecesi (yayın arkada oynarken sol yanda)
                 if (_showChannelDrawer && canZap) _quickChannelDrawer(),
 
+                // Ses OSD göstergesi (fare tekerleği / + / - / sessiz)
+                if (_showVolOsd)
+                  Positioned(
+                    top: 72,
+                    left: 0,
+                    right: 0,
+                    child: Center(
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+                        decoration: BoxDecoration(
+                          color: const Color(0xD90B0E17),
+                          borderRadius: BorderRadius.circular(24),
+                          border: Border.all(color: (_muted ? kLive : kCyan).withValues(alpha: 0.7)),
+                        ),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          Icon(
+                            _muted || _volume <= 0.1
+                                ? Icons.volume_off_rounded
+                                : (_volume < 50 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
+                            color: _muted ? kLive : kCyan,
+                            size: 20,
+                          ),
+                          const SizedBox(width: 10),
+                          Text(
+                            _muted ? 'Sessiz' : 'Ses: %${_volume.round()}',
+                            style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white),
+                          ),
+                        ]),
+                      ),
+                    ),
+                  ),
+
                 // Kanal değiştirme (zap) OSD kartı
                 if (_showZapOsd && !_showChannelDrawer)
                   Positioned(
@@ -1651,6 +1827,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ]),
             ),
           ),
+        ),
         ),
       ),
     );
