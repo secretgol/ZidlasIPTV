@@ -193,6 +193,7 @@ class SportsHubView extends StatefulWidget {
 class _SportsHubViewState extends State<SportsHubView> {
   List<SportsMatch> _matches = const [];
   bool _loading = true;
+  bool _liveOnly = false;
   String _selectedLeague = 'all';
   Timer? _timer;
 
@@ -200,7 +201,7 @@ class _SportsHubViewState extends State<SportsHubView> {
   void initState() {
     super.initState();
     _load();
-    _timer = Timer.periodic(const Duration(seconds: 60), (_) => _load(force: true));
+    _timer = Timer.periodic(const Duration(seconds: 45), (_) => _load(force: true));
   }
 
   @override
@@ -302,56 +303,74 @@ class _SportsHubViewState extends State<SportsHubView> {
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    final filtered = _selectedLeague == 'all'
+    final byLeague = _selectedLeague == 'all'
         ? _matches
         : [for (final m in _matches) if (m.leagueId == _selectedLeague) m];
-    final liveCount = _matches.where((m) => m.isLive).length;
+    final liveMatches = [for (final m in byLeague) if (m.isLive) m];
+    final filtered = _liveOnly ? liveMatches : byLeague;
+    final fixtureList = _liveOnly ? liveMatches : [for (final m in byLeague) if (!m.isLive) m];
+    final totalLiveCount = _matches.where((m) => m.isLive).length;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
         child: Row(children: [
-          Icon(Icons.sports_soccer_rounded, color: accent, size: 24),
-          const SizedBox(width: 10),
-          const Text('Spor Merkezi', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-          const SizedBox(width: 12),
-          if (liveCount > 0)
+          Icon(Icons.sports_soccer_rounded, color: accent, size: 22),
+          const SizedBox(width: 8),
+          const Expanded(
+            child: Text('Spor Merkezi & Canlı Skorlar',
+                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+          ),
+          if (totalLiveCount > 0) ...[
             Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
               decoration: BoxDecoration(
                 color: kLive.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(20),
+                borderRadius: BorderRadius.circular(18),
                 border: Border.all(color: kLive.withValues(alpha: 0.5)),
               ),
-              child: Text('● $liveCount CANLI', style: const TextStyle(color: kLive, fontSize: 11.5, fontWeight: FontWeight.w700)),
+              child: Text('● $totalLiveCount CANLI', style: const TextStyle(color: kLive, fontSize: 11, fontWeight: FontWeight.w700)),
             ),
-          const Spacer(),
+            const SizedBox(width: 8),
+          ],
+          FilterChip(
+            label: Text('Sadece Canlı', style: TextStyle(fontSize: 11.5, color: _liveOnly ? Colors.white : kLive, fontWeight: FontWeight.w700)),
+            selected: _liveOnly,
+            selectedColor: kLive,
+            checkmarkColor: Colors.white,
+            visualDensity: VisualDensity.compact,
+            onSelected: (v) => setState(() => _liveOnly = v),
+          ),
+          const SizedBox(width: 6),
           OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
             onPressed: () => _load(force: true),
-            icon: const Icon(Icons.refresh_rounded, size: 16),
-            label: const Text('Yenile'),
+            icon: const Icon(Icons.refresh_rounded, size: 15),
+            label: const Text('Yenile', style: TextStyle(fontSize: 12)),
           ),
         ]),
       ),
       SizedBox(
-        height: 44,
+        height: 40,
         child: ListView(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 18),
+          padding: const EdgeInsets.symmetric(horizontal: 16),
           children: [
             Padding(
-              padding: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.only(right: 6),
               child: ChoiceChip(
-                label: const Text('Tümü'),
+                visualDensity: VisualDensity.compact,
+                label: const Text('Tümü', style: TextStyle(fontSize: 12)),
                 selected: _selectedLeague == 'all',
                 onSelected: (_) => setState(() => _selectedLeague = 'all'),
               ),
             ),
             for (final lg in SportsService.leagues)
               Padding(
-                padding: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
-                  label: Text(lg.name),
+                  visualDensity: VisualDensity.compact,
+                  label: Text(lg.name, style: const TextStyle(fontSize: 12)),
                   selected: _selectedLeague == lg.id,
                   onSelected: (_) => setState(() => _selectedLeague = lg.id),
                 ),
@@ -359,124 +378,275 @@ class _SportsHubViewState extends State<SportsHubView> {
           ],
         ),
       ),
-      const SizedBox(height: 8),
+      const SizedBox(height: 6),
       Expanded(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
             : filtered.isEmpty
                 ? Center(
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.sports_outlined, size: 48, color: kTextMuted),
-                      const SizedBox(height: 10),
-                      const Text('Bugün bu ligde planlı karşılaşma bulunamadı.', style: TextStyle(color: kTextMuted)),
-                      const SizedBox(height: 12),
-                      FilledButton.icon(
-                        onPressed: () => _load(force: true),
-                        icon: const Icon(Icons.refresh_rounded, size: 16),
-                        label: const Text('Tekrar Kontrol Et'),
+                      const Icon(Icons.sports_outlined, size: 42, color: kTextMuted),
+                      const SizedBox(height: 8),
+                      Text(
+                        _liveOnly ? 'Şu anda canlı oynanan karşılaşma yok.' : 'Bugün bu ligde planlı karşılaşma bulunamadı.',
+                        style: const TextStyle(color: kTextMuted),
                       ),
+                      const SizedBox(height: 10),
+                      if (_liveOnly)
+                        FilledButton(onPressed: () => setState(() => _liveOnly = false), child: const Text('Tüm Maçları Göster'))
+                      else
+                        FilledButton.icon(
+                          onPressed: () => _load(force: true),
+                          icon: const Icon(Icons.refresh_rounded, size: 16),
+                          label: const Text('Tekrar Kontrol Et'),
+                        ),
                     ]),
                   )
                 : LayoutBuilder(builder: (_, c) {
-                    final cols = c.maxWidth >= 1100 ? 3 : (c.maxWidth >= 700 ? 2 : 1);
-                    return GridView.builder(
-                      padding: const EdgeInsets.fromLTRB(20, 6, 20, 20),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: cols,
-                        mainAxisSpacing: 12,
-                        crossAxisSpacing: 12,
-                        childAspectRatio: cols == 1 ? 2.25 : 1.75,
-                      ),
-                      itemCount: filtered.length,
-                      itemBuilder: (_, i) => _matchCard(filtered[i], accent),
+                    final cols = c.maxWidth >= 920
+                        ? 4
+                        : (c.maxWidth >= 640 ? 3 : (c.maxWidth >= 420 ? 2 : 1));
+                    final gridItems = (!_liveOnly && liveMatches.isNotEmpty) ? fixtureList : filtered;
+                    return CustomScrollView(
+                      slivers: [
+                        if (liveMatches.isNotEmpty) ...[
+                          const SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(18, 4, 18, 6),
+                              child: Row(children: [
+                                Icon(Icons.circle, size: 8, color: kLive),
+                                SizedBox(width: 6),
+                                Text(
+                                  'CANLI SKORLAR  ·  45 sn otomatik güncellenir',
+                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kLive, letterSpacing: 0.4),
+                                ),
+                              ]),
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: SizedBox(
+                              height: 88,
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                padding: const EdgeInsets.symmetric(horizontal: 18),
+                                itemCount: liveMatches.length,
+                                separatorBuilder: (_, __) => const SizedBox(width: 10),
+                                itemBuilder: (_, i) => _liveScoreCard(liveMatches[i], accent),
+                              ),
+                            ),
+                          ),
+                        ],
+                        if (gridItems.isNotEmpty) ...[
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
+                              child: Text(
+                                _liveOnly ? 'CANLI KARŞILAŞMALAR' : 'GÜNÜN MAÇLARI & FİKSTÜR',
+                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kTextMuted, letterSpacing: 0.5),
+                              ),
+                            ),
+                          ),
+                          SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
+                            sliver: SliverGrid(
+                              delegate: SliverChildBuilderDelegate(
+                                (_, i) => _matchCard(gridItems[i], accent),
+                                childCount: gridItems.length,
+                              ),
+                              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: cols,
+                                mainAxisSpacing: 10,
+                                crossAxisSpacing: 10,
+                                mainAxisExtent: 96,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
                     );
                   }),
       ),
     ]);
   }
 
-  Widget _matchCard(SportsMatch m, Color accent) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: kSurface,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: m.isLive ? accent.withValues(alpha: 0.65) : kBorder),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(color: kSurface2, borderRadius: BorderRadius.circular(6)),
-            child: Text(m.leagueName, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: kTextMuted)),
-          ),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-            decoration: BoxDecoration(
-              color: m.isLive ? kLive.withValues(alpha: 0.18) : kSurface2,
-              borderRadius: BorderRadius.circular(6),
-            ),
-            child: Text(
-              m.isLive ? '● ${m.statusText}' : m.statusText,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w700,
-                color: m.isLive ? kLive : (m.isFinished ? kTextMuted : accent),
+  Widget _liveScoreCard(SportsMatch m, Color accent) {
+    return SizedBox(
+      width: 268,
+      child: StatefulBuilder(builder: (ctx, setLocal) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          focusColor: accent.withValues(alpha: 0.24),
+          onFocusChange: (_) => setLocal(() {}),
+          onTap: () => _findBroadcast(m),
+          child: Builder(builder: (innerCtx) {
+            final focused = Focus.of(innerCtx).hasFocus;
+            return Container(
+              padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF122226),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: focused ? Colors.white : accent.withValues(alpha: 0.8), width: focused ? 2 : 1.3),
               ),
-            ),
-          ),
-        ]),
-        const Spacer(),
-        if (m.away.isEmpty)
-          Text(m.home, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w700))
-        else ...[
-          _teamRow(m.home, m.homeLogo, m.isLive || m.isFinished ? m.homeScore : ''),
-          const SizedBox(height: 6),
-          _teamRow(m.away, m.awayLogo, m.isLive || m.isFinished ? m.awayScore : ''),
-        ],
-        const Spacer(),
-        Row(children: [
-          Expanded(
-            child: FilledButton.icon(
-              style: FilledButton.styleFrom(
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              ),
-              onPressed: () => _findBroadcast(m),
-              icon: const Icon(Icons.live_tv_rounded, size: 15),
-              label: const Text('Yayını Bul', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
-            ),
-          ),
-        ]),
-      ]),
+              child: Column(children: [
+                Row(children: [
+                  Expanded(
+                    child: Text(
+                      m.leagueName,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: kTextMuted),
+                    ),
+                  ),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                    decoration: BoxDecoration(color: kLive.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
+                    child: Text('● ${m.statusText}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: kLive)),
+                  ),
+                  const SizedBox(width: 6),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
+                    decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(6)),
+                    child: const Text('▶ İzle', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.black)),
+                  ),
+                ]),
+                const Spacer(),
+                if (m.away.isEmpty)
+                  Text(m.home, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))
+                else
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        m.home,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.right,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 8),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF0B0E17),
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: accent.withValues(alpha: 0.4)),
+                      ),
+                      child: Text(
+                        '${m.homeScore} - ${m.awayScore}',
+                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: accent),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        m.away,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        textAlign: TextAlign.left,
+                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                      ),
+                    ),
+                  ]),
+                const Spacer(),
+              ]),
+            );
+          }),
+        );
+      }),
     );
   }
 
-  Widget _teamRow(String name, String logo, String score) {
+  Widget _matchCard(SportsMatch m, Color accent) {
+    return StatefulBuilder(builder: (ctx, setLocal) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(11),
+        focusColor: accent.withValues(alpha: 0.24),
+        onFocusChange: (_) => setLocal(() {}),
+        onTap: () => _findBroadcast(m),
+        child: Builder(builder: (innerCtx) {
+          final focused = Focus.of(innerCtx).hasFocus;
+          return Container(
+            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+            decoration: BoxDecoration(
+              color: focused ? accent.withValues(alpha: 0.14) : kSurface,
+              borderRadius: BorderRadius.circular(11),
+              border: Border.all(
+                color: focused ? accent : (m.isLive ? accent.withValues(alpha: 0.6) : kBorder),
+                width: focused ? 2 : 1,
+              ),
+            ),
+            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    m.leagueName,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: kTextMuted),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                Text(
+                  m.isLive ? '● ${m.statusText}' : m.statusText,
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    color: m.isLive ? kLive : (m.isFinished ? kTextMuted : accent),
+                  ),
+                ),
+                const SizedBox(width: 6),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                  decoration: BoxDecoration(
+                    color: accent.withValues(alpha: 0.15),
+                    borderRadius: BorderRadius.circular(6),
+                  ),
+                  child: Text('▶ Yayın', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: accent)),
+                ),
+              ]),
+              const Divider(height: 9, color: Colors.white10),
+              if (m.away.isEmpty)
+                Expanded(
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: Text(m.home, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                  ),
+                )
+              else ...[
+                _teamRow(m.home, m.homeLogo, m.isLive || m.isFinished ? m.homeScore : '', isLive: m.isLive, accent: accent),
+                const SizedBox(height: 4),
+                _teamRow(m.away, m.awayLogo, m.isLive || m.isFinished ? m.awayScore : '', isLive: m.isLive, accent: accent),
+              ],
+            ]),
+          );
+        }),
+      );
+    });
+  }
+
+  Widget _teamRow(String name, String logo, String score, {bool isLive = false, Color accent = kCyan}) {
     return Row(children: [
       if (logo.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.only(right: 8),
+          padding: const EdgeInsets.only(right: 6),
           child: Image.network(
             logo,
-            width: 22,
-            height: 22,
-            cacheWidth: 48,
+            width: 16,
+            height: 16,
+            cacheWidth: 36,
             filterQuality: FilterQuality.low,
-            errorBuilder: (_, __, ___) => const Icon(Icons.shield_outlined, size: 18, color: kTextMuted),
+            errorBuilder: (_, __, ___) => const Icon(Icons.shield_outlined, size: 14, color: kTextMuted),
           ),
         )
       else
         const Padding(
-          padding: EdgeInsets.only(right: 8),
-          child: Icon(Icons.shield_outlined, size: 18, color: kTextMuted),
+          padding: EdgeInsets.only(right: 6),
+          child: Icon(Icons.shield_outlined, size: 14, color: kTextMuted),
         ),
       Expanded(
-        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
+        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
       ),
       if (score.isNotEmpty)
-        Text(score, style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white)),
+        Text(score, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isLive ? accent : Colors.white)),
     ]);
   }
 }

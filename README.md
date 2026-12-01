@@ -27,30 +27,28 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 ## Ekran Görüntüleri
 
+| Filmler & Diziler (Yatay Kategori Satırları) | Canlı TV Timeshift & Canlı Skor Katmanı |
+| :---: | :---: |
+| ![Filmler ve Diziler](docs/screenshots/movies_rows.png) | ![Canlı TV Timeshift](docs/screenshots/live_timeshift.png) |
+
+| Spor Merkezi & Canlı Skor Bandı | Kompakt 3 Sütunlu Ayarlar |
+| :---: | :---: |
+| ![Spor Merkezi](docs/screenshots/sports_hub_live_scores.png) | ![Kompakt Ayarlar](docs/screenshots/compact_settings.png) |
+
 | Ana Sayfa | Canlı TV & Kategori Paneli |
 | :---: | :---: |
 | ![Ana Sayfa](docs/screenshots/home.jpg) | ![Canlı TV](docs/screenshots/live.png) |
 
-| Film / Dizi Duvarı & Detay Paneli | Çoklu İzleme (2x2 / 1+3 / 6 / 9) |
+| Çoklu İzleme (2x2 / 1+3 / 6 / 9) | Kaynak Ekleme (M3U / Xtream / MAC / QR) |
 | :---: | :---: |
-| ![Diziler](docs/screenshots/series.jpg) | ![Çoklu İzleme](docs/screenshots/multiview.jpg) |
-
-| Tam Ekran Oynatıcı | Ayarlar & MAC Yönetim Paneli |
-| :---: | :---: |
-| ![Oynatıcı](docs/screenshots/player.jpg) | ![Ayarlar](docs/screenshots/settings.jpg) |
-
-| Kaynak Ekleme (M3U / Xtream / MAC / Yerel / Jellyfin) |
-| :---: |
-| ![Kaynak Ekle](docs/screenshots/add-source.png) |
+| ![Çoklu İzleme](docs/screenshots/multiview.jpg) | ![Kaynak Ekle](docs/screenshots/add-source.png) |
 
 ## Özellikler
-- **IPTV Deck Teması**: Sinema koyu obsidyen (`#05060B`) arayüz, elektrik camgöbeği (`#22D3EE`) odak/aksiyon vurguları ve şampanya altın (`#D9BC84`) rozetler
-- **Windows & iOS Uyarlanabilir Arayüz**: Windows'ta sol navigasyon paneli, sağ film/dizi detay önizleme paneli ve klavye kısayolları; iOS'ta mobil alt gezinme çubuğu
-- **Ana Sayfa & Global Arama**: Hero Spotlight, İzlemeye Devam Et, Favori Kanallar, Film/Dizi şeritleri; kanal, film, dizi ve TV programlarında anlık birleşik arama
-- **Kaynaklar**: M3U URL, Yerel M3U dosyası (dosya seçici ile), Xtream Codes (otomatik `get.php` link ayrıştırma) ve Jellyfin/Emby sunucuları; özel User-Agent, 6/12/24 saat otomatik yenileme, EPG saat kayması (`±3 saat`)
-- **Akıllı Kanal Yönetimi**: Aynı kanalın `4K / FHD / HD / RAW / HEVC` sürümlerini tek satırda otomatik gruplama, kanal yeniden adlandırma, gizleme ve **Özel Gruplarım**
-- **14 Günlük TV Rehberi (EPG)**: Windows'ta üstte canlı mini önizleme + altta yatay zaman çizelgesi ve `ŞİMDİ` çizgisi; Catch-up (Xtream timeshift) ve program hatırlatıcıları
-- **Gelişmiş Oynatıcı**: Kalite varyant seçici, kanal zap (`↑/↓`), `±10 sn` sarma, uyku zamanlayıcı, ses/altyazı parçaları, harici `.srt/.vtt` altyazı URL, en-boy oranı ve klavye kontrolü (`Space`, `M`, `←/→`, `↑/↓`, `Esc`)
-- **Çoklu İzleme Pro**: `2`, `4`, `1+3`, `6`, `9` ızgara düzenleri, aktif seste camgöbeği çerçeve + `SES` rozeti, tümünü sustur, hücreyi tam ekrana büyüt, özel düzen kaydet/yükle
-- **Çevrimdışı İndirme & Canlı Kayıt (DVR)**: Film/bölüm indirme ve canlı yayını yerel `.ts` dosyasına kaydetme (`Kitaplık -> İndirilenler / Kayıtlarım`)
-- **Profiller & Yedekleme**: PIN korumalı Çocuk Profili, opsiyonel TMDB API entegrasyonu ve Windows ↔ iOS arası JSON yedekleme/geri yükleme
+- **4 Modern Tema**: Varsayılan **Zümrüt Gece** (`#0B0E17` + `#10B981`), **Crimson Cinema**, **Midnight Indigo** ve **Obsidian Cyan**; 5 dil desteği (`TR / EN / DE / FR / AR`)
+- **Spor Merkezi & Canlı Skorlar**: Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, NBA ve F1 için ayrı **Canlı Skor Bandı**, `Sadece Canlı` filtresi, tek tıkla **Yayını Bul** ve oynatıcı içi açılıp kapanabilen **Canlı Skor Katmanı**
+- **Filmler & Diziler (Netflix Tarzı Satırlar & Yerleşik Fragman)**: `Yeni Eklenenler` + yatay kategori satırları (`Tümünü göster >`), **Çoklu Playlist Birleştirme** ve uygulamadan çıkmadan **Yerleşik Fragman Oynatma**
+- **Çift Motorlu Gelişmiş Oynatıcı & Canlı TV Timeshift**: Android'de varsayılan **Media3 / ExoPlayer** + otomatik **libmpv** yedeği + **Harici VLC**; canlı TV'de duraklatma, `-10 sn` geri sarma, zaman çubuğu ve `Canlıya Dön`; Türkçe ses/altyazı önceliği, SubDL çevrimiçi altyazı, senkron (`±0.5s`) ve kalite varyant seçici
+- **Kompakt 3 Sütunlu Ayarlar & Yerel Ağ QR Eşleştirme**: Telefonunuzla aynı Wi-Fi'dan 4 haneli PIN + QR kod ile saniyeler içinde M3U / Xtream gönderme
+- **Kaynaklar & Akıllı Kanal Yönetimi**: M3U URL, Yerel M3U, Xtream Codes, MAC/Stalker, Jellyfin/Emby; ilk kurulumda hazır ücretsiz ulusal TV kanalları, eksik kanal logoları için otomatik logo eşleştirme, `4K / FHD / HD` varyant gruplama ve **Özel Gruplarım**
+- **14 Günlük TV Rehberi (EPG) & Çoklu İzleme Pro**: Zaman çizelgesi, manuel EPG eşleştirme, Catch-up, hatırlatıcılar ve `2 / 4 / 1+3 / 6 / 9` Çoklu İzleme
+- **Profiller, Yedekleme & Trakt / Letterboxd**: PIN korumalı Çocuk Profili, JSON yedekleme/aktarım ve **Trakt (JSON) / Letterboxd (CSV)** izleme listesi içe aktarma

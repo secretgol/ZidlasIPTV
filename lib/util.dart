@@ -1,4 +1,4 @@
-const kAppVersion = '1.5.0';
+const kAppVersion = '1.5.1';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
 const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
 const kGithubRepo = 'secretgol/workflows';
