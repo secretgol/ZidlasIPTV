@@ -351,11 +351,11 @@ jobs:
           > ⭐ Projeyi beğendiyseniz **Star (Yıldız)** verin · ☕ Destek olmak için: [Buy Me a Coffee](https://buymeacoffee.com/secretgol)
 
           ## Uygulama Görünümü
-          | Filmler & Diziler (Yatay Satırlar) | Canlı TV Timeshift & Canlı Skor |
+          | Ana Sayfa | Canlı TV & EPG Paneli |
           | :---: | :---: |
-          | ![Filmler ve Diziler](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/movies_rows.png) | ![Canlı TV Timeshift](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/live_timeshift.png) |
-          | **Spor Merkezi & Canlı Skorlar** | **Kompakt 3 Sütunlu Ayarlar** |
-          | ![Spor Merkezi](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/sports_hub_live_scores.png) | ![Kompakt Ayarlar](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/compact_settings.png) |
+          | ![Ana Sayfa](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/home.jpg) | ![Canlı TV](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/live.jpg) |
+          | **Çoklu İzleme (Multiview)** | **Spor Merkezi & Canlı Skorlar** |
+          | ![Çoklu İzleme](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/multiview.jpg) | ![Spor Merkezi](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/sports_hub_live_scores.png) |
           """
           body = "\n".join(line[10:] if line.startswith("          ") else line for line in body.splitlines())
           Path("release_body.md").write_text(body.strip() + "\n", encoding="utf-8")

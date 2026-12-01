@@ -27,17 +27,21 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 ## Ekran Görüntüleri
 
-| Filmler & Diziler (Yatay Kategori Satırları) | Canlı TV Timeshift & Canlı Skor Katmanı |
+| Ana Sayfa (Zümrüt Gece) | Canlı TV & 3 Sütunlu EPG Paneli |
+| :---: | :---: |
+| ![Ana Sayfa](docs/screenshots/home.jpg) | ![Canlı TV](docs/screenshots/live.jpg) |
+
+| Çoklu İzleme (2x2 / 1+3 / 6 / 9) | Spor Merkezi & Canlı Skorlar |
+| :---: | :---: |
+| ![Çoklu İzleme](docs/screenshots/multiview.jpg) | ![Spor Merkezi](docs/screenshots/sports_hub_live_scores.png) |
+
+| Filmler & Diziler (Yatay Satırlar) | Canlı TV Timeshift & Canlı Skor Katmanı |
 | :---: | :---: |
 | ![Filmler ve Diziler](docs/screenshots/movies_rows.png) | ![Canlı TV Timeshift](docs/screenshots/live_timeshift.png) |
 
-| Spor Merkezi & Canlı Skor Bandı | Kompakt 3 Sütunlu Ayarlar |
+| Kompakt 3 Sütunlu Ayarlar | Kaynak Ekleme (M3U / Xtream / MAC / QR) |
 | :---: | :---: |
-| ![Spor Merkezi](docs/screenshots/sports_hub_live_scores.png) | ![Kompakt Ayarlar](docs/screenshots/compact_settings.png) |
-
-| Kaynak Ekleme (M3U / Xtream / MAC / Yerel / Jellyfin) |
-| :---: |
-| ![Kaynak Ekle](docs/screenshots/add-source.png) |
+| ![Kompakt Ayarlar](docs/screenshots/compact_settings.png) | ![Kaynak Ekle](docs/screenshots/add-source.png) |
 
 ## Özellikler
 - **4 Modern Tema**: Varsayılan **Zümrüt Gece** (`#0B0E17` + `#10B981`), **Crimson Cinema**, **Midnight Indigo** ve **Obsidian Cyan**; 5 dil desteği (`TR / EN / DE / FR / AR`)
