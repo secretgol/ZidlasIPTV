@@ -35,13 +35,9 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 | :---: | :---: |
 | ![Spor Merkezi](docs/screenshots/sports_hub_live_scores.png) | ![Kompakt Ayarlar](docs/screenshots/compact_settings.png) |
 
-| Ana Sayfa | Canlı TV & Kategori Paneli |
-| :---: | :---: |
-| ![Ana Sayfa](docs/screenshots/home.jpg) | ![Canlı TV](docs/screenshots/live.png) |
-
-| Çoklu İzleme (2x2 / 1+3 / 6 / 9) | Kaynak Ekleme (M3U / Xtream / MAC / QR) |
-| :---: | :---: |
-| ![Çoklu İzleme](docs/screenshots/multiview.jpg) | ![Kaynak Ekle](docs/screenshots/add-source.png) |
+| Kaynak Ekleme (M3U / Xtream / MAC / Yerel / Jellyfin) |
+| :---: |
+| ![Kaynak Ekle](docs/screenshots/add-source.png) |
 
 ## Özellikler
 - **4 Modern Tema**: Varsayılan **Zümrüt Gece** (`#0B0E17` + `#10B981`), **Crimson Cinema**, **Midnight Indigo** ve **Obsidian Cyan**; 5 dil desteği (`TR / EN / DE / FR / AR`)
