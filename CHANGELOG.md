@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.0
+### tvOS Cam (Glass) Tema, Sinematik Arayüz & Oynatıcı Pro Güncellemesi
+- **Yeni `tvOS Cam (Glass)` Teması & Yüzen Üst Menü (Top Bar):** Buzlu cam yüzen üst menü, parlak beyaz odak halkası/büyümesi, 3 yazı tipi stili (`Modern / Sinema / Kalın`), metin ölçekleme (`%90`–`%125`), **Basit Mod (Büyük Kutucuklar)** ve **Düşük RAM / Android TV Box 60 FPS Akıcılık Modu**.
+- **Canlı TV Kumanda Düzeltmesi & Sağ Üst Kanal Ara:** Kanal listesinin üstündeki metin kutusu odak tuzağı kaldırıldı; kumanda doğrudan kanallara iner, **`🔍 Kanal Ara`** sağ üst köşede küçük cam buton olarak yalnızca tıklandığında açılır.
+- **Ana Sayfa Dinamik Sinematik Hero & Birleşik Arama:** Ana Sayfa'da odaklanılan yapıma göre değişen tam ekran Hero + özelleştirilebilir satırlar (`İzlemeye Devam Et`, `Öne Çıkan Top 10`, `İzlediklerinize Göre`); Arama ekranında sayaçlı filtre kutuları (`Tümü / Filmler / Diziler / Canlı TV / TV Rehberi`) ve üst Hero önizleme.
+- **2 Sütunlu Dizi Ekranı & Gelişmiş VOD Filtreleri:** Solda sezonlar + hızlı başlatma, sağda bölüm görselli/puanlı/özetli kartlar; Filmler ve Diziler'de Yıl, minimum IMDb puanı ve dil/4K etiketi filtreleri.
+- **Oynatıcı Pro & Altyazı:** Otomatik sonraki bölüm geri sayımı, **Intro Atla (`+85 sn`)**, içerik başına ses/altyazı hafızası, **OpenSubtitles** araması, canlı TV'de **İkinci Yayın (PiP Pencere)** ve ayarlanabilir **Timeshift tamponu (`256 MB` – `2 GB`)**.
+- **Spor Merkezi & Liste İçe Aktarma:** **Takımlarım** favori takım takibi, Fikstürde `Bugün / Yarın / 48 Saat` zaman filtreleri ve **MyAnimeList (XML)** içe aktarma.
+- **Uygulama İçi Doğrudan Android Güncelleme:** Tarayıcı açmadan doğrudan uygulama içi APK indirme ve yerel kurulum.
+
 ## v1.4.1
 ### Düzeltmeler
 - **Tekrar Dene & Yeniden Bağlanma ExoPlayer Sıfırlaması:** Anlık bağlantı kesintisi sonrası **`Tekrar dene`** veya otomatik yeniden bağlanma artık `libmpv`'de takılı kalmadan doğrudan **ExoPlayer** ile yeniden bağlanır.

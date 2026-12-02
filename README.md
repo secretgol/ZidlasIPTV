@@ -27,28 +27,32 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 ## Ekran Görüntüleri
 
-| Filmler · Canlı Üst Önizleme & Genişleyen Menü (v1.5.3) | Yeni Spor Merkezi · Canlı Skorlar & Fikstür (v1.5.3) |
+| Yeni tvOS Cam (Glass) Tema · Ana Sayfa Hero (v1.6.0) | Yeni tvOS Cam · Canlı TV & Sağ Üst Kanal Ara (v1.6.0) |
 | :---: | :---: |
-| ![Filmler Canlı Önizleme](docs/screenshots/movies_v153.jpg) | ![Spor Merkezi](docs/screenshots/sports_v153.jpg) |
+| ![tvOS Glass Ana Sayfa](docs/screenshots/tvos_home_v160.jpg) | ![tvOS Canlı TV Sağ Arama](docs/screenshots/tvos_livetv_right_search_v160.jpg) |
 
-| Renkli Kompakt Ayarlar & Tema Özelleştirme (v1.5.3) | Ana Sayfa (Zümrüt Gece) |
+| tvOS Cam · Canlı TV Launcher Izgarası (v1.6.0) | 2 Sütunlu Dizi Ekranı · Sezonlar & Bölüm Görselleri (v1.6.0) |
 | :---: | :---: |
-| ![Renkli Ayarlar](docs/screenshots/settings_v153.jpg) | ![Ana Sayfa](docs/screenshots/home.jpg) |
+| ![tvOS Canlı TV Izgara](docs/screenshots/tvos_livetv_v160.jpg) | ![tvOS Diziler 2 Sütun](docs/screenshots/tvos_series_v160.jpg) |
 
-| Canlı TV & 3 Sütunlu EPG Paneli | Çoklu İzleme (2x2 / 1+3 / 6 / 9) |
+| Spor Merkezi · Takımlarım & 48 Saat Fikstür (v1.6.0) | Birleşik Sinematik Arama · Sayaçlı Filtreler (v1.6.0) |
 | :---: | :---: |
-| ![Canlı TV](docs/screenshots/live.jpg) | ![Çoklu İzleme](docs/screenshots/multiview.jpg) |
+| ![tvOS Spor Merkezi](docs/screenshots/tvos_sports_v160.jpg) | ![tvOS Birleşik Arama](docs/screenshots/tvos_search_v160.jpg) |
 
-| Canlı TV Timeshift & Canlı Skor Katmanı | Kaynak Ekleme (M3U / Xtream / MAC / QR) |
+| Filmler · Sinematik Üst Önizleme | Renkli Kompakt Ayarlar & Tema Özelleştirme |
 | :---: | :---: |
-| ![Canlı TV Timeshift](docs/screenshots/live_timeshift.png) | ![Kaynak Ekle](docs/screenshots/add-source.png) |
+| ![Filmler Canlı Önizleme](docs/screenshots/movies_v153.jpg) | ![Renkli Ayarlar](docs/screenshots/settings_v153.jpg) |
+
+| Çoklu İzleme (2x2 / 1+3 / 6 / 9) | Kaynak Ekleme (M3U / Xtream / MAC / QR) |
+| :---: | :---: |
+| ![Çoklu İzleme](docs/screenshots/multiview.jpg) | ![Kaynak Ekle](docs/screenshots/add-source.png) |
 
 ## Özellikler
-- **4 Modern Tema**: Varsayılan **Zümrüt Gece** (`#0B0E17` + `#10B981`), **Crimson Cinema**, **Midnight Indigo** ve **Obsidian Cyan**; 5 dil desteği (`TR / EN / DE / FR / AR`)
-- **Spor Merkezi & Canlı Skorlar**: Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, NBA ve F1 için ayrı **Canlı Skor Bandı**, `Sadece Canlı` filtresi, tek tıkla **Yayını Bul** ve oynatıcı içi açılıp kapanabilen **Canlı Skor Katmanı**
-- **Filmler & Diziler (Netflix Tarzı Satırlar & Yerleşik Fragman)**: `Yeni Eklenenler` + yatay kategori satırları (`Tümünü göster >`), **Çoklu Playlist Birleştirme** ve uygulamadan çıkmadan **Yerleşik Fragman Oynatma**
-- **Çift Motorlu Gelişmiş Oynatıcı & Canlı TV Timeshift**: Android'de varsayılan **Media3 / ExoPlayer** + otomatik **libmpv** yedeği + **Harici VLC**; canlı TV'de duraklatma, `-10 sn` geri sarma, zaman çubuğu ve `Canlıya Dön`; Türkçe ses/altyazı önceliği, SubDL çevrimiçi altyazı, senkron (`±0.5s`) ve kalite varyant seçici
+- **Yeni `tvOS Cam (Glass)` Teması & 5 Tema Paleti**: Yüzen buzlu cam üst menü (`Top Bar`), tvOS odak parıltısı, 9 özel vurgu rengi, 3 yazı tipi, metin ölçekleme (`%90`–`%125`), **Basit Mod (Büyük Kutucuklar)**, **Düşük RAM / TV Box 60 FPS Akıcılık Modu** ve 5 dil (`TR / EN / DE / FR / AR`)
+- **Spor Merkezi, Takımlarım & Canlı Skorlar**: Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, NBA ve F1 için **Takımlarım** favori takım takibi, `Bugün / Yarın / 48 Saat` fikstür filtreleri, tek tıkla **Yayını Bul** ve oynatıcı içi **Canlı Skor Katmanı**
+- **Sinematik Ana Sayfa, Birleşik Arama & 2 Sütunlu Diziler**: Odaklanılan yapıma göre değişen tam ekran Hero, `Top 10` / `İzlediklerinize Göre` özelleştirilebilir satırlar, 2 sütunlu görselli Dizi ekranı, Yıl/Puan/Dil VOD filtreleri, **Çoklu Playlist Birleştirme** ve **Yerleşik Fragman Oynatma**
+- **Oynatıcı Pro & Çift Motor**: Android'de **Media3 / ExoPlayer** + otomatik **libmpv** yedeği + **Harici VLC**; **Otomatik Sonraki Bölüm**, **Intro Atla (`+85 sn`)**, içerik başına **ses/altyazı hafızası**, **SubDL + OpenSubtitles**, canlı TV'de **İkinci Yayın (PiP)** ve ayarlanabilir **Timeshift tamponu (`256 MB` – `2 GB`)**
 - **Kompakt 3 Sütunlu Ayarlar & Yerel Ağ QR Eşleştirme**: Telefonunuzla aynı Wi-Fi'dan 4 haneli PIN + QR kod ile saniyeler içinde M3U / Xtream gönderme
-- **Kaynaklar & Akıllı Kanal Yönetimi**: M3U URL, Yerel M3U, Xtream Codes, MAC/Stalker, Jellyfin/Emby; ilk kurulumda hazır ücretsiz ulusal TV kanalları, eksik kanal logoları için otomatik logo eşleştirme, `4K / FHD / HD` varyant gruplama ve **Özel Gruplarım**
-- **14 Günlük TV Rehberi (EPG) & Çoklu İzleme Pro**: Zaman çizelgesi, manuel EPG eşleştirme, Catch-up, hatırlatıcılar ve `2 / 4 / 1+3 / 6 / 9` Çoklu İzleme
-- **Profiller, Yedekleme & Trakt / Letterboxd**: PIN korumalı Çocuk Profili, JSON yedekleme/aktarım ve **Trakt (JSON) / Letterboxd (CSV)** izleme listesi içe aktarma
+- **Kaynaklar & Akıllı Kanal Yönetimi**: M3U URL, Yerel M3U, Xtream Codes, MAC/Stalker, Jellyfin/Emby; ilk kurulumda hazır ücretsiz ulusal TV kanalları, otomatik ücretsiz EPG (`epgshare01` + `open-epg`), otomatik logo eşleştirme, `4K / FHD / HD` varyant gruplama ve **Özel Gruplarım**
+- **14 Günlük TV Rehberi (EPG) & Çoklu İzleme Pro**: Zaman çizelgesi, manuel EPG eşleştirme, Catch-up, hatırlatıcılar, çevrimdışı indirme / DVR kayıt ve `2 / 4 / 1+3 / 6 / 9` Çoklu İzleme
+- **Profiller, Yedekleme & Liste İçe Aktarma**: PIN korumalı Çocuk Profili, JSON yedekleme/aktarım ve **Trakt (JSON) / Letterboxd (CSV) / MyAnimeList (XML)** izleme listesi içe aktarma
