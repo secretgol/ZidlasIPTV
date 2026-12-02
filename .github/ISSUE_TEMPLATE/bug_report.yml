@@ -1,0 +1,33 @@
+name: Hata Bildirimi (Bug Report)
+description: Uygulamada karşılaştığınız bir hatayı veya sorunu bildirin.
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: platform
+    attributes:
+      label: Platform / Cihaz
+      options:
+        - Android TV / Google TV
+        - Amazon Fire TV / Fire Stick
+        - Android Box
+        - Android Telefon / Tablet
+        - Windows 10 / 11 (64-Bit)
+        - iOS (iPhone / iPad)
+        - Samsung Tizen TV
+        - LG webOS TV
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Uygulama Sürümü
+      placeholder: "Örn: v1.6.0"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: Sorunun Açıklaması
+      description: Ne yaptınız, ne olmasını bekliyordunuz ve ne oldu? (Özel M3U/Xtream şifrelerinizi kesinlikle paylaşmayın!)
+    validations:
+      required: true

@@ -1192,6 +1192,69 @@ class SettingsView extends StatelessWidget {
     );
   }
 
+  Future<void> _showWebDavDialog(BuildContext context) async {
+    final urlCtrl = TextEditingController(text: s.webdavUrl);
+    final userCtrl = TextEditingController(text: s.webdavUser);
+    final passCtrl = TextEditingController(text: s.webdavPass);
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kişisel Bulut (WebDAV) Senkronizasyonu'),
+        content: SizedBox(
+          width: 440,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text(
+                'Nextcloud, Yandex Disk, Koofr veya kendi NAS WebDAV hesabınızı bağlayarak cihazlarınız arasında (PC / TV / Telefon) kendi bulutunuzda eşitleme yapın.',
+                style: TextStyle(fontSize: 12, color: kTextSoft),
+              ),
+              const SizedBox(height: 10),
+              TextField(controller: urlCtrl, decoration: const InputDecoration(labelText: 'WebDAV Klasör URL (https://...)')),
+              const SizedBox(height: 8),
+              TextField(controller: userCtrl, decoration: const InputDecoration(labelText: 'Kullanıcı Adı')),
+              const SizedBox(height: 8),
+              TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Uygulama Şifresi')),
+              const SizedBox(height: 14),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                FilledButton.icon(
+                  onPressed: () async {
+                    await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
+                    final msg = await s.pushWebDavSync();
+                    if (context.mounted) _snack(context, msg);
+                  },
+                  icon: const Icon(Icons.cloud_upload_rounded, size: 17),
+                  label: const Text('Buluta Gönder'),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
+                    final msg = await s.pullWebDavSync();
+                    if (context.mounted) _snack(context, msg);
+                  },
+                  icon: const Icon(Icons.cloud_download_rounded, size: 17),
+                  label: const Text('Buluttan Çek'),
+                ),
+              ]),
+            ]),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+          FilledButton(
+            onPressed: () async {
+              await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
+              if (ctx.mounted) Navigator.pop(ctx);
+            },
+            child: const Text('Kaydet'),
+          ),
+        ],
+      ),
+    );
+    urlCtrl.dispose();
+    userCtrl.dispose();
+    passCtrl.dispose();
+  }
+
   void _showBackupAndImportDialog(BuildContext context) {
     showDialog<void>(
       context: context,
@@ -1200,6 +1263,17 @@ class SettingsView extends StatelessWidget {
         content: SizedBox(
           width: 440,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
+            ListTile(
+              dense: true,
+              leading: const Icon(Icons.cloud_sync_rounded, color: kCyan),
+              title: const Text('Kişisel Bulut Senkronizasyonu (WebDAV)'),
+              subtitle: Text(s.webdavUrl.isEmpty ? 'Nextcloud / Yandex / Koofr / NAS bağla' : s.webdavUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
+              onTap: () {
+                Navigator.pop(ctx);
+                _showWebDavDialog(context);
+              },
+            ),
+            const Divider(height: 1),
             ListTile(
               dense: true,
               leading: const Icon(Icons.playlist_add_check_rounded, color: kGold),
@@ -1269,26 +1343,35 @@ class SettingsView extends StatelessWidget {
         content: SizedBox(
           width: 440,
           child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.system_update_alt_rounded, color: kCyan),
-              title: Text(s.availableUpdate != null ? 'Yeni sürüm: ${s.availableUpdate!.tag}' : 'Güncelleme Kontrolü'),
-              subtitle: const Text('GitHub Releases'),
-              trailing: FilledButton(
-                onPressed: () async {
-                  final info = await s.checkUpdateSilent();
-                  if (!context.mounted) return;
-                  if (info != null) {
-                    Navigator.pop(ctx);
-                    await showUpdateDialog(context, info);
-                  } else {
-                    _snack(context, 'Zıdlas IPTV güncel (v$kAppVersion).');
-                  }
-                },
-                child: const Text('Kontrol Et'),
+            if (!kIsPlayStore) ...[
+              ListTile(
+                dense: true,
+                leading: const Icon(Icons.system_update_alt_rounded, color: kCyan),
+                title: Text(s.availableUpdate != null ? 'Yeni sürüm: ${s.availableUpdate!.tag}' : 'Güncelleme Kontrolü'),
+                subtitle: const Text('GitHub Releases'),
+                trailing: FilledButton(
+                  onPressed: () async {
+                    final info = await s.checkUpdateSilent();
+                    if (!context.mounted) return;
+                    if (info != null) {
+                      Navigator.pop(ctx);
+                      await showUpdateDialog(context, info);
+                    } else {
+                      _snack(context, 'Zıdlas IPTV güncel (v$kAppVersion).');
+                    }
+                  },
+                  child: const Text('Kontrol Et'),
+                ),
+              ),
+              const Divider(height: 1),
+            ],
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              child: Text(
+                'Sorumluluk Reddi: Zıdlas IPTV (GNU GPLv3) hiçbir TV kanalı, film veya medya içeriği sağlamaz. Yalnızca kullanıcının kendi yasal M3U / Xtream / Jellyfin kaynaklarını oynatır.',
+                style: TextStyle(fontSize: 11.5, color: kTextMuted, height: 1.4),
               ),
             ),
-            const Divider(height: 1),
             ListTile(
               dense: true,
               leading: const Icon(Icons.star_rounded, color: kGold),

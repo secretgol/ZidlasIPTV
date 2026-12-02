@@ -13,7 +13,7 @@ RequestExecutionLevel user
 SetCompressor /SOLID lzma
 
 !define MUI_ABORTWARNING
-!define MUI_FINISHPAGE_RUN "$INSTDIR\open_iptv.exe"
+!define MUI_FINISHPAGE_RUN "$INSTDIR\ZidlasIPTV.exe"
 !define MUI_FINISHPAGE_RUN_TEXT "Zıdlas IPTV uygulamasını şimdi başlat"
 
 !insertmacro MUI_PAGE_WELCOME
@@ -30,6 +30,7 @@ SetCompressor /SOLID lzma
 Section "Zıdlas IPTV (64-Bit)" SecMain
   SectionIn RO
   ; Çalışan eski sürümü kapat
+  nsExec::ExecToLog 'taskkill /F /IM ZidlasIPTV.exe'
   nsExec::ExecToLog 'taskkill /F /IM open_iptv.exe'
 
   SetOutPath "$INSTDIR"
@@ -43,18 +44,19 @@ Section "Zıdlas IPTV (64-Bit)" SecMain
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZidlasIPTV" "DisplayVersion" "${AppVersion}"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZidlasIPTV" "Publisher" "Zıdlas IPTV"
   WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZidlasIPTV" "UninstallString" '"$INSTDIR\Uninstall.exe"'
-  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZidlasIPTV" "DisplayIcon" "$INSTDIR\open_iptv.exe"
+  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZidlasIPTV" "DisplayIcon" "$INSTDIR\ZidlasIPTV.exe"
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZidlasIPTV" "NoModify" 1
   WriteRegDWORD HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\ZidlasIPTV" "NoRepair" 1
 
   ; Başlat Menüsü ve Masaüstü kısayolları
   CreateDirectory "$SMPROGRAMS\Zıdlas IPTV"
-  CreateShortCut "$SMPROGRAMS\Zıdlas IPTV\Zıdlas IPTV.lnk" "$INSTDIR\open_iptv.exe"
+  CreateShortCut "$SMPROGRAMS\Zıdlas IPTV\Zıdlas IPTV.lnk" "$INSTDIR\ZidlasIPTV.exe"
   CreateShortCut "$SMPROGRAMS\Zıdlas IPTV\Zıdlas IPTV Kaldır.lnk" "$INSTDIR\Uninstall.exe"
-  CreateShortCut "$DESKTOP\Zıdlas IPTV.lnk" "$INSTDIR\open_iptv.exe"
+  CreateShortCut "$DESKTOP\Zıdlas IPTV.lnk" "$INSTDIR\ZidlasIPTV.exe"
 SectionEnd
 
 Section "Uninstall"
+  nsExec::ExecToLog 'taskkill /F /IM ZidlasIPTV.exe'
   nsExec::ExecToLog 'taskkill /F /IM open_iptv.exe'
   Delete "$DESKTOP\Zıdlas IPTV.lnk"
   RMDir /r "$SMPROGRAMS\Zıdlas IPTV"

@@ -1,0 +1,11 @@
+name: Özellik Önerisi (Feature Request)
+description: Yeni bir özellik, tema veya iyileştirme önerin.
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Önerdiğiniz Özellik
+      description: Hangi ekranda, nasıl bir yenilik görmek istersiniz?
+    validations:
+      required: true

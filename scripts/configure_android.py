@@ -1,4 +1,7 @@
+import os
 from pathlib import Path
+
+is_play_store = os.environ.get("PLAY_STORE") == "1"
 
 # 1. Patch AndroidManifest.xml
 manifest = Path("android/app/src/main/AndroidManifest.xml")
@@ -6,10 +9,11 @@ txt = manifest.read_text(encoding="utf-8")
 perms = [
     '    <uses-permission android:name="android.permission.INTERNET"/>',
     '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>',
-    '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>',
     '    <uses-feature android:name="android.software.leanback" android:required="false"/>',
     '    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>',
 ]
+if not is_play_store:
+    perms.insert(2, '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>')
 missing = "\n".join(x for x in perms if x.strip() not in txt)
 if missing:
     txt = txt.replace("<application", f"{missing}\n    <application", 1)

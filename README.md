@@ -1,14 +1,16 @@
 # Zıdlas IPTV
 
 [![Son Sürüm](https://img.shields.io/github/v/release/secretgol/workflows?label=Son%20S%C3%BCr%C3%BCm&color=22D3EE&style=for-the-badge)](https://github.com/secretgol/workflows/releases/latest)
+[![Lisans: GPLv3](https://img.shields.io/badge/Lisans-GPLv3-10B981?style=for-the-badge)](LICENSE)
 [![Toplam İndirme](https://img.shields.io/github/downloads/secretgol/workflows/total?label=%C4%B0ndirme&color=D9BC84&style=for-the-badge)](https://github.com/secretgol/workflows/releases/latest)
 [![GitHub Stars](https://img.shields.io/github/stars/secretgol/workflows?label=Y%C4%B1ld%C4%B1z&color=34D399&style=for-the-badge)](https://github.com/secretgol/workflows/stargazers)
 [![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Destek%20Ol-EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/secretgol)
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Destek%20Ol-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/secretgol)
 
-**Windows (64-Bit)**, **iOS**, **Android**, **Android TV / Google TV**, **Amazon Fire TV / Fire Stick**, **Samsung Tizen** ve **LG webOS** için modern, açık kaynaklı IPTV oynatıcı. Uygulama içerik sağlamaz; kendi playlist'inizi eklersiniz.
+**Windows (64-Bit)**, **iOS**, **Android**, **Android TV / Google TV**, **Amazon Fire TV / Fire Stick**, **Samsung Tizen** ve **LG webOS** için modern, **GNU GPLv3** açık kaynaklı IPTV oynatıcı. **Sorumluluk Reddi:** Zıdlas IPTV hiçbir TV kanalı, film veya medya içeriği sağlamaz; yalnızca kendi yasal playlist'inizi oynatırsınız.
 
-> ⭐ **Projeyi beğendiyseniz sağ üstten Star (Yıldız) vererek veya [Buy Me a Coffee](https://buymeacoffee.com/secretgol) üzerinden kahve ısmarlayarak geliştirmeye destek olabilirsiniz!**
+> 📺 **Android TV / Amazon Fire TV Stick — Downloader Kodu:** **`3301338`** ([http://aftv.news/3301338](http://aftv.news/3301338))
+> ⭐ **Projeyi beğendiyseniz sağ üstten Star (Yıldız) vererek veya [Buy Me a Coffee](https://buymeacoffee.com/secretgol) üzerinden destek olabilirsiniz!**
 
 ## İndir (Son Sürüm)
 
@@ -18,12 +20,23 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 | Platform | Dosya | Kurulum |
 | --- | --- | --- |
-| **Windows 10 / 11 64-Bit (Kurulum - Önerilen)** | `ZidlasIPTV-Windows-x64-Setup-x.x.x.exe` | Çift tıklayıp 64-bit Windows kurulumunu tamamlayın (Başlat Menüsü ve Masaüstü kısayolu ekler). |
-| **Windows 10 / 11 64-Bit (Taşınabilir ZIP)** | `ZidlasIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
-| **Android / Android TV / Amazon Fire TV & Fire Stick** | `ZidlasIPTV-Android-x.x.x.apk` | APK dosyasını telefon, tablet, Android TV, Android Box veya Amazon Fire TV / Fire Stick cihazınıza doğrudan kurun. |
-| **iOS (iPhone / iPad)** | `ZidlasIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
-| **Samsung Tizen TV** | `ZidlasIPTV-Samsung-Tizen-x.x.x.wgt` | Tizen Developer Mode ile TV'ye yükleyin *(hafif TV sürümü: Canlı TV, Filmler, Diziler ve yerel HLS.js; 14 günlük EPG ana Flutter sürümündedir)*. |
-| **LG webOS TV** | `ZidlasIPTV-LG-webOS-x.x.x.ipk` | webOS Dev Manager / Developer Mode ile TV'ye yükleyin *(hafif TV sürümü; Linux/macOS masaüstü derlemeleri kaynak koddan alınabilir)*. |
+| **Windows 10 / 11 64-Bit (Kurulum - Önerilen)** | `ZidlasIPTV-Windows-x64-Setup-x.x.x.exe` | Çift tıklayıp kurun (`ZidlasIPTV.exe`, Başlat Menüsü ve Masaüstü kısayolu ekler). |
+| **Windows 10 / 11 64-Bit (Taşınabilir ZIP)** | `ZidlasIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i çıkarıp `ZidlasIPTV.exe` çalıştırın. |
+| **Android TV / Fire TV 4K / Modern Telefon (`arm64`, ~38 MB)** | `ZidlasIPTV-Android-arm64.apk` | Downloader kodu **`3301338`** ile veya doğrudan APK kurun. |
+| **Eski 32-Bit Android TV / Fire Stick Lite (`armv7`, ~32 MB)** | `ZidlasIPTV-Android-armv7.apk` | Düşük depolamalı 32-bit cihazlar için hafif APK. |
+| **iOS (iPhone / iPad)** | `ZidlasIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly / AltStore / SideStore ile imzalayıp kurun. |
+| **Samsung Tizen TV** | `ZidlasIPTV-Samsung-Tizen-x.x.x.wgt` | [Smart TV Kurulum Rehberi](docs/SMART_TV_KURULUM.md) ile 3 adımda kurun *(yerel HLS.js)*. |
+| **LG webOS TV** | `ZidlasIPTV-LG-webOS-x.x.x.ipk` | [Smart TV Kurulum Rehberi](docs/SMART_TV_KURULUM.md) ile 3 adımda kurun. |
+
+## Desteklenen Akış Biçimleri & Kodekler
+
+| Kategori | Desteklenen Biçimler |
+| :--- | :--- |
+| **Akış Protokolleri** | **HLS (`.m3u8`)**, **MPEG-DASH (`.mpd`)**, **MPEG-TS (`.ts`)**, HTTP/HTTPS MP4, MKV, AVI |
+| **Kaynak Türleri** | M3U / M3U8 (URL & Yerel Dosya), Xtream Codes API, Stalker / MAG Portal, Jellyfin / Emby |
+| **Video Kodekleri** | H.264 (AVC), HEVC (H.265 10-bit HDR), AV1, VP9 (Donanım HW & Yazılım SW) |
+| **Ses Kodekleri & Bluetooth** | AAC, MP3, **AC3 (Dolby Digital)**, **E-AC3 (Dolby Digital Plus)**, **DTS**, FLAC, Opus + **Bluetooth Stereo Downmix** & **Ses Senkronu (`±1000 ms`)** |
+| **Belgeler & Gizlilik** | [Mimari Belgesi](ARCHITECTURE.md) · [Gizlilik Politikası](PRIVACY_POLICY.md) · [Güvenlik](SECURITY.md) · [Katkıda Bulun](CONTRIBUTING.md) · [Lisans (GPLv3)](LICENSE) |
 
 ## Ekran Görüntüleri
 

@@ -1,0 +1,8 @@
+#EXTM3U
+# Zıdlas IPTV — 100% Copyright-Free Open-Source Demo Test Streams (Google Play Review)
+#EXTINF:-1 tvg-id="bbb.demo" group-title="Demo Test",Big Buck Bunny (Blender Foundation · HLS)
+https://test-streams.mux.dev/x36xhzz/x36xhzz.m3u8
+#EXTINF:-1 tvg-id="sintel.demo" group-title="Demo Test",Sintel Open Movie (HLS Demo)
+https://bitdash-a.akamaihd.net/content/sintel/hls/playlist.m3u8
+#EXTINF:-1 tvg-id="tears.demo" group-title="Demo Test",Tears of Steel (Open Movie · HLS)
+https://demo.unified-streaming.com/k8s/features/stable/video/tears-of-steel/tears-of-steel.ism/.m3u8

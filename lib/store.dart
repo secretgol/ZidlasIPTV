@@ -41,6 +41,11 @@ class AppState extends ChangeNotifier {
   double textScale = 1.0; // 0.9 .. 1.25
   bool simpleMode = false; // Basit Mod (büyük sade kutucuklar)
   bool lowRamMode = true; // Düşük RAM / Android TV Box 60 FPS akıcılık modu
+  bool bluetoothDownmix = false; // AC3/E-AC3/DTS Bluetooth Stereo Downmix
+  int audioDelayMs = 0; // -1000 .. +1000 ms Bluetooth ses senkronu
+  String webdavUrl = '';
+  String webdavUser = '';
+  String webdavPass = '';
   int timeshiftBufferMb = 512; // 256 | 512 | 1024 | 2048
   bool autoNextEpisode = true;
   String openSubtitlesApiKey = '';
@@ -85,7 +90,8 @@ class AppState extends ChangeNotifier {
       sources = [];
     }
     final seededFreeTr = _prefs.getBool('seeded_free_tr') ?? false;
-    if (!seededFreeTr && sources.isEmpty) {
+    // Google Play Store sürümünde hazır kanal listesi eklenmez (%100 boş BYO oynatıcı)
+    if (!kIsPlayStore && !seededFreeTr && sources.isEmpty) {
       const freeSrc = Source(
         id: kFreeTrSourceId,
         name: kFreeTrSourceName,
@@ -127,6 +133,11 @@ class AppState extends ChangeNotifier {
     textScale = (_prefs.getDouble('text_scale') ?? 1.0).clamp(0.85, 1.3);
     simpleMode = _prefs.getBool('simple_mode') ?? false;
     lowRamMode = _prefs.getBool('low_ram_mode') ?? Platform.isAndroid;
+    bluetoothDownmix = _prefs.getBool('bluetooth_downmix') ?? false;
+    audioDelayMs = (_prefs.getInt('audio_delay_ms') ?? 0).clamp(-1000, 1000);
+    webdavUrl = _prefs.getString('webdav_url') ?? '';
+    webdavUser = _prefs.getString('webdav_user') ?? '';
+    webdavPass = _prefs.getString('webdav_pass') ?? '';
     timeshiftBufferMb = (_prefs.getInt('timeshift_buffer_mb') ?? 512).clamp(256, 2048);
     autoNextEpisode = _prefs.getBool('auto_next_episode') ?? true;
     openSubtitlesApiKey = _prefs.getString('opensubtitles_key') ?? '';
@@ -202,9 +213,74 @@ class AppState extends ChangeNotifier {
     if (macSyncEnabled && macPanelUrl.isNotEmpty) {
       unawaited(_autoMacTick());
     }
-    // Açılışta ve her 12 saatte bir periyodik güncelleme kontrolü
-    unawaited(checkUpdateSilent());
-    _updateTimer = Timer.periodic(const Duration(hours: 12), (_) => checkUpdateSilent());
+    // Açılışta ve her 12 saatte bir periyodik güncelleme kontrolü (Play Store sürümünde kapalı)
+    if (!kIsPlayStore) {
+      unawaited(checkUpdateSilent());
+      _updateTimer = Timer.periodic(const Duration(hours: 12), (_) => checkUpdateSilent());
+    }
+  }
+
+  Future<void> setBluetoothDownmix(bool v) async {
+    bluetoothDownmix = v;
+    await _prefs.setBool('bluetooth_downmix', v);
+    notifyListeners();
+  }
+
+  Future<void> setAudioDelayMs(int ms) async {
+    audioDelayMs = ms.clamp(-1000, 1000);
+    await _prefs.setInt('audio_delay_ms', audioDelayMs);
+    notifyListeners();
+  }
+
+  Future<void> setWebDavConfig(String url, String user, String pass) async {
+    webdavUrl = url.trim().replaceAll(RegExp(r'/+$'), '');
+    webdavUser = user.trim();
+    webdavPass = pass;
+    await _prefs.setString('webdav_url', webdavUrl);
+    await _prefs.setString('webdav_user', webdavUser);
+    await _prefs.setString('webdav_pass', webdavPass);
+    notifyListeners();
+  }
+
+  Map<String, String> _webDavHeaders() {
+    final auth = base64Encode(utf8.encode('$webdavUser:$webdavPass'));
+    return {
+      'Authorization': 'Basic $auth',
+      'Content-Type': 'application/json; charset=utf-8',
+    };
+  }
+
+  /// Kullanıcının kendi WebDAV hesabına favoriler/ayarlar/listeler yedeğini yükler.
+  Future<String> pushWebDavSync({bool includeSecrets = false}) async {
+    if (webdavUrl.isEmpty) return 'Önce WebDAV sunucu adresini girin.';
+    try {
+      final target = Uri.parse('$webdavUrl/zidlas_sync.json');
+      final body = exportBackupJson(includeSecrets: includeSecrets);
+      final r = await http.put(target, headers: _webDavHeaders(), body: body).timeout(const Duration(seconds: 20));
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        return 'Kişisel bulutunuza (WebDAV) başarıyla yedeklendi.';
+      }
+      return 'WebDAV yükleme hatası (HTTP ${r.statusCode})';
+    } catch (e) {
+      return 'WebDAV bağlantı hatası: ${sanitizeError(e)}';
+    }
+  }
+
+  /// Kullanıcının kendi WebDAV hesabından `zidlas_sync.json` yedeğini indirip geri yükler.
+  Future<String> pullWebDavSync() async {
+    if (webdavUrl.isEmpty) return 'Önce WebDAV sunucu adresini girin.';
+    try {
+      final target = Uri.parse('$webdavUrl/zidlas_sync.json');
+      final r = await http.get(target, headers: _webDavHeaders()).timeout(const Duration(seconds: 20));
+      if (r.statusCode >= 200 && r.statusCode < 300) {
+        await importBackupJson(utf8.decode(r.bodyBytes, allowMalformed: true));
+        return 'Kişisel bulutunuzdan (WebDAV) başarıyla senkronize edildi.';
+      }
+      if (r.statusCode == 404) return 'Bulutta henüz zidlas_sync.json dosyası yok; önce Gönder yapın.';
+      return 'WebDAV indirme hatası (HTTP ${r.statusCode})';
+    } catch (e) {
+      return 'WebDAV bağlantı hatası: ${sanitizeError(e)}';
+    }
   }
 
   Future<UpdateInfo?> checkUpdateSilent() async {

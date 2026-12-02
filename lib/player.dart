@@ -282,12 +282,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await native.setProperty('network-timeout', '30');
       await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
       await native.setProperty('cache', 'yes');
-      final bufMb = widget.state.timeshiftBufferMb.clamp(256, 2048);
+      final rawBufMb = widget.state.timeshiftBufferMb.clamp(256, 2048);
+      final bufMb = widget.state.lowRamMode ? rawBufMb.clamp(64, 128) : rawBufMb;
       await native.setProperty('demuxer-max-bytes', '${bufMb}MiB');
       await native.setProperty('demuxer-max-back-bytes', '${(bufMb ~/ 2)}MiB');
       await native.setProperty('demuxer-seekable-cache', 'yes');
       await native.setProperty('alang', 'tur,tr,eng,en');
       await native.setProperty('slang', 'tur,tr,eng,en');
+      if (widget.state.bluetoothDownmix) {
+        await native.setProperty('audio-channels', 'stereo');
+        await native.setProperty('ad-lavc-downmix', 'yes');
+      }
+      if (widget.state.audioDelayMs != 0) {
+        await native.setProperty('audio-delay', (widget.state.audioDelayMs / 1000.0).toStringAsFixed(3));
+      }
       await native.setProperty('sub-scale', _subScale.toStringAsFixed(2));
       await native.setProperty('sub-delay', _subDelay.toStringAsFixed(2));
       await _applyAudioFilter(native);
@@ -1023,6 +1031,50 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         Navigator.pop(ctx);
                       },
                     ),
+                ]),
+              ),
+              const Divider(),
+              SwitchListTile(
+                dense: true,
+                title: const Text('Bluetooth / Stereo Downmix (AC3 · E-AC3 · DTS)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: const Text('5.1 sesleri Bluetooth kulaklık ve TV hoparlörü için 2.0 stereo yapar', style: TextStyle(fontSize: 11.5)),
+                value: widget.state.bluetoothDownmix,
+                onChanged: (v) async {
+                  await widget.state.setBluetoothDownmix(v);
+                  await _setMpvProp('audio-channels', v ? 'stereo' : 'auto-safe');
+                  await _setMpvProp('ad-lavc-downmix', v ? 'yes' : 'no');
+                  if (ctx.mounted) Navigator.pop(ctx);
+                },
+              ),
+              ListTile(
+                dense: true,
+                title: Text('Bluetooth Ses Senkronu: ${widget.state.audioDelayMs >= 0 ? '+${widget.state.audioDelayMs}' : '${widget.state.audioDelayMs}'} ms',
+                    style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                  IconButton(
+                    icon: const Icon(Icons.remove_circle_outline, color: kCyan),
+                    onPressed: () async {
+                      await widget.state.setAudioDelayMs(widget.state.audioDelayMs - 50);
+                      await _setMpvProp('audio-delay', (widget.state.audioDelayMs / 1000.0).toStringAsFixed(3));
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
+                  TextButton(
+                    onPressed: () async {
+                      await widget.state.setAudioDelayMs(0);
+                      await _setMpvProp('audio-delay', '0.000');
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                    child: const Text('Sıfırla'),
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.add_circle_outline, color: kCyan),
+                    onPressed: () async {
+                      await widget.state.setAudioDelayMs(widget.state.audioDelayMs + 50);
+                      await _setMpvProp('audio-delay', (widget.state.audioDelayMs / 1000.0).toStringAsFixed(3));
+                      if (ctx.mounted) Navigator.pop(ctx);
+                    },
+                  ),
                 ]),
               ),
             ],

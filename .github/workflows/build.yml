@@ -113,14 +113,29 @@ jobs:
           flutter pub get
           flutter analyze --no-fatal-infos --no-fatal-warnings
           flutter test
-      - name: Build APK
+      - name: Build Split APKs (arm64 + armv7 for lightweight Fire TV / Android TV)
         env:
           MAC_PANEL_URL: ${{ secrets.MAC_PANEL_URL }}
-        run: flutter build apk --release --dart-define="MAC_PANEL_URL=${MAC_PANEL_URL}"
+        run: |
+          flutter build apk --release --split-per-abi --dart-define="MAC_PANEL_URL=${MAC_PANEL_URL}"
+          ls -lh build/app/outputs/flutter-apk/
+      - name: Build Play Store App Bundle (.aab)
+        if: startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch'
+        env:
+          PLAY_STORE: "1"
+          MAC_PANEL_URL: ${{ secrets.MAC_PANEL_URL }}
+        run: |
+          python3 scripts/configure_android.py
+          flutter build appbundle --release --dart-define="PLAY_STORE=true" --dart-define="MAC_PANEL_URL=${MAC_PANEL_URL}"
+          ls -lh build/app/outputs/bundle/release/
       - uses: actions/upload-artifact@v4
         with:
           name: open-iptv-apk
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
+            build/app/outputs/flutter-apk/app-armeabi-v7a-release.apk
+            build/app/outputs/bundle/release/app-release.aab
+          if-no-files-found: ignore
 
   ios:
     name: iOS (Unsigned IPA)
@@ -197,6 +212,12 @@ jobs:
         run: |
           flutter create --platforms=windows --project-name open_iptv --org com.openiptv .
           Remove-Item -Force test/widget_test.dart -ErrorAction SilentlyContinue
+          $winCmake = "windows/CMakeLists.txt"
+          if (Test-Path $winCmake) {
+            $cm = Get-Content $winCmake -Raw
+            $cm = $cm -replace 'set\(BINARY_NAME "open_iptv"\)', 'set(BINARY_NAME "ZidlasIPTV")'
+            Set-Content $winCmake $cm -NoNewline
+          }
           $mainCpp = "windows/runner/main.cpp"
           if (Test-Path $mainCpp) {
             $content = Get-Content $mainCpp -Raw
@@ -316,8 +337,16 @@ jobs:
           if [ -f dist/open-iptv-ipa/open-iptv-unsigned.ipa ]; then
             cp dist/open-iptv-ipa/open-iptv-unsigned.ipa "release_files/ZidlasIPTV-iOS-unsigned-${VER}.ipa"
           fi
-          if [ -f dist/open-iptv-apk/app-release.apk ]; then
-            cp dist/open-iptv-apk/app-release.apk "release_files/ZidlasIPTV-Android-${VER}.apk"
+          if [ -f dist/open-iptv-apk/app-arm64-v8a-release.apk ]; then
+            cp dist/open-iptv-apk/app-arm64-v8a-release.apk "release_files/ZidlasIPTV-Android-arm64-${VER}.apk"
+            cp dist/open-iptv-apk/app-arm64-v8a-release.apk "release_files/ZidlasIPTV-Android-arm64.apk"
+          fi
+          if [ -f dist/open-iptv-apk/app-armeabi-v7a-release.apk ]; then
+            cp dist/open-iptv-apk/app-armeabi-v7a-release.apk "release_files/ZidlasIPTV-Android-armv7-${VER}.apk"
+            cp dist/open-iptv-apk/app-armeabi-v7a-release.apk "release_files/ZidlasIPTV-Android-armv7.apk"
+          fi
+          if [ -f dist/open-iptv-apk/app-release.aab ]; then
+            cp dist/open-iptv-apk/app-release.aab "release_files/ZidlasIPTV-PlayStore-${VER}.aab"
           fi
           for f in dist/open-iptv-smart-tv/*; do
             [ -f "$f" ] && cp "$f" release_files/
