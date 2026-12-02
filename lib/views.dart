@@ -1536,6 +1536,9 @@ class _VodViewState extends State<VodView> {
   List<MediaItem> _recentItems = [];
   List<({String title, List<MediaItem> items})> _catRows = [];
   MediaItem? _focusedItem;
+  final Map<String, VodDetail> _detailCache = {};
+  Timer? _detailDeb;
+  int _totalCount = 0;
   bool _rowsLoading = false;
   bool _rowMode = true;
   String query = '', cat = '', sort = 'default';
@@ -1561,6 +1564,7 @@ class _VodViewState extends State<VodView> {
   void dispose() {
     s.removeListener(_onState);
     deb?.cancel();
+    _detailDeb?.cancel();
     scroll.dispose();
     super.dispose();
   }
@@ -1628,10 +1632,32 @@ class _VodViewState extends State<VodView> {
       if (list.isNotEmpty) rows.add((title: c, items: list));
     }
     if (myGen != gen || !mounted) return;
+    final total = widget.kind != null ? await Db.countItems(src, widget.kind!) : recent.length;
+    if (myGen != gen || !mounted) return;
     setState(() {
       _recentItems = recent;
       _catRows = rows;
+      _totalCount = total;
       _rowsLoading = false;
+      if (_focusedItem == null && recent.isNotEmpty) {
+        _focusedItem = recent.first;
+        _scheduleDetailFetch(recent.first);
+      }
+    });
+  }
+
+  void _scheduleDetailFetch(MediaItem it) {
+    if (_detailCache.containsKey(it.key)) return;
+    _detailDeb?.cancel();
+    _detailDeb = Timer(const Duration(milliseconds: 240), () async {
+      final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
+      if (src == null) return;
+      try {
+        final d = await fetchVodDetail(src, it, tmdbApiKey: s.tmdbApiKey);
+        if (mounted && d != null) {
+          setState(() => _detailCache[it.key] = d);
+        }
+      } catch (_) {}
     });
   }
 
@@ -1691,14 +1717,19 @@ class _VodViewState extends State<VodView> {
   Widget _tile(MediaItem it) {
     final accent = Theme.of(context).colorScheme.primary;
     final watched = s.watchedKeys.contains(it.key);
+    final qTag = extractQualityTag(it.name);
+    final is4k = qTag == '4K';
+    final yearMatch = RegExp(r'\b(19\d{2}|20\d{2})\b').firstMatch(it.name);
+    final yearStr = yearMatch?.group(1) ?? (it.kind == 'series' ? 'Dizi' : 'Film');
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(14),
         focusColor: accent.withValues(alpha: 0.24),
         onFocusChange: (has) {
           setLocal(() {});
           if (has && _focusedItem?.key != it.key) {
             setState(() => _focusedItem = it);
+            _scheduleDetailFetch(it);
           }
         },
         onTap: () => _open(it),
@@ -1706,20 +1737,20 @@ class _VodViewState extends State<VodView> {
         child: Builder(builder: (innerCtx) {
           final focused = Focus.of(innerCtx).hasFocus;
           return AnimatedScale(
-            scale: focused ? 1.06 : 1.0,
+            scale: focused ? 1.05 : 1.0,
             duration: const Duration(milliseconds: 120),
             curve: Curves.easeOutCubic,
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Expanded(
                 child: Container(
                   decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: focused ? Colors.white : kBorderSoft,
-                      width: focused ? 2.6 : 1,
+                      color: focused ? accent : kBorderSoft,
+                      width: focused ? 3.0 : 1,
                     ),
                     boxShadow: focused
-                        ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 14, spreadRadius: 1)]
+                        ? [BoxShadow(color: accent.withValues(alpha: 0.6), blurRadius: 16, spreadRadius: 1)]
                         : null,
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -1733,7 +1764,29 @@ class _VodViewState extends State<VodView> {
                             filterQuality: FilterQuality.low,
                             errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36)),
                           ),
-                    if (it.watch || watched)
+                    Positioned(
+                      top: 7,
+                      left: 7,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(5)),
+                        child: Text(
+                          it.kind == 'series' ? 'DİZİ' : 'FİLM',
+                          style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.4),
+                        ),
+                      ),
+                    ),
+                    if (is4k)
+                      Positioned(
+                        top: 7,
+                        right: 7,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(color: const Color(0xFFFACC15), borderRadius: BorderRadius.circular(5)),
+                          child: const Text('4K', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.black)),
+                        ),
+                      )
+                    else if (it.watch || watched)
                       Positioned(
                         top: 6,
                         right: 6,
@@ -1741,15 +1794,15 @@ class _VodViewState extends State<VodView> {
                           if (watched)
                             Container(
                               padding: const EdgeInsets.all(3),
-                              margin: const EdgeInsets.only(right: 4),
+                              margin: const EdgeInsets.only(right: 3),
                               decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
-                              child: Icon(Icons.check_circle_rounded, size: 14, color: accent),
+                              child: Icon(Icons.check_circle_rounded, size: 13, color: accent),
                             ),
                           if (it.watch)
                             Container(
                               padding: const EdgeInsets.all(3),
                               decoration: BoxDecoration(color: Colors.black87, borderRadius: BorderRadius.circular(6)),
-                              child: const Icon(Icons.favorite_rounded, size: 14, color: kLive),
+                              child: const Icon(Icons.favorite_rounded, size: 13, color: kLive),
                             ),
                         ]),
                       ),
@@ -1760,12 +1813,18 @@ class _VodViewState extends State<VodView> {
               const SizedBox(height: 6),
               Text(
                 it.name,
-                maxLines: 2,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: focused ? Colors.white : kTextSoft,
-                      fontWeight: focused ? FontWeight.w700 : FontWeight.w500,
-                    ),
+                style: TextStyle(
+                  fontSize: 12,
+                  color: focused ? Colors.white : kText,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                yearStr,
+                maxLines: 1,
+                style: const TextStyle(fontSize: 10.5, color: kTextMuted),
               ),
             ]),
           );
@@ -1774,207 +1833,350 @@ class _VodViewState extends State<VodView> {
     });
   }
 
+  Future<void> _showSearchDialog() async {
+    final ctrl = TextEditingController(text: query);
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(widget.kind == 'series' ? 'Dizi Ara' : 'Film Ara'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: searchDecoration(widget.kind == 'series' ? 'Dizi adı yazın…' : 'Film adı yazın…'),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          if (query.isNotEmpty)
+            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Temizle')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Ara')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (res != null && mounted) {
+      query = res.trim();
+      _filterChanged();
+    }
+  }
+
+  Widget _filterTile({
+    required IconData icon,
+    required String value,
+    required String label,
+    required bool selected,
+    required VoidCallback onTap,
+  }) {
+    final accent = Theme.of(context).colorScheme.primary;
+    return StatefulBuilder(builder: (ctx, setLocal) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onFocusChange: (_) => setLocal(() {}),
+        onTap: onTap,
+        child: Builder(builder: (innerCtx) {
+          final focused = Focus.of(innerCtx).hasFocus;
+          final isBright = selected || focused;
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 110),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected ? Colors.white : (focused ? Colors.white.withValues(alpha: 0.22) : const Color(0xAA161B28)),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: focused ? Colors.white : (selected ? Colors.white : Colors.white12),
+                width: focused ? 2.2 : 1,
+              ),
+              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Icon(icon, size: 17, color: selected ? const Color(0xFF0B0E17) : (isBright ? Colors.white : kTextSoft)),
+              const SizedBox(width: 9),
+              Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                Text(
+                  value,
+                  style: TextStyle(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w800,
+                    color: selected ? const Color(0xFF0B0E17) : Colors.white,
+                  ),
+                ),
+                Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: selected ? const Color(0xFF334155) : kTextMuted,
+                  ),
+                ),
+              ]),
+            ]),
+          );
+        }),
+      );
+    });
+  }
+
+  Widget _cinemaHeroHeader(MediaItem hero, Color accent, List<String> visibleCats, String catPrefix) {
+    final d = _detailCache[hero.key];
+    final rating = (d?.rating.isNotEmpty == true) ? d!.rating : hero.rating;
+    final genres = (d?.genres.isNotEmpty == true) ? d!.genres : hero.cat;
+    final yearMatch = RegExp(r'\b(19\d{2}|20\d{2})\b').firstMatch(hero.name);
+    final yearStr = (d?.releaseDate.isNotEmpty == true)
+        ? d!.releaseDate.split('-').first
+        : (yearMatch?.group(1) ?? '');
+    final duration = d?.duration ?? '';
+    final overview = d?.overview ?? '';
+    final isSeries = hero.kind == 'series';
+
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(22, 14, 22, 10),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(color: const Color(0xFFFACC15), borderRadius: BorderRadius.circular(5)),
+          child: Text(
+            isSeries ? 'DİZİ' : 'FİLM',
+            style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black, letterSpacing: 0.6),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          hero.name,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.6, height: 1.1),
+        ),
+        const SizedBox(height: 6),
+        Wrap(spacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+          if (yearStr.isNotEmpty) Text(yearStr, style: const TextStyle(fontSize: 12.5, color: kTextSoft, fontWeight: FontWeight.w600)),
+          if (yearStr.isNotEmpty && genres.isNotEmpty) const Text('|', style: TextStyle(color: Colors.white24)),
+          if (genres.isNotEmpty) Text(genres, style: const TextStyle(fontSize: 12.5, color: kTextSoft, fontWeight: FontWeight.w600)),
+          if (duration.isNotEmpty) ...[
+            const Text('|', style: TextStyle(color: Colors.white24)),
+            Text(duration, style: const TextStyle(fontSize: 12.5, color: kTextSoft, fontWeight: FontWeight.w600)),
+          ],
+          if (rating.isNotEmpty && rating != '0') ...[
+            const Text('|', style: TextStyle(color: Colors.white24)),
+            Icon(Icons.star_rounded, size: 15, color: accent),
+            Text(rating, style: TextStyle(fontSize: 12.5, color: accent, fontWeight: FontWeight.w800)),
+          ],
+        ]),
+        if (overview.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 680),
+            child: Text(
+              overview,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 12.5, color: Color(0xFFD1D5DB), height: 1.38),
+            ),
+          ),
+        ],
+        const SizedBox(height: 12),
+        Wrap(spacing: 10, runSpacing: 8, children: [
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xCC1E2436),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () => _open(hero),
+            icon: const Icon(Icons.info_outline_rounded, size: 17),
+            label: const Text('Detaylar', style: TextStyle(fontWeight: FontWeight.w700)),
+          ),
+          FilledButton.icon(
+            style: FilledButton.styleFrom(
+              backgroundColor: hero.watch ? accent : const Color(0xCC1E2436),
+              foregroundColor: hero.watch ? Colors.black : Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            ),
+            onPressed: () => _toggleQuickWatch(hero),
+            icon: Icon(hero.watch ? Icons.check_rounded : Icons.add_rounded, size: 18),
+            label: Text(hero.watch ? 'Listemde' : 'Listem', style: const TextStyle(fontWeight: FontWeight.w700)),
+          ),
+        ]),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            _filterTile(
+              icon: Icons.apps_rounded,
+              value: _totalCount > 0 ? '$_totalCount' : 'Tümü',
+              label: widget.kind == 'series' ? 'Tüm Diziler' : 'Tüm Filmler',
+              selected: cat.isEmpty && sort == 'default' && query.isEmpty && _rowMode,
+              onTap: () {
+                cat = '';
+                sort = 'default';
+                query = '';
+                _rowMode = true;
+                _filterChanged();
+              },
+            ),
+            const SizedBox(width: 8),
+            _filterTile(
+              icon: Icons.grid_view_rounded,
+              value: '${visibleCats.length}',
+              label: cat.isEmpty ? 'Kategoriler' : cat,
+              selected: cat.isNotEmpty,
+              onTap: () async {
+                final picked = await _showCategoryPickerDialog(
+                  context,
+                  title: widget.kind == 'series' ? 'Dizi Kategorileri' : 'Film Kategorileri',
+                  cats: visibleCats,
+                  selected: cat,
+                  onManageHidden: cats.isEmpty ? null : () => _showCategoryManagerDialog(context, s, catPrefix, cats),
+                );
+                if (picked != null && mounted) {
+                  cat = picked;
+                  _filterChanged();
+                }
+              },
+            ),
+            const SizedBox(width: 8),
+            _filterTile(
+              icon: Icons.star_rounded,
+              value: 'Puan',
+              label: 'En Yüksek',
+              selected: sort == 'rating',
+              onTap: () {
+                sort = sort == 'rating' ? 'default' : 'rating';
+                _filterChanged();
+              },
+            ),
+            const SizedBox(width: 8),
+            _filterTile(
+              icon: Icons.sort_by_alpha_rounded,
+              value: 'A-Z',
+              label: 'Sırala',
+              selected: sort == 'az',
+              onTap: () {
+                sort = sort == 'az' ? 'default' : 'az';
+                _filterChanged();
+              },
+            ),
+            const SizedBox(width: 8),
+            _filterTile(
+              icon: _rowMode ? Icons.view_carousel_rounded : Icons.apps_outlined,
+              value: _rowMode ? 'Sinema' : 'Izgara',
+              label: 'Görünüm',
+              selected: !_rowMode,
+              onTap: () {
+                _rowMode = !_rowMode;
+                _filterChanged();
+              },
+            ),
+            const SizedBox(width: 8),
+            _filterTile(
+              icon: Icons.search_rounded,
+              value: query.isEmpty ? 'Ara' : query,
+              label: widget.kind == 'series' ? 'Dizi Ara' : 'Film Ara',
+              selected: query.isNotEmpty,
+              onTap: _showSearchDialog,
+            ),
+          ]),
+        ),
+      ]),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
     final catPrefix = widget.kind ?? 'vod';
     final visibleCats = [for (final c in cats) if (!s.hiddenCats.contains('$catPrefix|$c')) c];
     final accent = Theme.of(context).colorScheme.primary;
+    final hero = _focusedItem ?? (_recentItems.isNotEmpty ? _recentItems.first : (items.isNotEmpty ? items.first : null));
+    final heroDetail = hero != null ? _detailCache[hero.key] : null;
+    final heroBg = (heroDetail?.backdropUrl.isNotEmpty == true)
+        ? heroDetail!.backdropUrl
+        : (hero?.poster ?? '');
 
-    return Column(children: [
-      if (s.vodStatus.isNotEmpty)
-        Padding(padding: const EdgeInsets.only(top: 8), child: Text(s.vodStatus, style: Theme.of(context).textTheme.bodySmall)),
-      if (!widget.watchOnly) ...[
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 6),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(children: [
-              SizedBox(
-                width: 240,
-                child: TextField(
-                  decoration: searchDecoration(widget.kind == 'series' ? 'Dizi ara…' : 'Film ara…'),
-                  onChanged: (v) {
-                    deb?.cancel();
-                    deb = Timer(const Duration(milliseconds: 250), () {
-                      query = v;
-                      _filterChanged();
-                    });
-                  },
+    return Stack(fit: StackFit.expand, children: [
+      if (heroBg.isNotEmpty && !widget.watchOnly)
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: 360,
+          child: Stack(fit: StackFit.expand, children: [
+            Opacity(
+              opacity: 0.48,
+              child: Image.network(
+                heroBg,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                cacheWidth: 960,
+                filterQuality: FilterQuality.low,
+                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+              ),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [
+                    Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.94),
+                    Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.55),
+                    Colors.transparent,
+                  ],
                 ),
               ),
-              const SizedBox(width: 10),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(
-                  backgroundColor: cat.isNotEmpty ? accent : const Color(0xFFECEFF4),
-                  foregroundColor: cat.isNotEmpty ? Colors.white : const Color(0xFF111827),
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                ),
-                icon: const Icon(Icons.grid_view_rounded, size: 16),
-                label: Text(cat.isEmpty ? 'Kategoriler (${visibleCats.length})' : cat),
-                onPressed: () async {
-                  final picked = await _showCategoryPickerDialog(
-                    context,
-                    title: widget.kind == 'series' ? 'Dizi Kategorileri' : 'Film Kategorileri',
-                    cats: visibleCats,
-                    selected: cat,
-                    onManageHidden: cats.isEmpty ? null : () => _showCategoryManagerDialog(context, s, catPrefix, cats),
-                  );
-                  if (picked != null && mounted) {
-                    cat = picked;
-                    _filterChanged();
-                  }
-                },
-              ),
-              const SizedBox(width: 8),
-              ChoiceChip(
-                avatar: const Icon(Icons.star_rounded, size: 15, color: kGold),
-                label: const Text('En yüksek puanlılar'),
-                selected: sort == 'rating',
-                onSelected: (_) {
-                  sort = sort == 'rating' ? 'default' : 'rating';
-                  _filterChanged();
-                },
-              ),
-              const SizedBox(width: 6),
-              ChoiceChip(
-                avatar: const Icon(Icons.sort_by_alpha_rounded, size: 15),
-                label: const Text('A-Z'),
-                selected: sort == 'az',
-                onSelected: (_) {
-                  sort = sort == 'az' ? 'default' : 'az';
-                  _filterChanged();
-                },
-              ),
-              const SizedBox(width: 6),
-              ChoiceChip(
-                avatar: Icon(_rowMode ? Icons.view_carousel_rounded : Icons.grid_view_rounded, size: 15),
-                label: Text(_rowMode ? 'Yatay Satır' : 'Izgara'),
-                selected: _rowMode && cat.isEmpty && sort == 'default',
-                onSelected: (_) {
-                  _rowMode = !_rowMode;
-                  _filterChanged();
-                },
-              ),
-              if (s.mergeVodSources) ...[
-                const SizedBox(width: 8),
-                TagPill('Birleşik Arşiv', color: accent.withValues(alpha: 0.16), textColor: accent),
-              ],
-            ]),
-          ),
-        ),
-        if (visibleCats.isNotEmpty && !_showRows)
-          SizedBox(
-            height: 44,
-            child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12), children: [
-              for (final c in ['', ...visibleCats])
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
-                  child: ChoiceChip(
-                    label: Text(c.isEmpty ? 'Tümü' : c),
-                    selected: cat == c,
-                    onSelected: (_) {
-                      cat = c;
-                      _filterChanged();
-                    },
-                  ),
-                ),
-            ]),
-          ),
-      ],
-      if (_showRows && (_focusedItem != null || _recentItems.isNotEmpty))
-        _livePreviewBanner(_focusedItem ?? _recentItems.first, accent),
-      Expanded(
-        child: _showRows
-            ? _buildNetflixRows(accent)
-            : (items.isEmpty && !busy
-                ? Center(
-                    child: Padding(
-                      padding: const EdgeInsets.all(24),
-                      child: Text(widget.watchOnly
-                          ? 'İzleme listeniz boş. Bir filmde OK tuşuna uzun basarak ekleyebilirsiniz.'
-                          : 'Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
-                    ),
-                  )
-                : LayoutBuilder(builder: (_, c) {
-                    final cols = c.maxWidth >= 900 ? s.gridColumns : (c.maxWidth >= 560 ? 4 : 3);
-                    return GridView.builder(
-                      controller: scroll,
-                      padding: const EdgeInsets.all(14),
-                      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: cols,
-                        childAspectRatio: 0.56,
-                        crossAxisSpacing: 12,
-                        mainAxisSpacing: 14,
-                      ),
-                      itemCount: items.length,
-                      itemBuilder: (_, i) => _tile(items[i]),
-                    );
-                  })),
-      ),
-    ]);
-  }
-
-  Widget _livePreviewBanner(MediaItem it, Color accent) {
-    return Container(
-      margin: const EdgeInsets.fromLTRB(16, 2, 16, 6),
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [accent.withValues(alpha: 0.16), kPanel],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: accent.withValues(alpha: 0.35)),
-      ),
-      child: Row(children: [
-        Expanded(
-          child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Row(children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(5)),
-                child: Text(
-                  it.kind == 'series' ? 'DİZİ' : 'FİLM',
-                  style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w900, color: Colors.black),
+            ),
+            Container(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Colors.transparent,
+                    Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.55),
+                    Theme.of(context).scaffoldBackgroundColor,
+                  ],
+                  stops: const [0.0, 0.65, 1.0],
                 ),
               ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  it.name,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-                ),
-              ),
-            ]),
-            const SizedBox(height: 4),
-            Row(children: [
-              if (it.cat.isNotEmpty) ...[
-                Text(it.cat, style: const TextStyle(fontSize: 12, color: kTextSoft, fontWeight: FontWeight.w600)),
-                const Text('  ·  ', style: TextStyle(color: kTextMuted)),
-              ],
-              if (it.rating.isNotEmpty && it.rating != '0') ...[
-                const Icon(Icons.star_rounded, size: 14, color: kGold),
-                const SizedBox(width: 3),
-                Text(it.rating, style: const TextStyle(fontSize: 12, color: kGold, fontWeight: FontWeight.w700)),
-                const Text('  ·  ', style: TextStyle(color: kTextMuted)),
-              ],
-              const Expanded(
-                child: Text(
-                  'OK: Detay & İzle  ·  OK Uzun Bas: Favori / Listeme Ekle',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 11.5, color: kTextMuted),
-                ),
-              ),
-            ]),
+            ),
           ]),
         ),
+      Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        if (s.vodStatus.isNotEmpty)
+          Padding(padding: const EdgeInsets.only(top: 6, left: 22), child: Text(s.vodStatus, style: Theme.of(context).textTheme.bodySmall)),
+        if (!widget.watchOnly && hero != null)
+          _cinemaHeroHeader(hero, accent, visibleCats, catPrefix),
+        Expanded(
+          child: _showRows
+              ? _buildNetflixRows(accent)
+              : (items.isEmpty && !busy
+                  ? Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Text(widget.watchOnly
+                            ? 'İzleme listeniz boş. Bir filmde OK tuşuna uzun basarak ekleyebilirsiniz.'
+                            : 'Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
+                      ),
+                    )
+                  : LayoutBuilder(builder: (_, c) {
+                      final cols = c.maxWidth >= 900 ? s.gridColumns : (c.maxWidth >= 560 ? 4 : 3);
+                      return GridView.builder(
+                        controller: scroll,
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: cols,
+                          childAspectRatio: 0.56,
+                          crossAxisSpacing: 14,
+                          mainAxisSpacing: 14,
+                        ),
+                        itemCount: items.length,
+                        itemBuilder: (_, i) => _tile(items[i]),
+                      );
+                    })),
+        ),
       ]),
-    );
+    ]);
   }
 
   Widget _buildNetflixRows(Color accent) {
