@@ -38,7 +38,8 @@ http://stream.example.com/live/1.m3u8
 #EXTINF:-1 group-title="Spor",Spor Arena 4K
 http://stream.example.com/live/2.ts
 ''';
-      final list = parseM3u(sample, 'src1');
+      final res = parseM3u(sample);
+      final list = res.channels;
       expect(list.length, 2);
       expect(list[0].name, 'Anadolu TV HD');
       expect(list[0].group, 'Ulusal');
