@@ -483,10 +483,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 
   Widget _posterRail(List<MediaItem> list) => SizedBox(
-        height: 222,
+        height: 248,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
           itemCount: list.length,
           separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (_, i) {

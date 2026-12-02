@@ -217,8 +217,9 @@ class SportsHubView extends StatefulWidget {
 
 class _SportsHubViewState extends State<SportsHubView> {
   List<SportsMatch> _matches = const [];
+  List<Channel> _sportChannels = const [];
   bool _loading = true;
-  bool _liveOnly = false;
+  String _viewTab = 'overview'; // 'overview' | 'live' | 'fixtures' | 'leagues' | 'channels'
   String _selectedLeague = 'all';
   Timer? _timer;
 
@@ -238,9 +239,19 @@ class _SportsHubViewState extends State<SportsHubView> {
   Future<void> _load({bool force = false}) async {
     if (mounted && _matches.isEmpty) setState(() => _loading = true);
     final list = await SportsService.fetchMatches(force: force);
+    final s = widget.state;
+    final src = s.active?.id ?? '*';
+    final chans = await Db.searchSportsChannels(
+      src: src,
+      profile: s.profile.id,
+      keywords: const [],
+      kids: s.profile.kids,
+      limit: 60,
+    );
     if (!mounted) return;
     setState(() {
       _matches = list;
+      _sportChannels = chans;
       _loading = false;
     });
   }
@@ -327,171 +338,401 @@ class _SportsHubViewState extends State<SportsHubView> {
 
   @override
   Widget build(BuildContext context) {
+    final s = widget.state;
     final accent = Theme.of(context).colorScheme.primary;
     final byLeague = _selectedLeague == 'all'
         ? _matches
         : [for (final m in _matches) if (m.leagueId == _selectedLeague) m];
     final liveMatches = [for (final m in byLeague) if (m.isLive) m];
-    final filtered = _liveOnly ? liveMatches : byLeague;
-    final fixtureList = _liveOnly ? liveMatches : [for (final m in byLeague) if (!m.isLive) m];
+    final upcomingMatches = [for (final m in byLeague) if (!m.isLive && !m.isFinished) m];
+    final finishedMatches = [for (final m in byLeague) if (m.isFinished) m];
     final totalLiveCount = _matches.where((m) => m.isLive).length;
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
-        child: Row(children: [
-          Icon(Icons.sports_soccer_rounded, color: accent, size: 22),
-          const SizedBox(width: 8),
-          const Expanded(
-            child: Text('Spor Merkezi & Canlı Skorlar',
-                maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
-          ),
-          if (totalLiveCount > 0) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-              decoration: BoxDecoration(
-                color: kLive.withValues(alpha: 0.16),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(color: kLive.withValues(alpha: 0.5)),
+        padding: const EdgeInsets.fromLTRB(18, 12, 18, 8),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            FilterChip(
+              avatar: Icon(Icons.sensors_rounded, size: 15, color: s.showSportsOverlay ? Colors.black : accent),
+              label: Text(
+                'Skor katmanı',
+                style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: s.showSportsOverlay ? Colors.black : kText),
               ),
-              child: Text('● $totalLiveCount CANLI', style: const TextStyle(color: kLive, fontSize: 11, fontWeight: FontWeight.w700)),
+              selected: s.showSportsOverlay,
+              selectedColor: accent,
+              showCheckmark: false,
+              visualDensity: VisualDensity.compact,
+              onSelected: (v) {
+                s.setShowSportsOverlay(v);
+                setState(() {});
+              },
             ),
             const SizedBox(width: 8),
-          ],
-          FilterChip(
-            label: Text('Sadece Canlı', style: TextStyle(fontSize: 11.5, color: _liveOnly ? Colors.white : kLive, fontWeight: FontWeight.w700)),
-            selected: _liveOnly,
-            selectedColor: kLive,
-            checkmarkColor: Colors.white,
-            visualDensity: VisualDensity.compact,
-            onSelected: (v) => setState(() => _liveOnly = v),
-          ),
-          const SizedBox(width: 6),
-          OutlinedButton.icon(
-            style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
-            onPressed: () => _load(force: true),
-            icon: const Icon(Icons.refresh_rounded, size: 15),
-            label: const Text('Yenile', style: TextStyle(fontSize: 12)),
-          ),
-        ]),
-      ),
-      SizedBox(
-        height: 40,
-        child: ListView(
-          scrollDirection: Axis.horizontal,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          children: [
-            Padding(
-              padding: const EdgeInsets.only(right: 6),
-              child: ChoiceChip(
-                visualDensity: VisualDensity.compact,
-                label: const Text('Tümü', style: TextStyle(fontSize: 12)),
-                selected: _selectedLeague == 'all',
-                onSelected: (_) => setState(() => _selectedLeague = 'all'),
-              ),
-            ),
-            for (final lg in SportsService.leagues)
+            for (final t in [
+              ('overview', 'Genel bakış'),
+              ('live', totalLiveCount > 0 ? 'Canlı ($totalLiveCount)' : 'Canlı'),
+              ('fixtures', 'Fikstür'),
+              ('leagues', 'Ligler'),
+              ('channels', 'Kanallar (${_sportChannels.length})'),
+            ])
               Padding(
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
                   visualDensity: VisualDensity.compact,
-                  label: Text(lg.name, style: const TextStyle(fontSize: 12)),
-                  selected: _selectedLeague == lg.id,
-                  onSelected: (_) => setState(() => _selectedLeague = lg.id),
+                  selectedColor: Colors.white,
+                  label: Text(
+                    t.$2,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _viewTab == t.$1 ? const Color(0xFF0B0E17) : kText,
+                    ),
+                  ),
+                  selected: _viewTab == t.$1,
+                  onSelected: (_) => setState(() => _viewTab = t.$1),
                 ),
               ),
-          ],
+            const SizedBox(width: 6),
+            OutlinedButton.icon(
+              style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
+              onPressed: () => _load(force: true),
+              icon: const Icon(Icons.refresh_rounded, size: 15),
+              label: const Text('Yenile', style: TextStyle(fontSize: 12)),
+            ),
+          ]),
         ),
       ),
-      const SizedBox(height: 6),
+      if (_viewTab == 'leagues' || _selectedLeague != 'all')
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              Padding(
+                padding: const EdgeInsets.only(right: 6),
+                child: ChoiceChip(
+                  visualDensity: VisualDensity.compact,
+                  label: const Text('Tümü', style: TextStyle(fontSize: 11.5)),
+                  selected: _selectedLeague == 'all',
+                  onSelected: (_) => setState(() => _selectedLeague = 'all'),
+                ),
+              ),
+              for (final lg in SportsService.leagues)
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(lg.name, style: const TextStyle(fontSize: 11.5)),
+                    selected: _selectedLeague == lg.id,
+                    onSelected: (_) => setState(() => _selectedLeague = lg.id),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      const SizedBox(height: 4),
       Expanded(
         child: _loading
             ? const Center(child: CircularProgressIndicator())
-            : filtered.isEmpty
-                ? Center(
-                    child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Icon(Icons.sports_outlined, size: 42, color: kTextMuted),
-                      const SizedBox(height: 8),
-                      Text(
-                        _liveOnly ? 'Şu anda canlı oynanan karşılaşma yok.' : 'Bugün bu ligde planlı karşılaşma bulunamadı.',
-                        style: const TextStyle(color: kTextMuted),
+            : _viewTab == 'channels'
+                ? _buildChannelsGrid(accent)
+                : _viewTab == 'overview'
+                    ? _buildOverview(accent, liveMatches, upcomingMatches, finishedMatches)
+                    : _buildGridView(
+                        accent,
+                        _viewTab == 'live'
+                            ? liveMatches
+                            : (_viewTab == 'fixtures' ? upcomingMatches : byLeague),
                       ),
-                      const SizedBox(height: 10),
-                      if (_liveOnly)
-                        FilledButton(onPressed: () => setState(() => _liveOnly = false), child: const Text('Tüm Maçları Göster'))
-                      else
-                        FilledButton.icon(
-                          onPressed: () => _load(force: true),
-                          icon: const Icon(Icons.refresh_rounded, size: 16),
-                          label: const Text('Tekrar Kontrol Et'),
-                        ),
-                    ]),
-                  )
-                : LayoutBuilder(builder: (_, c) {
-                    final cols = c.maxWidth >= 920
-                        ? 4
-                        : (c.maxWidth >= 640 ? 3 : (c.maxWidth >= 420 ? 2 : 1));
-                    final gridItems = (!_liveOnly && liveMatches.isNotEmpty) ? fixtureList : filtered;
-                    return CustomScrollView(
-                      slivers: [
-                        if (liveMatches.isNotEmpty) ...[
-                          const SliverToBoxAdapter(
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(18, 4, 18, 6),
-                              child: Row(children: [
-                                Icon(Icons.circle, size: 8, color: kLive),
-                                SizedBox(width: 6),
-                                Text(
-                                  'CANLI SKORLAR  ·  45 sn otomatik güncellenir',
-                                  style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kLive, letterSpacing: 0.4),
-                                ),
-                              ]),
-                            ),
-                          ),
-                          SliverToBoxAdapter(
-                            child: SizedBox(
-                              height: 88,
-                              child: ListView.separated(
-                                scrollDirection: Axis.horizontal,
-                                padding: const EdgeInsets.symmetric(horizontal: 18),
-                                itemCount: liveMatches.length,
-                                separatorBuilder: (_, __) => const SizedBox(width: 10),
-                                itemBuilder: (_, i) => _liveScoreCard(liveMatches[i], accent),
-                              ),
-                            ),
-                          ),
-                        ],
-                        if (gridItems.isNotEmpty) ...[
-                          SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.fromLTRB(18, 12, 18, 6),
-                              child: Text(
-                                _liveOnly ? 'CANLI KARŞILAŞMALAR' : 'GÜNÜN MAÇLARI & FİKSTÜR',
-                                style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kTextMuted, letterSpacing: 0.5),
-                              ),
-                            ),
-                          ),
-                          SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(18, 0, 18, 20),
-                            sliver: SliverGrid(
-                              delegate: SliverChildBuilderDelegate(
-                                (_, i) => _matchCard(gridItems[i], accent),
-                                childCount: gridItems.length,
-                              ),
-                              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: cols,
-                                mainAxisSpacing: 10,
-                                crossAxisSpacing: 10,
-                                mainAxisExtent: 96,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    );
-                  }),
       ),
     ]);
+  }
+
+  Widget _buildOverview(
+    Color accent,
+    List<SportsMatch> liveMatches,
+    List<SportsMatch> upcomingMatches,
+    List<SportsMatch> finishedMatches,
+  ) {
+    final hero = liveMatches.isNotEmpty
+        ? liveMatches.first
+        : (upcomingMatches.isNotEmpty ? upcomingMatches.first : (finishedMatches.isNotEmpty ? finishedMatches.first : null));
+    if (hero == null) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.sports_outlined, size: 42, color: kTextMuted),
+          const SizedBox(height: 8),
+          const Text('Bugün planlı karşılaşma bulunamadı.', style: TextStyle(color: kTextMuted)),
+          const SizedBox(height: 10),
+          FilledButton.icon(onPressed: () => _load(force: true), icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('Yenile')),
+        ]),
+      );
+    }
+    return ListView(
+      padding: const EdgeInsets.fromLTRB(18, 4, 18, 22),
+      children: [
+        _heroMatchCard(hero, accent),
+        if (liveMatches.length > 1) ...[
+          const SizedBox(height: 14),
+          _sectionHeader('CANLI SKORLAR', actionLabel: 'Tüm Canlılar', accent: kLive, onAction: () => setState(() => _viewTab = 'live')),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 92,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: liveMatches.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => _liveScoreCard(liveMatches[i], accent),
+            ),
+          ),
+        ],
+        if (upcomingMatches.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _sectionHeader('Yakında', actionLabel: 'Fikstür', accent: accent, onAction: () => setState(() => _viewTab = 'fixtures')),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 100,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: upcomingMatches.take(12).length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => SizedBox(width: 268, child: _matchCard(upcomingMatches[i], accent)),
+            ),
+          ),
+        ],
+        if (finishedMatches.isNotEmpty) ...[
+          const SizedBox(height: 14),
+          _sectionHeader('Bugünün sonuçları', accent: kTextSoft),
+          const SizedBox(height: 6),
+          SizedBox(
+            height: 100,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: finishedMatches.take(12).length,
+              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              itemBuilder: (_, i) => SizedBox(width: 268, child: _matchCard(finishedMatches[i], accent)),
+            ),
+          ),
+        ],
+        const SizedBox(height: 14),
+        _sectionHeader('Popüler ligler', actionLabel: 'Tüm ligler', accent: accent, onAction: () => setState(() => _viewTab = 'leagues')),
+        const SizedBox(height: 6),
+        SizedBox(
+          height: 54,
+          child: ListView.separated(
+            scrollDirection: Axis.horizontal,
+            itemCount: SportsService.leagues.length,
+            separatorBuilder: (_, __) => const SizedBox(width: 10),
+            itemBuilder: (_, i) {
+              final lg = SportsService.leagues[i];
+              return ActionChip(
+                avatar: Icon(Icons.emoji_events_rounded, size: 16, color: accent),
+                label: Text(lg.name, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                onPressed: () => setState(() {
+                  _selectedLeague = lg.id;
+                  _viewTab = 'leagues';
+                }),
+              );
+            },
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _sectionHeader(String title, {String? actionLabel, required Color accent, VoidCallback? onAction}) {
+    return Row(children: [
+      Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: accent == kLive ? kLive : kText)),
+      const Spacer(),
+      if (actionLabel != null && onAction != null)
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4)),
+          onPressed: onAction,
+          icon: const Icon(Icons.chevron_right_rounded, size: 15),
+          label: Text(actionLabel, style: const TextStyle(fontSize: 11.5)),
+        ),
+    ]);
+  }
+
+  Widget _heroMatchCard(SportsMatch m, Color accent) {
+    return StatefulBuilder(builder: (ctx, setLocal) {
+      return InkWell(
+        borderRadius: BorderRadius.circular(16),
+        onFocusChange: (_) => setLocal(() {}),
+        onTap: () => _findBroadcast(m),
+        child: Builder(builder: (innerCtx) {
+          final focused = Focus.of(innerCtx).hasFocus;
+          return Container(
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [accent.withValues(alpha: 0.78), accent.withValues(alpha: 0.35), const Color(0xFF10242A)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: focused ? Colors.white : accent.withValues(alpha: 0.75), width: focused ? 2.6 : 1.4),
+              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 16)] : null,
+            ),
+            child: Column(children: [
+              Text(
+                '${m.leagueName}  ·  ${m.isLive ? 'CANLI ${m.statusText}' : m.statusText}',
+                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
+              ),
+              const SizedBox(height: 12),
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    m.home,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white),
+                  ),
+                ),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: const Color(0xCC0B0E17),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Column(children: [
+                    if (m.isLive)
+                      Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                        margin: const EdgeInsets.only(bottom: 4),
+                        decoration: BoxDecoration(color: kLive, borderRadius: BorderRadius.circular(6)),
+                        child: Text('● CANLI ${m.statusText}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                      ),
+                    Text(
+                      m.away.isEmpty ? m.statusText : ((m.isLive || m.isFinished) ? '${m.homeScore}  -  ${m.awayScore}' : m.statusText),
+                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: m.isLive ? accent : Colors.white),
+                    ),
+                  ]),
+                ),
+                Expanded(
+                  child: Text(
+                    m.away.isEmpty ? m.leagueName : m.away,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white),
+                  ),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              FilledButton.icon(
+                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0B0E17)),
+                onPressed: () => _findBroadcast(m),
+                icon: const Icon(Icons.live_tv_rounded, size: 16),
+                label: const Text('Yayını Bul & İzle', style: TextStyle(fontWeight: FontWeight.w800)),
+              ),
+            ]),
+          );
+        }),
+      );
+    });
+  }
+
+  Widget _buildGridView(Color accent, List<SportsMatch> list) {
+    if (list.isEmpty) {
+      return Center(
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          const Icon(Icons.sports_outlined, size: 42, color: kTextMuted),
+          const SizedBox(height: 8),
+          const Text('Bu görünümde karşılaşma bulunamadı.', style: TextStyle(color: kTextMuted)),
+        ]),
+      );
+    }
+    return LayoutBuilder(builder: (_, c) {
+      final cols = c.maxWidth >= 920 ? 4 : (c.maxWidth >= 640 ? 3 : (c.maxWidth >= 420 ? 2 : 1));
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          mainAxisExtent: 96,
+        ),
+        itemCount: list.length,
+        itemBuilder: (_, i) => _matchCard(list[i], accent),
+      );
+    });
+  }
+
+  Widget _buildChannelsGrid(Color accent) {
+    final s = widget.state;
+    if (_sportChannels.isEmpty) {
+      return const Center(child: Text('Listenizde spor kanalı bulunamadı.', style: TextStyle(color: kTextMuted)));
+    }
+    return LayoutBuilder(builder: (_, c) {
+      final cols = c.maxWidth >= 920 ? 4 : (c.maxWidth >= 600 ? 3 : 2);
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisSpacing: 10,
+          crossAxisSpacing: 10,
+          mainAxisExtent: 72,
+        ),
+        itemCount: _sportChannels.length,
+        itemBuilder: (_, i) {
+          final ch = _sportChannels[i];
+          return StatefulBuilder(builder: (ctx, setLocal) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onFocusChange: (_) => setLocal(() {}),
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => PlayerScreen(
+                    s,
+                    PlayItem(
+                      title: ch.displayName,
+                      url: ch.url,
+                      isLive: true,
+                      key: ch.url,
+                      kind: 'live',
+                      poster: ch.logo,
+                      variants: ch.variants,
+                      zapList: _sportChannels,
+                      zapIndex: i,
+                    ),
+                  ),
+                ),
+              ),
+              child: Builder(builder: (innerCtx) {
+                final focused = Focus.of(innerCtx).hasFocus;
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                  decoration: BoxDecoration(
+                    color: focused ? accent.withValues(alpha: 0.22) : kSurface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: focused ? Colors.white : kBorder, width: focused ? 2.4 : 1),
+                    boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.live_tv_rounded, color: accent, size: 20),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(mainAxisAlignment: MainAxisAlignment.center, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                        Text(ch.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                        if (ch.group.isNotEmpty)
+                          Text(ch.group, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10.5, color: kTextMuted)),
+                      ]),
+                    ),
+                  ]),
+                );
+              }),
+            );
+          });
+        },
+      );
+    });
   }
 
   Widget _liveScoreCard(SportsMatch m, Color accent) {

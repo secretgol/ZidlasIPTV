@@ -78,16 +78,30 @@ const kAppThemes = <AppThemeSpec>[
   ),
 ];
 
+const kCustomAccentSwatches = <(String, int)>[
+  ('Tema Varsayılanı', 0),
+  ('Zümrüt Yeşil', 0xFF10B981),
+  ('Parlak Cyan', 0xFF22D3EE),
+  ('Altın Sarısı', 0xFFF59E0B),
+  ('Sinema Kırmızısı', 0xFFEF4444),
+  ('Ametist Mor', 0xFFA855F7),
+  ('Kobalt Mavi', 0xFF3B82F6),
+  ('Turuncu', 0xFFF97316),
+  ('Fuşya Pembe', 0xFFEC4899),
+];
+
 AppThemeSpec themeSpecById(String id) =>
     kAppThemes.where((t) => t.id == id).firstOrNull ?? kAppThemes.first;
 
-ThemeData buildTheme([String themeId = 'emerald_night']) {
+ThemeData buildTheme([String themeId = 'emerald_night', int customAccentHex = 0]) {
   final spec = themeSpecById(themeId);
   final bg = spec.bg;
   final panel = spec.panel;
   final s2 = spec.surface2;
-  final accent = spec.accent;
-  final onAccent = spec.onAccent;
+  final accent = customAccentHex != 0 ? Color(customAccentHex) : spec.accent;
+  final onAccent = customAccentHex != 0
+      ? (accent.computeLuminance() > 0.45 ? const Color(0xFF061310) : Colors.white)
+      : spec.onAccent;
 
   final scheme = ColorScheme.fromSeed(
     seedColor: accent,
@@ -102,6 +116,13 @@ ThemeData buildTheme([String themeId = 'emerald_night']) {
     error: kLive,
   );
 
+  final focusSide = WidgetStateProperty.resolveWith<BorderSide?>((states) {
+    if (states.contains(WidgetState.focused)) {
+      return const BorderSide(color: Colors.white, width: 2.2);
+    }
+    return null;
+  });
+
   return ThemeData(
     useMaterial3: true,
     brightness: Brightness.dark,
@@ -109,9 +130,32 @@ ThemeData buildTheme([String themeId = 'emerald_night']) {
     scaffoldBackgroundColor: bg,
     canvasColor: panel,
     dividerColor: kBorderSoft,
-    focusColor: accent.withValues(alpha: 0.24),
-    hoverColor: accent.withValues(alpha: 0.10),
-    highlightColor: accent.withValues(alpha: 0.16),
+    focusColor: accent.withValues(alpha: 0.34),
+    hoverColor: accent.withValues(alpha: 0.14),
+    highlightColor: accent.withValues(alpha: 0.22),
+    filledButtonTheme: FilledButtonThemeData(
+      style: ButtonStyle(side: focusSide),
+    ),
+    outlinedButtonTheme: OutlinedButtonThemeData(
+      style: ButtonStyle(
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.focused)) return const BorderSide(color: Colors.white, width: 2.2);
+          return const BorderSide(color: kBorder, width: 1);
+        }),
+      ),
+    ),
+    textButtonTheme: TextButtonThemeData(
+      style: ButtonStyle(side: focusSide),
+    ),
+    iconButtonTheme: IconButtonThemeData(
+      style: ButtonStyle(side: focusSide),
+    ),
+    chipTheme: ChipThemeData(
+      backgroundColor: s2,
+      selectedColor: accent.withValues(alpha: 0.26),
+      side: const BorderSide(color: kBorder),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+    ),
     listTileTheme: ListTileThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
       selectedTileColor: accent.withValues(alpha: 0.16),

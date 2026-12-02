@@ -33,7 +33,7 @@ void main() async {
     builder: (_, __) => MaterialApp(
       title: 'Zıdlas IPTV',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(state.themeId),
+      theme: buildTheme(state.themeId, state.customAccentHex),
       // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
       shortcuts: <ShortcutActivator, Intent>{
         ...WidgetsApp.defaultShortcuts,
@@ -55,6 +55,7 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
+  bool _sidebarHasFocus = false;
   DateTime? _lastBackPress;
 
   static const _desktopNav = [
@@ -65,6 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
     (Icons.calendar_view_day_rounded, 'guide', 3),
     (Icons.movie_outlined, 'movies', 4),
     (Icons.tv_outlined, 'series', 5),
+    (Icons.favorite_rounded, 'favorites', 9),
     (Icons.video_library_outlined, 'library', 6),
     (Icons.settings_outlined, 'settings', 7),
   ];
@@ -112,69 +114,121 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _desktopSidebar(AppState s) {
     final accent = Theme.of(context).colorScheme.primary;
     final panelBg = Theme.of(context).colorScheme.surface;
-    return Container(
-      width: 60,
-      decoration: BoxDecoration(
-        color: panelBg,
-        border: const Border(right: BorderSide(color: kBorder)),
-      ),
-      child: Column(children: [
-        const SizedBox(height: 14),
-        Tooltip(
-          message: 'Zıdlas IPTV',
-          child: Container(
-            width: 34,
-            height: 34,
-            decoration: BoxDecoration(
-              gradient: LinearGradient(colors: [accent, const Color(0xFF22D3EE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+    final expanded = s.sidebarMode == 'labels' || (s.sidebarMode == 'auto' && _sidebarHasFocus);
+    final isRight = s.sidebarSide == 'right';
+    return Focus(
+      canRequestFocus: false,
+      onFocusChange: (has) {
+        if (_sidebarHasFocus != has) setState(() => _sidebarHasFocus = has);
+      },
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        width: expanded ? 186 : 60,
+        decoration: BoxDecoration(
+          color: panelBg,
+          border: Border(
+            right: isRight ? BorderSide.none : const BorderSide(color: kBorder),
+            left: isRight ? const BorderSide(color: kBorder) : BorderSide.none,
           ),
         ),
-        const SizedBox(height: 14),
-        Expanded(
-          child: ListView(
-            padding: const EdgeInsets.symmetric(horizontal: 8),
-            children: [
-              for (var i = 0; i < _desktopNav.length; i++)
-                _navTile(_desktopNav[i].$3, _desktopNav[i].$1, AppL10n.t(s.appLang, _desktopNav[i].$2), order: i),
-              const Divider(height: 16),
-              Tooltip(
-                message: AppL10n.t(s.appLang, 'multiview'),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(12),
-                  focusColor: accent.withValues(alpha: 0.24),
-                  onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(vertical: 9),
-                    child: Icon(Icons.grid_view_rounded, size: 21, color: kGold),
-                  ),
+        child: Column(children: [
+          const SizedBox(height: 12),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 12),
+            child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(colors: [accent, const Color(0xFF22D3EE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
+                  borderRadius: BorderRadius.circular(10),
                 ),
+                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
               ),
-            ],
+              if (expanded) ...[
+                const SizedBox(width: 10),
+                const Expanded(
+                  child: Text('Zıdlas IPTV', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                ),
+              ],
+            ]),
           ),
-        ),
-        const Divider(height: 1),
-        Tooltip(
-          message: s.profile.name,
-          child: InkWell(
-            onTap: () => setState(() => tab = 7),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              child: CircleAvatar(
-                radius: 15,
-                backgroundColor: accent.withValues(alpha: 0.18),
-                child: Icon(s.profile.kids ? Icons.child_care : Icons.person, size: 17, color: accent),
+          const SizedBox(height: 12),
+          Expanded(
+            child: ListView(
+              padding: const EdgeInsets.symmetric(horizontal: 8),
+              children: [
+                for (var i = 0; i < _desktopNav.length; i++)
+                  _navTile(_desktopNav[i].$3, _desktopNav[i].$1, AppL10n.t(s.appLang, _desktopNav[i].$2), order: i, expanded: expanded),
+                const Divider(height: 16),
+                Tooltip(
+                  message: AppL10n.t(s.appLang, 'multiview'),
+                  child: StatefulBuilder(builder: (ctx, setLocal) {
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(12),
+                      focusColor: accent.withValues(alpha: 0.34),
+                      onFocusChange: (_) => setLocal(() {}),
+                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
+                      child: Builder(builder: (innerCtx) {
+                        final focused = Focus.of(innerCtx).hasFocus;
+                        return Container(
+                          height: 40,
+                          padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
+                          alignment: expanded ? Alignment.centerLeft : Alignment.center,
+                          decoration: BoxDecoration(
+                            color: focused ? accent.withValues(alpha: 0.32) : Colors.transparent,
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(color: focused ? Colors.white : Colors.transparent, width: focused ? 2.2 : 1),
+                            boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
+                          ),
+                          child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+                            const Icon(Icons.grid_view_rounded, size: 20, color: kGold),
+                            if (expanded) ...[
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(AppL10n.t(s.appLang, 'multiview'),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: kGold)),
+                              ),
+                            ],
+                          ]),
+                        );
+                      }),
+                    );
+                  }),
+                ),
+              ],
+            ),
+          ),
+          const Divider(height: 1),
+          Tooltip(
+            message: s.profile.name,
+            child: InkWell(
+              onTap: () => setState(() => tab = 7),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+                child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+                  CircleAvatar(
+                    radius: 14,
+                    backgroundColor: accent.withValues(alpha: 0.2),
+                    child: Icon(s.profile.kids ? Icons.child_care : Icons.person, size: 16, color: accent),
+                  ),
+                  if (expanded) ...[
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(s.profile.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                    ),
+                  ],
+                ]),
               ),
             ),
           ),
-        ),
-      ]),
+        ]),
+      ),
     );
   }
 
-  Widget _navTile(int index, IconData icon, String label, {int order = 0}) {
+  Widget _navTile(int index, IconData icon, String label, {int order = 0, bool expanded = false}) {
     final active = tab == index;
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
@@ -187,31 +241,55 @@ class _HomeScreenState extends State<HomeScreen> {
             return InkWell(
               autofocus: index == 0,
               borderRadius: BorderRadius.circular(12),
-              focusColor: accent.withValues(alpha: 0.26),
+              focusColor: accent.withValues(alpha: 0.34),
               onFocusChange: (_) => setLocal(() {}),
               onTap: () => setState(() => tab = index),
               child: Builder(builder: (innerCtx) {
                 final focused = Focus.of(innerCtx).hasFocus;
-                return Container(
-                  height: 42,
-                  alignment: Alignment.center,
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  height: 40,
+                  padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
+                  alignment: expanded ? Alignment.centerLeft : Alignment.center,
                   decoration: BoxDecoration(
                     color: focused
-                        ? accent.withValues(alpha: 0.26)
+                        ? Colors.white
                         : active
-                            ? accent.withValues(alpha: 0.18)
+                            ? accent.withValues(alpha: 0.22)
                             : Colors.transparent,
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
                       color: focused
                           ? accent
                           : active
-                              ? accent.withValues(alpha: 0.55)
+                              ? accent.withValues(alpha: 0.7)
                               : Colors.transparent,
-                      width: focused ? 2 : 1,
+                      width: focused ? 2.5 : 1,
                     ),
+                    boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 1)] : null,
                   ),
-                  child: Icon(icon, size: 21, color: (active || focused) ? accent : kTextMuted),
+                  child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+                    Icon(
+                      icon,
+                      size: 20,
+                      color: focused ? const Color(0xFF0B0E17) : (active ? accent : kTextMuted),
+                    ),
+                    if (expanded) ...[
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          label,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: (focused || active) ? FontWeight.w800 : FontWeight.w500,
+                            color: focused ? const Color(0xFF0B0E17) : (active ? Colors.white : kTextSoft),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ]),
                 );
               }),
             );
@@ -227,13 +305,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = IndexedStack(index: tab, children: [
       HomeDashboardView(s, onNavigateTab: (i) => setState(() => tab = i)),
       GlobalSearchView(s),
-      ChannelsView(s, mode: ViewMode.live),
+      ChannelsView(s, mode: ViewMode.live, onNavigateTab: (i) => setState(() => tab = i)),
       EpgGridView(s),
       VodView(s, kind: 'movie'),
       VodView(s, kind: 'series'),
       LibraryView(s),
       SettingsView(s),
       SportsHubView(s),
+      ChannelsView(s, mode: ViewMode.favorites, onNavigateTab: (i) => setState(() => tab = i)),
     ]);
 
     return ListenableBuilder(
@@ -338,10 +417,17 @@ class _HomeScreenState extends State<HomeScreen> {
               child: wide
                   ? FocusTraversalGroup(
                       policy: ReadingOrderTraversalPolicy(),
-                      child: Row(children: [
-                        FocusTraversalGroup(child: _desktopSidebar(s)),
-                        Expanded(child: FocusTraversalGroup(child: body)),
-                      ]),
+                      child: Row(
+                        children: s.sidebarSide == 'right'
+                            ? [
+                                Expanded(child: FocusTraversalGroup(child: body)),
+                                FocusTraversalGroup(child: _desktopSidebar(s)),
+                              ]
+                            : [
+                                FocusTraversalGroup(child: _desktopSidebar(s)),
+                                Expanded(child: FocusTraversalGroup(child: body)),
+                              ],
+                      ),
                     )
                   : body,
             ),

@@ -32,6 +32,12 @@ class AppState extends ChangeNotifier {
   String epgRegion = 'tr';
   double playerVolume = 100.0;
   String themeId = 'emerald_night';
+  int customAccentHex = 0;
+  String cardSize = 'normal'; // 'small' | 'normal' | 'large'
+  int gridColumns = 6; // 4 | 5 | 6 | 7
+  String sidebarMode = 'auto'; // 'auto' | 'icons' | 'labels'
+  String sidebarSide = 'left'; // 'left' | 'right'
+  Set<String> watchedKeys = {};
   String appLang = 'tr'; // 'tr' | 'en' | 'de' | 'fr' | 'ar'
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
   String playerEngine = 'exo'; // 'exo' (Android Media3/ExoPlayer) | 'mpv' (libmpv)
@@ -98,6 +104,12 @@ class AppState extends ChangeNotifier {
     playerVolume = (_prefs.getDouble('player_volume') ?? 100.0).clamp(0.0, 100.0);
     themeId = _prefs.getString('theme_id') ?? 'emerald_night';
     if (themeId == 'ipvio') themeId = 'emerald_night';
+    customAccentHex = _prefs.getInt('custom_accent_hex') ?? 0;
+    cardSize = _prefs.getString('card_size') ?? 'normal';
+    gridColumns = (_prefs.getInt('grid_columns') ?? 6).clamp(4, 7);
+    sidebarMode = _prefs.getString('sidebar_mode') ?? 'auto';
+    sidebarSide = _prefs.getString('sidebar_side') ?? 'left';
+    watchedKeys = (_prefs.getStringList('watched_keys') ?? const []).toSet();
     appLang = _prefs.getString('app_lang') ?? 'tr';
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
     playerEngine = _prefs.getString('player_engine') ?? 'exo';
@@ -335,6 +347,62 @@ class AppState extends ChangeNotifier {
   Future<void> setThemeId(String id) async {
     themeId = id;
     await _prefs.setString('theme_id', id);
+    notifyListeners();
+  }
+
+  Future<void> setCustomAccentHex(int hex) async {
+    customAccentHex = hex;
+    await _prefs.setInt('custom_accent_hex', hex);
+    notifyListeners();
+  }
+
+  Future<void> setCardSize(String sz) async {
+    cardSize = sz;
+    await _prefs.setString('card_size', sz);
+    notifyListeners();
+  }
+
+  Future<void> setGridColumns(int cols) async {
+    gridColumns = cols.clamp(4, 7);
+    await _prefs.setInt('grid_columns', gridColumns);
+    notifyListeners();
+  }
+
+  Future<void> setSidebarMode(String mode) async {
+    sidebarMode = mode;
+    await _prefs.setString('sidebar_mode', mode);
+    notifyListeners();
+  }
+
+  Future<void> setSidebarSide(String side) async {
+    sidebarSide = side;
+    await _prefs.setString('sidebar_side', side);
+    notifyListeners();
+  }
+
+  Future<void> toggleWatched(String key) async {
+    if (watchedKeys.contains(key)) {
+      watchedKeys.remove(key);
+    } else {
+      watchedKeys.add(key);
+    }
+    await _prefs.setStringList('watched_keys', watchedKeys.toList());
+    notifyListeners();
+  }
+
+  Future<void> resetAppearanceDefaults() async {
+    themeId = 'emerald_night';
+    customAccentHex = 0;
+    cardSize = 'normal';
+    gridColumns = 6;
+    sidebarMode = 'auto';
+    sidebarSide = 'left';
+    await _prefs.setString('theme_id', themeId);
+    await _prefs.setInt('custom_accent_hex', customAccentHex);
+    await _prefs.setString('card_size', cardSize);
+    await _prefs.setInt('grid_columns', gridColumns);
+    await _prefs.setString('sidebar_mode', sidebarMode);
+    await _prefs.setString('sidebar_side', sidebarSide);
     notifyListeners();
   }
 

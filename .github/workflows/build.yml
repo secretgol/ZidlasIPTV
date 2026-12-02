@@ -62,6 +62,7 @@ jobs:
           perms = [
               '    <uses-permission android:name="android.permission.INTERNET"/>',
               '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>',
+              '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>',
               '    <uses-feature android:name="android.software.leanback" android:required="false"/>',
               '    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>',
           ]
@@ -77,7 +78,70 @@ jobs:
                   '<category android:name="android.intent.category.LAUNCHER"/>\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>',
                   1,
               )
+          if 'androidx.core.content.FileProvider' not in txt:
+              fp_xml = """        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.fileprovider"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data
+                android:name="android.support.FILE_PROVIDER_PATHS"
+                android:resource="@xml/file_paths" />
+        </provider>
+    </application>"""
+              txt = txt.replace("</application>", fp_xml, 1)
           p.write_text(txt, encoding="utf-8")
+
+          xml_dir = Path("android/app/src/main/res/xml")
+          xml_dir.mkdir(parents=True, exist_ok=True)
+          (xml_dir / "file_paths.xml").write_text(
+              '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="apk_cache" path="." />\n    <external-cache-path name="ext_cache" path="." />\n</paths>\n',
+              encoding="utf-8",
+          )
+
+          for kt in Path("android/app/src/main/kotlin").rglob("MainActivity.kt"):
+              kt.write_text(
+                  """package com.openiptv.open_iptv
+
+import android.content.Intent
+import androidx.core.content.FileProvider
+import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import java.io.File
+
+class MainActivity : FlutterActivity() {
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.openiptv.open_iptv/installer")
+            .setMethodCallHandler { call, result ->
+                if (call.method == "installApk") {
+                    val path = call.argument<String>("path")
+                    if (path.isNullOrEmpty()) {
+                        result.error("NO_PATH", "APK path missing", null)
+                        return@setMethodCallHandler
+                    }
+                    try {
+                        val file = File(path)
+                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                        val intent = Intent(Intent.ACTION_VIEW).apply {
+                            setDataAndType(uri, "application/vnd.android.package-archive")
+                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                        }
+                        startActivity(intent)
+                        result.success(true)
+                    } catch (e: Exception) {
+                        result.error("INSTALL_ERR", e.message, null)
+                    }
+                } else {
+                    result.notImplemented()
+                }
+            }
+    }
+}
+""",
+                  encoding="utf-8",
+              )
 
           # Disable AGP lintVitalRelease crash (JavaDocParser NoSuchMethodError)
           for gname in ("android/app/build.gradle.kts", "android/app/build.gradle"):

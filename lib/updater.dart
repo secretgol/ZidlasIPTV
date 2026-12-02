@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
@@ -169,7 +170,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         if (mounted) setState(() => _status = 'Güncelleme başlatılıyor…');
         await Process.start(
           file.path,
-          const ['/SILENT', '/CLOSEAPPLICATIONS', '/RESTARTAPPLICATIONS'],
+          const ['/S'],
           mode: ProcessStartMode.detached,
         );
         exit(0);
@@ -187,7 +188,57 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       return;
     }
 
-    // Android / Android TV / iOS: tarayıcıda doğrudan APK veya Release linkini aç
+    // Android / Android TV / Fire TV: APK'yı uygulama içinde indir ve doğrudan Paket Yükleyiciyi aç (Chrome yok!)
+    if (Platform.isAndroid && info.downloadUrl.toLowerCase().endsWith('.apk')) {
+      setState(() {
+        _downloading = true;
+        _progress = 0;
+        _status = 'Güncelleme indiriliyor…';
+      });
+      final client = http.Client();
+      _client = client;
+      IOSink? sink;
+      try {
+        final dir = await getTemporaryDirectory();
+        final file = File(p.join(dir.path, info.fileName.isNotEmpty ? info.fileName : 'ZidlasIPTV-Android-${info.version}.apk'));
+        final req = http.Request('GET', Uri.parse(info.downloadUrl));
+        req.headers['User-Agent'] = kUa;
+        final resp = await client.send(req);
+        if (resp.statusCode < 200 || resp.statusCode >= 300) {
+          throw Exception('HTTP ${resp.statusCode}');
+        }
+        final total = resp.contentLength ?? 0;
+        var received = 0;
+        sink = file.openWrite();
+        await for (final chunk in resp.stream) {
+          sink.add(chunk);
+          received += chunk.length;
+          if (mounted) {
+            setState(() {
+              _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
+              _status = 'İndiriliyor: ${formatBytes(received)}${total > 0 ? ' / ${formatBytes(total)}' : ''}';
+            });
+          }
+        }
+        await sink.close();
+        sink = null;
+        if (mounted) setState(() => _status = 'Android Paket Yükleyici açılıyor…');
+        const ch = MethodChannel('com.openiptv.open_iptv/installer');
+        await ch.invokeMethod('installApk', {'path': file.path});
+        if (mounted) Navigator.pop(context);
+      } catch (e) {
+        await sink?.close();
+        // Native yükleyici açılamazsa yedek olarak tarayıcıdan indir
+        final target = Uri.parse(info.downloadUrl);
+        await launchUrl(target, mode: LaunchMode.externalApplication);
+        if (mounted) Navigator.pop(context);
+      } finally {
+        client.close();
+      }
+      return;
+    }
+
+    // iOS: Release sayfasını Safari'de aç
     final target = Uri.parse(Platform.isIOS ? info.releasePageUrl : info.downloadUrl);
     await launchUrl(target, mode: LaunchMode.externalApplication);
     if (mounted) Navigator.pop(context);
@@ -230,7 +281,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         FilledButton.icon(
           onPressed: _downloading ? null : _install,
           icon: const Icon(Icons.download_rounded, size: 18),
-          label: Text(Platform.isWindows ? 'İndir ve Güncelle' : 'Güncellemeyi İndir'),
+          label: Text((Platform.isWindows || Platform.isAndroid) ? 'İndir ve Güncelle' : 'Güncellemeyi İndir'),
         ),
       ],
     );

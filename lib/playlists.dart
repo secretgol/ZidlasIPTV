@@ -620,15 +620,24 @@ class SettingsView extends StatelessWidget {
         onTap: onTap,
         child: Builder(builder: (innerCtx) {
           final focused = Focus.of(innerCtx).hasFocus;
-          return Container(
+          return AnimatedContainer(
+            duration: const Duration(milliseconds: 110),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
             decoration: BoxDecoration(
-              color: focused ? accent.withValues(alpha: 0.14) : kSurface,
+              gradient: LinearGradient(
+                colors: [
+                  iconColor.withValues(alpha: focused ? 0.34 : 0.18),
+                  focused ? accent.withValues(alpha: 0.18) : kSurface,
+                ],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              ),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: focused ? accent : kBorder,
-                width: focused ? 2 : 1,
+                color: focused ? Colors.white : iconColor.withValues(alpha: 0.35),
+                width: focused ? 2.5 : 1,
               ),
+              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 12)] : null,
             ),
             child: Row(children: [
               Container(
@@ -830,17 +839,91 @@ class SettingsView extends StatelessWidget {
       builder: (ctx) => ListenableBuilder(
         listenable: s,
         builder: (_, __) => AlertDialog(
-          title: const Text('Uygulama Teması'),
-          content: Wrap(spacing: 8, runSpacing: 8, children: [
-            for (final t in kAppThemes)
-              ChoiceChip(
-                avatar: CircleAvatar(radius: 7, backgroundColor: t.accent),
-                label: Text(t.name),
-                selected: s.themeId == t.id,
-                onSelected: (_) => s.setThemeId(t.id),
-              ),
-          ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+          title: const Text('Görünüm & Tema Özelleştirme'),
+          content: SizedBox(
+            width: 520,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Tema Paleti', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final t in kAppThemes)
+                    ChoiceChip(
+                      avatar: CircleAvatar(radius: 7, backgroundColor: t.accent),
+                      label: Text(t.name),
+                      selected: s.themeId == t.id,
+                      onSelected: (_) => s.setThemeId(t.id),
+                    ),
+                ]),
+                const SizedBox(height: 14),
+                const Text('Özel Vurgu Rengi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final sw in kCustomAccentSwatches)
+                    ChoiceChip(
+                      avatar: sw.$2 == 0
+                          ? const Icon(Icons.auto_awesome_rounded, size: 14)
+                          : CircleAvatar(radius: 7, backgroundColor: Color(sw.$2)),
+                      label: Text(sw.$1, style: const TextStyle(fontSize: 12)),
+                      selected: s.customAccentHex == sw.$2,
+                      onSelected: (_) => s.setCustomAccentHex(sw.$2),
+                    ),
+                ]),
+                const SizedBox(height: 14),
+                const Text('Kart Boyutu (Filmler & Diziler)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final sz in [('small', 'Küçük'), ('normal', 'Normal'), ('large', 'Büyük')])
+                    ChoiceChip(
+                      label: Text(sz.$2),
+                      selected: s.cardSize == sz.$1,
+                      onSelected: (_) => s.setCardSize(sz.$1),
+                    ),
+                ]),
+                const SizedBox(height: 14),
+                const Text('Izgara Sütun Sayısı', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final col in [4, 5, 6, 7])
+                    ChoiceChip(
+                      label: Text('$col Sütun'),
+                      selected: s.gridColumns == col,
+                      onSelected: (_) => s.setGridColumns(col),
+                    ),
+                ]),
+                const SizedBox(height: 14),
+                const Text('Kenar Çubuğu (Menü)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final m in [('auto', 'Otomatik Genişle'), ('icons', 'Sadece İkon'), ('labels', 'Her Zaman Metinli')])
+                    ChoiceChip(
+                      label: Text(m.$2),
+                      selected: s.sidebarMode == m.$1,
+                      onSelected: (_) => s.setSidebarMode(m.$1),
+                    ),
+                ]),
+                const SizedBox(height: 8),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final side in [('left', 'Solda'), ('right', 'Sağda')])
+                    ChoiceChip(
+                      label: Text(side.$2),
+                      selected: s.sidebarSide == side.$1,
+                      onSelected: (_) => s.setSidebarSide(side.$1),
+                    ),
+                ]),
+              ]),
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                s.resetAppearanceDefaults();
+                _snack(context, 'Görünüm ayarları varsayılana sıfırlandı.');
+              },
+              child: const Text('Sıfırla'),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam')),
+          ],
         ),
       ),
     );
@@ -1180,8 +1263,8 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.palette_outlined,
         iconColor: const Color(0xFFEC4899),
-        title: 'Uygulama Teması',
-        subtitle: themeName,
+        title: 'Görünüm & Tema',
+        subtitle: '$themeName · Kart: ${s.cardSize == 'small' ? 'Küçük' : (s.cardSize == 'large' ? 'Büyük' : 'Normal')}',
         onTap: () => _showThemeDialog(context),
       ),
       _bentoTile(
@@ -1273,6 +1356,42 @@ class SettingsView extends StatelessWidget {
         title: 'Yedek & Trakt/Letterboxd',
         subtitle: 'Yedekle veya izleme listesi aktar',
         onTap: () => _showBackupAndImportDialog(context),
+      ),
+      _bentoTile(
+        context: context,
+        icon: Icons.cleaning_services_rounded,
+        iconColor: const Color(0xFFF97316),
+        title: 'Önbellek & Sıfırla',
+        subtitle: 'Görsel önbelleğini temizle / görünümü sıfırla',
+        onTap: () => showDialog<void>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Önbellek & Sıfırlama'),
+            content: Column(mainAxisSize: MainAxisSize.min, children: [
+              ListTile(
+                leading: const Icon(Icons.delete_sweep_rounded, color: kCyan),
+                title: const Text('Görsel Önbelleğini Temizle'),
+                subtitle: const Text('Bellekteki poster ve kanal logosu önbelleğini boşaltır'),
+                onTap: () {
+                  PaintingBinding.instance.imageCache.clear();
+                  PaintingBinding.instance.imageCache.clearLiveImages();
+                  Navigator.pop(ctx);
+                  _snack(context, 'Görsel önbelleği temizlendi.');
+                },
+              ),
+              ListTile(
+                leading: const Icon(Icons.restore_rounded, color: kGold),
+                title: const Text('Tema & Görünümü Varsayılana Sıfırla'),
+                onTap: () async {
+                  await s.resetAppearanceDefaults();
+                  if (ctx.mounted) Navigator.pop(ctx);
+                  if (context.mounted) _snack(context, 'Görünüm ayarları sıfırlandı.');
+                },
+              ),
+            ]),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+          ),
+        ),
       ),
       _bentoTile(
         context: context,
