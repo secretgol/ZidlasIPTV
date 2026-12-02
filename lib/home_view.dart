@@ -54,7 +54,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 
   void _setFocusedHero(MediaItem it) {
-    if (_focusedHero?.id == it.id) return;
+    if (_focusedHero?.key == it.key) return;
     _heroDeb?.cancel();
     _heroDeb = Timer(const Duration(milliseconds: 160), () {
       if (mounted) setState(() => _focusedHero = it);
