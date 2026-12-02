@@ -1178,6 +1178,59 @@ class _ChannelsViewState extends State<ChannelsView> {
     final visibleGroups = [for (final g in groupCounts) if (!s.hiddenCats.contains('live|${g.name}')) g];
     final accent = Theme.of(context).colorScheme.primary;
 
+    final compactRightTools = Row(mainAxisSize: MainAxisSize.min, children: [
+      if (query.trim().isNotEmpty)
+        Padding(
+          padding: const EdgeInsets.only(right: 6),
+          child: InputChip(
+            visualDensity: VisualDensity.compact,
+            label: Text(query, style: const TextStyle(fontSize: 11.5)),
+            onDeleted: () {
+              query = '';
+              _filterChanged();
+            },
+          ),
+        ),
+      StatefulBuilder(builder: (ctx, setLocal) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(18),
+          onFocusChange: (_) => setLocal(() {}),
+          onTap: _showChannelSearchDialog,
+          child: Builder(builder: (innerCtx) {
+            final focused = Focus.of(innerCtx).hasFocus;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+              decoration: BoxDecoration(
+                color: focused ? Colors.white : Colors.white.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(color: focused ? accent : Colors.white.withValues(alpha: 0.18), width: focused ? 2.2 : 1),
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Icon(Icons.search_rounded, size: 15, color: focused ? const Color(0xFF0A0F1D) : Colors.white),
+                const SizedBox(width: 6),
+                Text(
+                  'Kanal Ara',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: focused ? const Color(0xFF0A0F1D) : Colors.white,
+                  ),
+                ),
+              ]),
+            );
+          }),
+        );
+      }),
+      if (widget.mode == ViewMode.live) ...[
+        const SizedBox(width: 6),
+        IconButton(
+          tooltip: 'Çoklu izleme',
+          icon: Icon(Icons.view_quilt_rounded, color: accent, size: 20),
+          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
+        ),
+      ],
+    ]);
+
     final channelListCol = Column(children: [
       if (s.error != null)
         Padding(
@@ -1185,9 +1238,9 @@ class _ChannelsViewState extends State<ChannelsView> {
           child: Text(s.error!, style: const TextStyle(color: kLive)),
         ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(12, 10, 12, 6),
+        padding: const EdgeInsets.fromLTRB(14, 10, 12, 6),
         child: Row(children: [
-          if (!wide && widget.mode == ViewMode.live) ...[
+          if (!wide && widget.mode == ViewMode.live)
             IconButton(
               icon: const Icon(Icons.arrow_back_rounded),
               tooltip: 'Kategorilere dön',
@@ -1196,38 +1249,17 @@ class _ChannelsViewState extends State<ChannelsView> {
                 query = '';
               }),
             ),
-            Expanded(
+          Expanded(
+            child: ExcludeFocus(
               child: Text(
-                _currentCategoryLabel,
+                '$_currentCategoryLabel · ${items.length}${more ? '+' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
               ),
             ),
-          ] else
-            Expanded(
-              child: SizedBox(
-                height: 40,
-                child: TextField(
-                  decoration: searchDecoration('Kanal ara…'),
-                  onChanged: (v) {
-                    deb?.cancel();
-                    deb = Timer(const Duration(milliseconds: 250), () {
-                      query = v;
-                      _filterChanged();
-                    });
-                  },
-                ),
-              ),
-            ),
-          if (widget.mode == ViewMode.live) ...[
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: 'Çoklu izleme',
-              icon: Icon(Icons.view_quilt_rounded, color: accent),
-              onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
-            ),
-          ],
+          ),
+          if (!showRightInfo || !wide) compactRightTools,
         ]),
       ),
       Expanded(
@@ -1235,6 +1267,7 @@ class _ChannelsViewState extends State<ChannelsView> {
             ? const Center(child: Text('Bu kategoride kanal yok.'))
             : ListView.builder(
                 controller: scroll,
+                addAutomaticKeepAlives: false,
                 padding: const EdgeInsets.only(bottom: 16),
                 itemCount: items.length + (more ? 1 : 0),
                 itemBuilder: (context, i) {
@@ -1262,7 +1295,18 @@ class _ChannelsViewState extends State<ChannelsView> {
         child: FocusTraversalGroup(child: _buildCategoryColumn(visibleGroups, false)),
       ),
       if (_showStartCards && widget.mode == ViewMode.live)
-        Expanded(child: FocusTraversalGroup(child: _buildStartCardsView(accent)))
+        Expanded(
+          child: Column(children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: Row(children: [
+                const Spacer(),
+                compactRightTools,
+              ]),
+            ),
+            Expanded(child: FocusTraversalGroup(child: _buildStartCardsView(accent))),
+          ]),
+        )
       else ...[
         Expanded(
           flex: 5,
@@ -1271,10 +1315,53 @@ class _ChannelsViewState extends State<ChannelsView> {
         if (showRightInfo)
           Expanded(
             flex: 4,
-            child: _buildRightInfoPanel(_focusedChannel ?? (items.isNotEmpty ? items.first : null)),
+            child: FocusTraversalGroup(
+              child: Column(children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 8, 16, 2),
+                  child: Row(children: [
+                    const Spacer(),
+                    compactRightTools,
+                  ]),
+                ),
+                Expanded(child: _buildRightInfoPanel(_focusedChannel ?? (items.isNotEmpty ? items.first : null))),
+              ]),
+            ),
           ),
       ],
     ]);
+  }
+
+  Future<void> _showChannelSearchDialog() async {
+    final ctrl = TextEditingController(text: query);
+    final res = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Kanal Ara'),
+        content: TextField(
+          controller: ctrl,
+          autofocus: true,
+          decoration: const InputDecoration(
+            prefixIcon: Icon(Icons.search_rounded),
+            hintText: 'Kanal adı yazın…',
+          ),
+          onSubmitted: (v) => Navigator.pop(ctx, v),
+        ),
+        actions: [
+          if (query.isNotEmpty)
+            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Temizle')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Ara')),
+        ],
+      ),
+    );
+    ctrl.dispose();
+    if (res != null && mounted) {
+      _showStartCards = false;
+      query = res.trim();
+      _mobileShowChannels = true;
+      _filterChanged();
+    }
   }
 
   Future<void> _loadStartRows() async {
