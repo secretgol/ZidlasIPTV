@@ -54,7 +54,10 @@ class AppState extends ChangeNotifier {
   String tmdbApiKey = '';
   String subdlApiKey = '';
   String deviceMac = '';
+  String deviceToken = '';
+  String deviceKey = '';
   String macPanelUrl = '';
+  bool macSyncEnabled = false;
   Set<String> hiddenCats = {};
   List<RecentChannel> recentChannels = [];
 
@@ -69,6 +72,7 @@ class AppState extends ChangeNotifier {
   int _lastMacSyncAt = 0;
   Timer? _reminderTimer;
   Timer? _macSyncTimer;
+  Timer? _updateTimer;
   final Set<int> _firedReminders = {};
 
   Future<void> init() async {
@@ -162,10 +166,17 @@ class AppState extends ChangeNotifier {
       deviceMac = generateDeviceMac();
       await _prefs.setString('device_mac', deviceMac);
     }
+    deviceToken = _prefs.getString('device_token') ?? '';
+    if (deviceToken.length < 32) {
+      deviceToken = generateDeviceToken();
+      await _prefs.setString('device_token', deviceToken);
+    }
+    deviceKey = _prefs.getString('device_key') ?? '';
     macPanelUrl = _prefs.getString('mac_panel_url') ?? '';
-    if (macPanelUrl.isEmpty) {
+    if (macPanelUrl.isEmpty && kDefaultMacPanelUrl.isNotEmpty) {
       macPanelUrl = kDefaultMacPanelUrl;
     }
+    macSyncEnabled = _prefs.getBool('mac_sync_enabled') ?? false;
     _lastMacSyncAt = _prefs.getInt('mac_panel_updated_at') ?? 0;
 
     dataVersion++;
@@ -186,10 +197,14 @@ class AppState extends ChangeNotifier {
     _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkReminders());
     _checkReminders();
 
-    // Otomatik MAC panel keşfi ve her 15 saniyede bir arka plan senkronizasyonu
-    _macSyncTimer = Timer.periodic(const Duration(seconds: 15), (_) => _autoMacTick());
-    unawaited(_autoMacTick());
+    // Kullanıcı açıkça MAC Uzaktan Yüklemeyi etkinleştirdiyse 60 sn'de bir senkronize et (izinsiz ping yok)
+    _macSyncTimer = Timer.periodic(const Duration(seconds: 60), (_) => _autoMacTick());
+    if (macSyncEnabled && macPanelUrl.isNotEmpty) {
+      unawaited(_autoMacTick());
+    }
+    // Açılışta ve her 12 saatte bir periyodik güncelleme kontrolü
     unawaited(checkUpdateSilent());
+    _updateTimer = Timer.periodic(const Duration(hours: 12), (_) => checkUpdateSilent());
   }
 
   Future<UpdateInfo?> checkUpdateSilent() async {
@@ -215,6 +230,7 @@ class AppState extends ChangeNotifier {
   void dispose() {
     _reminderTimer?.cancel();
     _macSyncTimer?.cancel();
+    _updateTimer?.cancel();
     media.removeListener(_onMediaChanged);
     super.dispose();
   }
@@ -591,71 +607,86 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> _autoMacTick() async {
-    if (macPanelUrl.isEmpty) {
-      final found = await _discoverMacPanel();
-      if (found != null && found.isNotEmpty) {
-        await setMacPanelUrl(found);
-      } else {
-        return;
-      }
+  Future<void> setMacSyncEnabled(bool v) async {
+    macSyncEnabled = v;
+    await _prefs.setBool('mac_sync_enabled', v);
+    notifyListeners();
+    if (v && macPanelUrl.isNotEmpty) {
+      await registerDeviceWithMacPanel();
+      unawaited(syncFromMacPanel(silent: true));
     }
+  }
+
+  Future<void> _autoMacTick() async {
+    if (!macSyncEnabled || macPanelUrl.isEmpty) return;
     await syncFromMacPanel(silent: true);
   }
 
-  /// Aynı yerel ağdaki MAC Admin Panelini UDP 8788 yayınıyla otomatik bulur.
-  Future<String?> _discoverMacPanel() async {
-    // 1. Aynı bilgisayarda çalışıyorsa localhost kontrolü
-    if (Platform.isWindows || Platform.isLinux || Platform.isMacOS) {
-      try {
-        final r = await http.get(Uri.parse('http://127.0.0.1:8787/api/status')).timeout(const Duration(milliseconds: 600));
-        if (r.statusCode == 200) return 'http://127.0.0.1:8787';
-      } catch (_) {}
-    }
-    // 2. Yerel ağda UDP broadcast ile paneli ara
-    RawDatagramSocket? sock;
+  /// Cihazı (MAC + 256-bit X-Device-Token) panele güvenli şekilde kaydedip 6 haneli Cihaz Anahtarı alır.
+  Future<String> registerDeviceWithMacPanel() async {
+    if (macPanelUrl.isEmpty) return 'Önce MAC Panel adresini girin.';
     try {
-      sock = await RawDatagramSocket.bind(InternetAddress.anyIPv4, 0);
-      sock.broadcastEnabled = true;
-      final comp = Completer<String?>();
-      sock.listen((ev) {
-        if (ev == RawSocketEvent.read && !comp.isCompleted) {
-          final dg = sock?.receive();
-          if (dg != null) {
-            final msg = utf8.decode(dg.data, allowMalformed: true).trim();
-            if (msg.startsWith('OPEN_IPTV_PANEL|')) {
-              comp.complete(msg.substring('OPEN_IPTV_PANEL|'.length).trim());
-            }
-          }
+      final r = await http
+          .post(
+            Uri.parse('$macPanelUrl/api/device/register'),
+            headers: {'Content-Type': 'application/json'},
+            body: jsonEncode({'mac': deviceMac, 'device_token': deviceToken}),
+          )
+          .timeout(const Duration(seconds: 12));
+      final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+      if (r.statusCode >= 200 && r.statusCode < 300 && j is Map) {
+        final dk = '${j['device_key'] ?? ''}'.trim();
+        if (dk.isNotEmpty) {
+          deviceKey = dk;
+          await _prefs.setString('device_key', dk);
+          notifyListeners();
         }
-      });
-      sock.send(utf8.encode('OPEN_IPTV_DISCOVER'), InternetAddress('255.255.255.255'), 8788);
-      return await comp.future.timeout(const Duration(milliseconds: 900), onTimeout: () => null);
-    } catch (_) {
-      return null;
-    } finally {
-      sock?.close();
+        return 'Cihaz güvenli olarak kaydedildi${dk.isNotEmpty ? ' (Anahtar: $dk)' : ''}.';
+      }
+      return (j is Map && j['error'] != null) ? '${j['error']}' : 'HTTP ${r.statusCode}';
+    } catch (e) {
+      return 'Kayıt başarısız: ${sanitizeError(e)}';
     }
   }
 
-  /// Admin MAC Yönetim Panelinden bu cihazın MAC adresine atanmış listeleri çeker.
+  /// `/pair` akışı için panelden 6 haneli tek kullanımlık eşleştirme kodu üretir.
+  Future<({String pin, String error})> startCloudPairing() async {
+    if (macPanelUrl.isEmpty) return (pin: '', error: 'MAC Panel adresi tanımlı değil.');
+    try {
+      final r = await http
+          .post(
+            Uri.parse('$macPanelUrl/api/pair/start'),
+            headers: {'Content-Type': 'application/json', 'X-Device-Token': deviceToken},
+            body: jsonEncode({'mac': deviceMac, 'device_token': deviceToken}),
+          )
+          .timeout(const Duration(seconds: 12));
+      final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+      if (r.statusCode >= 200 && r.statusCode < 300 && j is Map && j['pin'] != null) {
+        return (pin: '${j['pin']}', error: '');
+      }
+      return (pin: '', error: (j is Map && j['error'] != null) ? '${j['error']}' : 'HTTP ${r.statusCode}');
+    } catch (e) {
+      return (pin: '', error: sanitizeError(e));
+    }
+  }
+
+  /// Admin MAC Yönetim Panelinden bu cihazın MAC adresine atanmış listeleri çeker (X-Device-Token doğrulamalı).
   Future<String> syncFromMacPanel({bool silent = false}) async {
     if (macPanelUrl.isEmpty) {
-      final found = await _discoverMacPanel();
-      if (found != null && found.isNotEmpty) {
-        await setMacPanelUrl(found);
-      } else {
-        return 'MAC Yönetim Sunucusu bulunamadı. Adresi Ayarlardan girebilirsiniz.';
-      }
+      return silent ? '' : 'MAC Yönetim Sunucusu adresi tanımlı değil. Ayarlardan girebilirsiniz.';
     }
     try {
       final uri = Uri.parse('$macPanelUrl/api/device/${Uri.encodeComponent(deviceMac)}');
-      final r = await http.get(uri).timeout(const Duration(seconds: 12));
+      final r = await http.get(uri, headers: {'X-Device-Token': deviceToken}).timeout(const Duration(seconds: 12));
       final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
       if (r.statusCode < 200 || r.statusCode >= 300) {
         if (silent) return '';
         final msg = (j is Map && j['error'] != null) ? '${j['error']}' : 'HTTP ${r.statusCode}';
         return msg;
+      }
+      if (j is Map && j['device_key'] != null && '${j['device_key']}'.isNotEmpty) {
+        deviceKey = '${j['device_key']}';
+        await _prefs.setString('device_key', deviceKey);
       }
       final remoteUpdated = (j is Map && j['updated_at'] is int) ? j['updated_at'] as int : 0;
       if (silent && remoteUpdated > 0 && remoteUpdated == _lastMacSyncAt) {
@@ -682,14 +713,21 @@ class AppState extends ChangeNotifier {
       return syncNotice!;
     } catch (e) {
       if (silent) return '';
-      return 'Panel bağlantısı kurulamadı: $e';
+      return 'Panel bağlantısı kurulamadı: ${sanitizeError(e)}';
     }
   }
 
   Future<void> regenerateDeviceMac() async {
     deviceMac = generateDeviceMac();
+    deviceToken = generateDeviceToken();
+    deviceKey = '';
     await _prefs.setString('device_mac', deviceMac);
+    await _prefs.setString('device_token', deviceToken);
+    await _prefs.setString('device_key', '');
     notifyListeners();
+    if (macSyncEnabled && macPanelUrl.isNotEmpty) {
+      await registerDeviceWithMacPanel();
+    }
   }
 
   Future<String> resolvePlayUrl(String url) async {
@@ -959,14 +997,23 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- Yedekleme & Geri Yükleme (Windows <-> iOS aktarım) ----------
-  String exportBackupJson() => const JsonEncoder.withIndent('  ').convert({
+  String exportBackupJson({bool includeSecrets = false}) => const JsonEncoder.withIndent('  ').convert({
         'version': 1,
         'exportedAt': DateTime.now().toIso8601String(),
         // MAC panelinden gönderilen yönetimli yayınlar güvenlik için yedeğe dahil edilmez
-        'sources': [for (final s in sources) if (!s.isManaged) s.toJson()],
+        'sources': [
+          for (final s in sources)
+            if (!s.isManaged)
+              includeSecrets
+                  ? s.toJson()
+                  : {
+                      ...s.toJson(),
+                      'pass': '',
+                    }
+        ],
         'profiles': [for (final x in profiles) x.toJson()],
         'groupVariants': groupVariants,
-        'tmdbApiKey': tmdbApiKey,
+        if (includeSecrets) 'tmdbApiKey': tmdbApiKey,
       });
 
   Future<String> saveBackupFile() async {

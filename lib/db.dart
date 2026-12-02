@@ -136,13 +136,19 @@ class Db {
   static Future<List<String>> groups(String src, {required String profile, bool favOnly = false, bool kids = false, bool includeHidden = false}) async {
     final d = await db;
     final pf = _pf(profile);
-    final hideClause = includeHidden
-        ? ''
-        : "AND NOT EXISTS(SELECT 1 FROM hidden_groups hg WHERE hg.profile = '$pf' AND hg.source_id = c.source_id AND hg.grp = c.grp)";
-    final rows = await d.rawQuery(
-        "SELECT DISTINCT grp FROM channels c WHERE source_id = ? AND grp != '' "
-        "${favOnly ? 'AND ${_fav(profile)}' : ''} $hideClause ${kids ? kidsClause('grp') : ''} ORDER BY grp",
-        [src]);
+    final args = <Object?>[src];
+    final buf = StringBuffer("SELECT DISTINCT grp FROM channels c WHERE source_id = ? AND grp != ''");
+    if (favOnly) {
+      buf.write(' AND EXISTS(SELECT 1 FROM favorites f WHERE f.url = c.url AND f.profile = ?)');
+      args.add(pf);
+    }
+    if (!includeHidden) {
+      buf.write(' AND NOT EXISTS(SELECT 1 FROM hidden_groups hg WHERE hg.profile = ? AND hg.source_id = c.source_id AND hg.grp = c.grp)');
+      args.add(pf);
+    }
+    if (kids) buf.write(kidsClause('grp'));
+    buf.write(' ORDER BY grp');
+    final rows = await d.rawQuery(buf.toString(), args);
     return [for (final r in rows) r['grp'] as String];
   }
 

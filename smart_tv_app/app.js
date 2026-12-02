@@ -2,10 +2,16 @@
  * Zıdlas IPTV — Samsung Tizen & LG webOS Smart TV Sürümü
  * 7/24 Global Cloudflare MAC Paneli ile otomatik uzaktan yayın senkronizasyonu.
  */
-const MAC_PANEL_URL = "https://open-iptv-mac.nurettinsaldiz.workers.dev";
+const BUILTIN_PANEL_URL = "__MAC_PANEL_URL__".startsWith("http") ? "__MAC_PANEL_URL__" : "";
+function getPanelUrl() {
+  return (localStorage.getItem("zidlas_panel_url") || BUILTIN_PANEL_URL || "").replace(/\/+$/, "");
+}
 
 const state = {
   mac: "",
+  deviceToken: "",
+  deviceKey: "",
+  pairPin: "",
   lastUpdatedAt: 0,
   tab: "live", // live | movie | series | mac
   zone: "nav", // nav | cat | list | player | drawer
@@ -13,15 +19,28 @@ const state = {
   catIdx: 0,
   listIdx: 0,
   drawerIdx: 0,
+  pageLimit: 200,
   categories: ["Tümü"],
   channels: [],
   movies: [],
   series: [],
   filtered: [],
+  filteredTotal: 0,
   activeSource: null,
   hls: null,
   hudTimer: null,
 };
+
+function genDeviceToken() {
+  const saved = localStorage.getItem("zidlas_tv_token");
+  if (saved && saved.length >= 32) return saved;
+  const arr = new Uint8Array(32);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+  else for (let i = 0; i < 32; i++) arr[i] = Math.floor(Math.random() * 256);
+  const tok = [...arr].map((b) => b.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem("zidlas_tv_token", tok);
+  return tok;
+}
 
 function genMac() {
   const saved = localStorage.getItem("zidlas_tv_mac");
@@ -45,14 +64,62 @@ function setStatus(txt) {
   document.getElementById("statusText").textContent = txt;
 }
 
-async function syncMacPanel() {
+async function registerDevice() {
+  const base = getPanelUrl();
+  if (!base) return;
   try {
-    const r = await fetch(`${MAC_PANEL_URL}/api/device/${encodeURIComponent(state.mac)}`);
+    const r = await fetch(`${base}/api/device/register`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ mac: state.mac, device_token: state.deviceToken, label: "Smart TV" }),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      if (j.device_key) state.deviceKey = j.device_key;
+    }
+  } catch (_) {}
+}
+
+async function startPairPin() {
+  const base = getPanelUrl();
+  if (!base) return;
+  try {
+    const r = await fetch(`${base}/api/pair/start`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "X-Device-Token": state.deviceToken },
+      body: JSON.stringify({ mac: state.mac, device_token: state.deviceToken }),
+    });
+    if (r.ok) {
+      const j = await r.json();
+      if (j.pin) {
+        state.pairPin = j.pin;
+        refreshView();
+      }
+    }
+  } catch (_) {}
+}
+
+async function syncMacPanel() {
+  const base = getPanelUrl();
+  if (!base) {
+    if (!state.activeSource) setStatus("Panel adresi tanımlı değil");
+    return;
+  }
+  try {
+    const r = await fetch(`${base}/api/device/${encodeURIComponent(state.mac)}`, {
+      headers: { "X-Device-Token": state.deviceToken },
+    });
+    if (r.status === 404) {
+      await registerDevice();
+      if (!state.activeSource) setStatus("Bu MAC için yayın bekleniyor…");
+      return;
+    }
     if (!r.ok) {
       if (!state.activeSource) setStatus("Bu MAC için yayın bekleniyor…");
       return;
     }
     const j = await r.json();
+    if (j.device_key) state.deviceKey = j.device_key;
     const upd = j.updated_at || 0;
     if (upd && upd === state.lastUpdatedAt && state.activeSource) return;
     const srcs = Array.isArray(j.sources) ? j.sources : [];
@@ -83,16 +150,40 @@ async function loadSource(src) {
         logo: x.stream_icon || "",
         url: `${base}/live/${encodeURIComponent(src.user)}/${encodeURIComponent(src.pass)}/${x.stream_id}.m3u8`,
       }));
-      // VOD filmler (arka planda)
-      fetch(`${api}&action=get_vod_streams`)
-        .then((r) => r.json())
-        .then((list) => {
-          state.movies = (Array.isArray(list) ? list : []).slice(0, 600).map((m) => ({
+      // VOD filmler (tam liste, kategori bazlı sayfalama ile)
+      Promise.all([
+        fetch(`${api}&action=get_vod_categories`).then((r) => r.json()).catch(() => []),
+        fetch(`${api}&action=get_vod_streams`).then((r) => r.json()).catch(() => []),
+      ])
+        .then(([vc, list]) => {
+          const vMap = {};
+          (Array.isArray(vc) ? vc : []).forEach((c) => (vMap[String(c.category_id)] = c.category_name || ""));
+          state.movies = (Array.isArray(list) ? list : []).map((m) => ({
             name: m.name || "",
-            group: "Filmler",
+            group: vMap[String(m.category_id)] || "Filmler",
             logo: m.stream_icon || "",
             url: `${base}/movie/${encodeURIComponent(src.user)}/${encodeURIComponent(src.pass)}/${m.stream_id}.${m.container_extension || "mp4"}`,
           }));
+          if (state.tab === "movie") refreshView();
+        })
+        .catch(() => {});
+      // Diziler (get_series_categories + get_series)
+      Promise.all([
+        fetch(`${api}&action=get_series_categories`).then((r) => r.json()).catch(() => []),
+        fetch(`${api}&action=get_series`).then((r) => r.json()).catch(() => []),
+      ])
+        .then(([sc, list]) => {
+          const sMap = {};
+          (Array.isArray(sc) ? sc : []).forEach((c) => (sMap[String(c.category_id)] = c.category_name || ""));
+          state.series = (Array.isArray(list) ? list : []).map((sr) => ({
+            name: sr.name || "",
+            group: sMap[String(sr.category_id)] || "Diziler",
+            logo: sr.cover || "",
+            seriesId: String(sr.series_id || ""),
+            isSeries: true,
+            url: "",
+          }));
+          if (state.tab === "series") refreshView();
         })
         .catch(() => {});
     } else {
@@ -103,6 +194,32 @@ async function loadSource(src) {
     refreshView();
   } catch (_) {
     setStatus("Yayın listesi alınamadı");
+  }
+}
+
+async function openSeriesItem(item) {
+  const src = state.activeSource;
+  if (!src || src.type !== "xtream" || !item.seriesId) return;
+  setStatus(`${item.name} bölümleri yükleniyor…`);
+  try {
+    const base = src.url.replace(/\/+$/, "");
+    const api = `${base}/player_api.php?username=${encodeURIComponent(src.user)}&password=${encodeURIComponent(src.pass)}`;
+    const j = await fetch(`${api}&action=get_series_info&series_id=${encodeURIComponent(item.seriesId)}`).then((r) => r.json());
+    const epsObj = j && j.episodes ? j.episodes : {};
+    const firstKey = Object.keys(epsObj)[0];
+    const eps = firstKey && Array.isArray(epsObj[firstKey]) ? epsObj[firstKey] : [];
+    if (!eps.length) {
+      setStatus("Bu dizi için bölüm bulunamadı");
+      return;
+    }
+    const e = eps[0];
+    const ext = e.container_extension || "mp4";
+    playItem({
+      name: `${item.name} · S${firstKey}B${e.episode_num || 1}`,
+      url: `${base}/series/${encodeURIComponent(src.user)}/${encodeURIComponent(src.pass)}/${e.id}.${ext}`,
+    });
+  } catch (_) {
+    setStatus("Dizi bölümleri alınamadı");
   }
 }
 
@@ -148,11 +265,13 @@ function refreshView() {
 
   if (state.tab === "mac") {
     catCol.style.display = "none";
-    title.textContent = "Cihaz MAC Bilgisi";
+    title.textContent = "Cihaz MAC & Güvenli Aktivasyon";
     area.innerHTML = `<div class="mac-screen">
       <div style="color:var(--cyan);font-weight:700">ZIDLAS IPTV SMART TV</div>
       <div class="mac-big">${state.mac}</div>
-      <p style="color:#C6CCDA">Bu MAC adresini yöneticinize iletin. Yayınız tanımlandığında <strong>15 saniye içinde</strong> bu ekrana otomatik olarak yüklenecektir. Herhangi bir şifre veya link girmenize gerek yoktur.</p>
+      ${state.deviceKey ? `<div style="font-size:24px;color:var(--cyan);font-weight:800;margin-bottom:10px">Cihaz Anahtarı: ${esc(state.deviceKey)}</div>` : ""}
+      ${state.pairPin ? `<div style="font-size:28px;color:var(--gold);font-weight:900;letter-spacing:6px;margin:10px 0">Eşleştirme Kodu: ${esc(state.pairPin)}</div>` : ""}
+      <p style="color:#C6CCDA">Bu MAC adresini ve Cihaz Anahtarını yöneticinize iletin. Yayınız tanımlandığında cihazınız şifreli <strong>X-Device-Token</strong> ile otomatik yükler.</p>
     </div>`;
     return;
   }
@@ -168,10 +287,13 @@ function refreshView() {
     .map((c, i) => `<div class="cat-item ${i === state.catIdx ? "active" : ""} ${state.zone === "cat" && i === state.catIdx ? "focused" : ""}">${esc(c)}</div>`)
     .join("");
   const activeCat = state.categories[state.catIdx] || "Tümü";
-  state.filtered = activeCat === "Tümü" ? pool.slice(0, 200) : pool.filter((x) => x.group === activeCat).slice(0, 200);
+  const fullFiltered = activeCat === "Tümü" ? pool : pool.filter((x) => x.group === activeCat);
+  state.filteredTotal = fullFiltered.length;
+  state.filtered = fullFiltered.slice(0, state.pageLimit);
   if (state.listIdx >= state.filtered.length) state.listIdx = 0;
 
-  title.textContent = `${state.tab === "movie" ? "Filmler" : state.tab === "series" ? "Diziler" : "Canlı TV"} · ${activeCat}`;
+  const moreNote = state.filteredTotal > state.filtered.length ? ` (${state.filtered.length}/${state.filteredTotal})` : ` (${state.filteredTotal})`;
+  title.textContent = `${state.tab === "movie" ? "Filmler" : state.tab === "series" ? "Diziler" : "Canlı TV"} · ${activeCat}${moreNote}`;
   if (!state.filtered.length) {
     area.innerHTML = `<div style="padding:40px;color:var(--muted)">İçerik bulunamadı. MAC adresiniz: <strong style="color:var(--gold)">${state.mac}</strong></div>`;
     return;
@@ -354,8 +476,12 @@ document.addEventListener("keydown", (e) => {
   } else if (state.zone === "list") {
     const step = state.tab === "live" ? 1 : 5;
     if (isUp) state.listIdx = Math.max(0, state.listIdx - step);
-    else if (isDown) state.listIdx = Math.min(state.filtered.length - 1, state.listIdx + step);
-    else if (isLeft) {
+    else if (isDown) {
+      if (state.listIdx + step >= state.filtered.length && state.filtered.length < state.filteredTotal) {
+        state.pageLimit += 200;
+      }
+      state.listIdx = Math.min(state.filteredTotal - 1, state.listIdx + step);
+    } else if (isLeft) {
       if (state.tab === "live" || state.listIdx % 5 === 0) state.zone = "cat";
       else state.listIdx = Math.max(0, state.listIdx - 1);
     } else if (isRight && state.tab !== "live") {
@@ -363,7 +489,12 @@ document.addEventListener("keydown", (e) => {
     } else if (isBack) {
       state.zone = "cat";
     } else if (isOk && state.filtered[state.listIdx]) {
-      playItem(state.filtered[state.listIdx]);
+      const picked = state.filtered[state.listIdx];
+      if (picked.isSeries) {
+        openSeriesItem(picked);
+      } else {
+        playItem(picked);
+      }
       e.preventDefault();
       return;
     }
@@ -374,6 +505,7 @@ document.addEventListener("keydown", (e) => {
 
 // Başlat
 state.mac = genMac();
+state.deviceToken = genDeviceToken();
 document.getElementById("sideMac").textContent = state.mac;
 try {
   if (window.tizen && tizen.tvinputdevice) {
@@ -384,4 +516,4 @@ try {
 } catch (_) {}
 refreshView();
 syncMacPanel();
-setInterval(syncMacPanel, 15000);
+setInterval(syncMacPanel, 60000);

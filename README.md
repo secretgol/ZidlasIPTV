@@ -22,8 +22,8 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 | **Windows 10 / 11 64-Bit (Taşınabilir ZIP)** | `ZidlasIPTV-Windows-x64-Portable-x.x.x.zip` | Kurulumsuz kullanım için ZIP'i bir klasöre çıkarıp `open_iptv.exe` çalıştırın. |
 | **Android / Android TV / Amazon Fire TV & Fire Stick** | `ZidlasIPTV-Android-x.x.x.apk` | APK dosyasını telefon, tablet, Android TV, Android Box veya Amazon Fire TV / Fire Stick cihazınıza doğrudan kurun. |
 | **iOS (iPhone / iPad)** | `ZidlasIPTV-iOS-unsigned-x.x.x.ipa` | Sideloadly veya AltStore ile kendi Apple ID'nizle imzalayıp kurun. |
-| **Samsung Tizen TV** | `ZidlasIPTV-Samsung-Tizen-x.x.x.wgt` | Tizen Developer Mode ile TV'ye yükleyin. |
-| **LG webOS TV** | `ZidlasIPTV-LG-webOS-x.x.x.ipk` | webOS Dev Manager / Developer Mode ile TV'ye yükleyin. |
+| **Samsung Tizen TV** | `ZidlasIPTV-Samsung-Tizen-x.x.x.wgt` | Tizen Developer Mode ile TV'ye yükleyin *(hafif TV sürümü: Canlı TV, Filmler, Diziler ve yerel HLS.js; 14 günlük EPG ana Flutter sürümündedir)*. |
+| **LG webOS TV** | `ZidlasIPTV-LG-webOS-x.x.x.ipk` | webOS Dev Manager / Developer Mode ile TV'ye yükleyin *(hafif TV sürümü; Linux/macOS masaüstü derlemeleri kaynak koddan alınabilir)*. |
 
 ## Ekran Görüntüleri
 

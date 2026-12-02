@@ -65,7 +65,7 @@ class SettingsView extends StatelessWidget {
     final cur = s.profile;
     if (cur.kids && cur.pin.isNotEmpty) {
       final v = await _pin(context, '${cur.name} profilinin PIN kodu');
-      if (v != cur.pin) {
+      if (v == null || !verifyPin(v, cur.pin)) {
         if (context.mounted) _snack(context, 'PIN yanlış');
         return;
       }
@@ -73,7 +73,7 @@ class SettingsView extends StatelessWidget {
     if (!context.mounted) return;
     if (target.pin.isNotEmpty) {
       final v = await _pin(context, '${target.name} profilinin PIN kodu');
-      if (v != target.pin) {
+      if (v == null || !verifyPin(v, target.pin)) {
         if (context.mounted) _snack(context, 'PIN yanlış');
         return;
       }
@@ -124,7 +124,8 @@ class SettingsView extends StatelessWidget {
       if (context.mounted) _snack(context, 'Çocuk profili için en az 4 haneli PIN gerekir.');
       return;
     }
-    await s.addProfile(Profile(id: 'p${DateTime.now().millisecondsSinceEpoch}', name: pName, kids: kids, pin: pPin));
+    final storedPin = pPin.isEmpty ? '' : hashPin(pPin);
+    await s.addProfile(Profile(id: 'p${DateTime.now().millisecondsSinceEpoch}', name: pName, kids: kids, pin: storedPin));
   }
 
   Future<void> _editSource(BuildContext context, [Source? existing]) async {
@@ -775,59 +776,128 @@ class SettingsView extends StatelessWidget {
   }
 
   void _showMacDialog(BuildContext context) {
+    String pairPin = '';
     showDialog<void>(
       context: context,
-      builder: (ctx) => ListenableBuilder(
-        listenable: s,
-        builder: (_, __) => AlertDialog(
-          title: const Text('MAC Adresi & Bulut Senkronizasyonu'),
-          content: SizedBox(
-            width: 440,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                decoration: BoxDecoration(color: kSurface2, borderRadius: BorderRadius.circular(10), border: Border.all(color: kBorder)),
-                child: Row(children: [
-                  const Icon(Icons.router_rounded, color: kGold),
-                  const SizedBox(width: 10),
-                  Expanded(child: SelectableText(s.deviceMac, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15))),
-                  IconButton(
-                    icon: const Icon(Icons.copy_rounded, color: kCyan),
-                    tooltip: 'Kopyala',
-                    onPressed: () async {
-                      await Clipboard.setData(ClipboardData(text: s.deviceMac));
-                      if (context.mounted) _snack(context, 'MAC kopyalandı: ${s.deviceMac}');
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => ListenableBuilder(
+          listenable: s,
+          builder: (_, __) => AlertDialog(
+            title: const Text('MAC & Güvenli Uzaktan Aktivasyon'),
+            content: SizedBox(
+              width: 480,
+              child: SingleChildScrollView(
+                child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                    decoration: BoxDecoration(color: kSurface2, borderRadius: BorderRadius.circular(10), border: Border.all(color: kBorder)),
+                    child: Row(children: [
+                      const Icon(Icons.router_rounded, color: kGold),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          const Text('Cihaz MAC Adresi', style: TextStyle(fontSize: 11, color: kTextMuted)),
+                          SelectableText(s.deviceMac, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
+                          if (s.deviceKey.isNotEmpty) ...[
+                            const SizedBox(height: 4),
+                            Text('Cihaz Anahtarı (Device Key): ${s.deviceKey}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kCyan)),
+                          ],
+                        ]),
+                      ),
+                      IconButton(
+                        icon: const Icon(Icons.copy_rounded, color: kCyan),
+                        tooltip: 'Kopyala',
+                        onPressed: () async {
+                          final copyTxt = s.deviceKey.isNotEmpty ? '${s.deviceMac} (Anahtar: ${s.deviceKey})' : s.deviceMac;
+                          await Clipboard.setData(ClipboardData(text: copyTxt));
+                          if (context.mounted) _snack(context, 'Kopyalandı: $copyTxt');
+                        },
+                      ),
+                    ]),
+                  ),
+                  const SizedBox(height: 10),
+                  SwitchListTile(
+                    contentPadding: EdgeInsets.zero,
+                    dense: true,
+                    title: const Text('Uzaktan MAC Yüklemeyi Etkinleştir', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    subtitle: const Text('Yalnızca açıkken cihazınız şifreli X-Device-Token ile panelden yayın alır (izinsiz ping atılmaz).', style: TextStyle(fontSize: 11.5)),
+                    value: s.macSyncEnabled,
+                    onChanged: (v) async {
+                      await s.setMacSyncEnabled(v);
                     },
                   ),
+                  if (pairPin.isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Container(
+                      width: double.infinity,
+                      padding: const EdgeInsets.all(12),
+                      decoration: BoxDecoration(color: kCyan.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: kCyan)),
+                      child: Column(children: [
+                        const Text('6 Haneli Eşleştirme Kodu (5 dk geçerli)', style: TextStyle(fontSize: 11.5, color: kTextSoft)),
+                        const SizedBox(height: 4),
+                        SelectableText(pairPin, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 6, color: kGold)),
+                      ]),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(spacing: 8, runSpacing: 8, children: [
+                    FilledButton.icon(
+                      onPressed: () async {
+                        final msg = await s.syncFromMacPanel();
+                        if (context.mounted && msg.isNotEmpty) _snack(context, msg);
+                      },
+                      icon: const Icon(Icons.cloud_sync_rounded, size: 17),
+                      label: const Text('Şimdi Kontrol Et'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final res = await s.startCloudPairing();
+                        if (res.pin.isNotEmpty) {
+                          setLocal(() => pairPin = res.pin);
+                        } else if (context.mounted && res.error.isNotEmpty) {
+                          _snack(context, res.error);
+                        }
+                      },
+                      icon: const Icon(Icons.pin_rounded, size: 17),
+                      label: const Text('6 Haneli Kod Üret'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        final ctrl = TextEditingController(text: s.macPanelUrl);
+                        final u = await showDialog<String>(
+                          context: context,
+                          builder: (uCtx) => AlertDialog(
+                            title: const Text('Özel MAC Panel Adresi'),
+                            content: TextField(
+                              controller: ctrl,
+                              decoration: const InputDecoration(hintText: 'https://panel-adresiniz...'),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(uCtx), child: const Text('İptal')),
+                              FilledButton(onPressed: () => Navigator.pop(uCtx, ctrl.text), child: const Text('Kaydet')),
+                            ],
+                          ),
+                        );
+                        ctrl.dispose();
+                        if (u != null) await s.setMacPanelUrl(u);
+                      },
+                      icon: const Icon(Icons.link_rounded, size: 17),
+                      label: const Text('Panel Adresi'),
+                    ),
+                    OutlinedButton.icon(
+                      onPressed: () async {
+                        await s.regenerateDeviceMac();
+                        if (context.mounted) _snack(context, 'Yeni MAC ve Cihaz Anahtarı üretildi: ${s.deviceMac}');
+                      },
+                      icon: const Icon(Icons.refresh_rounded, size: 17),
+                      label: const Text('Yeni MAC Üret'),
+                    ),
+                  ]),
                 ]),
               ),
-              const SizedBox(height: 10),
-              const Text(
-                'Bu MAC adresini yöneticiye veya MAC/Stalker sağlayıcınıza vererek yayın yükletebilirsiniz.',
-                style: TextStyle(color: kTextMuted, fontSize: 12.5),
-              ),
-              const SizedBox(height: 14),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                FilledButton.icon(
-                  onPressed: () async {
-                    final msg = await s.syncFromMacPanel();
-                    if (context.mounted && msg.isNotEmpty) _snack(context, msg);
-                  },
-                  icon: const Icon(Icons.cloud_sync_rounded, size: 17),
-                  label: const Text('Şimdi Kontrol Et'),
-                ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await s.regenerateDeviceMac();
-                    if (context.mounted) _snack(context, 'Yeni MAC üretildi: ${s.deviceMac}');
-                  },
-                  icon: const Icon(Icons.refresh_rounded, size: 17),
-                  label: const Text('Yeni MAC Üret'),
-                ),
-              ]),
-            ]),
+            ),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
         ),
       ),
     );

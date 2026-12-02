@@ -1,6 +1,8 @@
+import 'dart:math';
+
 const kAppVersion = '1.6.0';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
-const kDefaultMacPanelUrl = 'https://open-iptv-mac.nurettinsaldiz.workers.dev';
+const kDefaultMacPanelUrl = String.fromEnvironment('MAC_PANEL_URL', defaultValue: '');
 const kGithubRepo = 'secretgol/workflows';
 const kFreeTrSourceId = 'free_tr_national';
 const kFreeTrSourceName = 'Ücretsiz Ulusal Kanallar (TR)';
@@ -268,4 +270,41 @@ String formatBytes(int bytes) {
   if (bytes < 1024 * 1024) return '${(bytes / 1024).toStringAsFixed(1)} KB';
   if (bytes < 1024 * 1024 * 1024) return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
   return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
+}
+
+/// 256-bit (64 hex karakter) kriptografik cihaz doğrulama anahtarı üretir.
+String generateDeviceToken() {
+  final rnd = Random.secure();
+  return List.generate(32, (_) => rnd.nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+}
+
+/// Çocuk profili PIN'ini tuzlanmış (salted) karma (hash) olarak saklar.
+String hashPin(String pin, [String? salt]) {
+  final s = salt ?? List.generate(8, (_) => Random.secure().nextInt(256).toRadixString(16).padLeft(2, '0')).join();
+  var h1 = 0x811c9dc5;
+  var h2 = 0x9e3779b9;
+  final data = '$s:$pin:zidlas_pin_v1'.codeUnits;
+  for (var round = 0; round < 4096; round++) {
+    for (final b in data) {
+      h1 = ((h1 ^ b) * 0x01000193) & 0xFFFFFFFF;
+      h2 = ((h2 ^ (b + round)) * 0x85ebca6b) & 0xFFFFFFFF;
+    }
+  }
+  return 'v1\$$s\$${h1.toRadixString(16).padLeft(8, '0')}${h2.toRadixString(16).padLeft(8, '0')}';
+}
+
+bool verifyPin(String input, String stored) {
+  if (stored.isEmpty) return true;
+  if (!stored.startsWith('v1\$')) {
+    return input == stored; // eski düz metin PIN geriye dönük uyum
+  }
+  final parts = stored.split('\$');
+  if (parts.length != 3) return false;
+  final calc = hashPin(input, parts[1]);
+  if (calc.length != stored.length) return false;
+  var diff = 0;
+  for (var i = 0; i < calc.length; i++) {
+    diff |= calc.codeUnitAt(i) ^ stored.codeUnitAt(i);
+  }
+  return diff == 0;
 }

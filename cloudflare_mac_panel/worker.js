@@ -3,10 +3,10 @@
  * 7/24 dünyanın her yerinden cihazlara otomatik MAC yayın gönderimi.
  */
 
-const CORS = {
+const DEVICE_CORS = {
   "Access-Control-Allow-Origin": "*",
-  "Access-Control-Allow-Methods": "GET,POST,DELETE,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,Authorization",
+  "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
+  "Access-Control-Allow-Headers": "Content-Type,X-Device-Token",
 };
 
 function normMac(raw) {
@@ -15,10 +15,10 @@ function normMac(raw) {
   return h.match(/.{2}/g).join(":");
 }
 
-function jsonResp(obj, status = 200) {
+function jsonResp(obj, status = 200, corsHeaders = {}) {
   return new Response(JSON.stringify(obj), {
     status,
-    headers: { "Content-Type": "application/json; charset=utf-8", ...CORS },
+    headers: { "Content-Type": "application/json; charset=utf-8", ...corsHeaders },
   });
 }
 
@@ -30,6 +30,37 @@ function randomHex(bytes = 16) {
   const a = new Uint8Array(bytes);
   crypto.getRandomValues(a);
   return toHex(a);
+}
+
+function safeEqual(a, b) {
+  const s1 = String(a || "");
+  const s2 = String(b || "");
+  if (s1.length !== s2.length || s1.length === 0) return false;
+  let diff = 0;
+  for (let i = 0; i < s1.length; i++) {
+    diff |= s1.charCodeAt(i) ^ s2.charCodeAt(i);
+  }
+  return diff === 0;
+}
+
+async function sha256Hex(text) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(text || "")));
+  return toHex(buf);
+}
+
+function clientIp(request) {
+  return request.headers.get("CF-Connecting-IP") || request.headers.get("X-Forwarded-For") || "unknown";
+}
+
+async function checkRateLimit(env, key, maxAttempts = 5, windowSec = 900) {
+  const cur = Number((await env.MAC_KV.get(`rl:${key}`)) || "0");
+  if (cur >= maxAttempts) return false;
+  await env.MAC_KV.put(`rl:${key}`, String(cur + 1), { expirationTtl: windowSec });
+  return true;
+}
+
+async function clearRateLimit(env, key) {
+  await env.MAC_KV.delete(`rl:${key}`);
 }
 
 async function hashPassword(password, salt) {
@@ -47,7 +78,7 @@ async function verifyPassword(password, stored) {
   if (!stored || !stored.includes("$")) return false;
   const [salt] = stored.split("$");
   const calc = await hashPassword(password, salt);
-  return calc === stored;
+  return safeEqual(calc, stored);
 }
 
 async function createSession(env) {
@@ -184,7 +215,7 @@ async function boot(){
   hasPass = info.configured;
   if(!hasPass){
     document.getElementById('authTitle').textContent = 'İlk Kurulum: Admin Şifresi Belirle';
-    document.getElementById('authSub').textContent = 'Sadece sizin erişebileceğiniz güçlü bir şifre oluşturun (en az 4 karakter).';
+    document.getElementById('authSub').textContent = 'Sadece sizin erişebileceğiniz güçlü bir şifre oluşturun (en az 10 karakter).';
     document.getElementById('authBtn').textContent = 'Şifreyi Kaydet ve Başla';
   }
   if(token){
@@ -362,10 +393,10 @@ const PAIR_HTML = `<!doctype html>
 <body>
 <div class="box">
   <h1>Zıdlas IPTV — TV Eşleştirme</h1>
-  <p class="muted">TV ekranında görünen 4 haneli güvenlik kodunu ve yayın bilgilerinizi girin.</p>
+  <p class="muted">TV ekranında görünen 6 haneli güvenlik kodunu ve yayın bilgilerinizi girin.</p>
   <div class="mac" id="macBadge">MAC: ...</div>
-  <label>TV'deki 4 Haneli Doğrulama Kodu</label>
-  <input id="pin" class="pin" inputmode="numeric" maxlength="4" placeholder="••••" autocomplete="off">
+  <label>TV'deki 6 Haneli Doğrulama Kodu</label>
+  <input id="pin" class="pin" inputmode="numeric" maxlength="6" placeholder="••••••" autocomplete="off">
   <label>Kaynak Türü</label>
   <select id="type" onchange="toggleType()">
     <option value="m3u">M3U / M3U8 Bağlantısı</option>
@@ -425,42 +456,112 @@ async function send(){
 
 export default {
   async fetch(request, env) {
-    if (request.method === "OPTIONS") {
-      return new Response(null, { status: 204, headers: CORS });
-    }
     const url = new URL(request.url);
     const path = url.pathname;
+    const isDeviceEndpoint = path.startsWith("/api/device") || path.startsWith("/api/pair");
+    const cors = isDeviceEndpoint ? DEVICE_CORS : {};
+
+    if (request.method === "OPTIONS") {
+      return new Response(null, { status: 204, headers: cors });
+    }
+
+    const ip = clientIp(request);
 
     if (request.method === "GET" && path === "/pair") {
       return new Response(PAIR_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
 
-    if (request.method === "POST" && path === "/api/pair/start") {
+    // Cihaz ilk aktivasyonu: 256-bit device_token + 6 haneli device_key kaydı
+    if (request.method === "POST" && path === "/api/device/register") {
+      if (!(await checkRateLimit(env, `reg:${ip}`, 20, 600))) {
+        return jsonResp({ error: "Çok fazla istek. Lütfen biraz bekleyin." }, 429, cors);
+      }
       const data = await request.json().catch(() => ({}));
       const mac = normMac(data.mac);
-      if (mac.replace(/[^0-9A-F]/g, "").length !== 12) {
-        return jsonResp({ error: "Geçersiz MAC adresi" }, 400);
+      const token = String(data.device_token || "").trim();
+      if (mac.replace(/[^0-9A-F]/g, "").length !== 12 || token.length < 32) {
+        return jsonResp({ error: "Geçersiz MAC veya cihaz anahtarı" }, 400, cors);
+      }
+      const tokenHash = await sha256Hex(token);
+      const prevRaw = await env.MAC_KV.get(`dev:${mac}`);
+      if (prevRaw) {
+        const prev = JSON.parse(prevRaw);
+        if (prev.token_hash && !safeEqual(prev.token_hash, tokenHash)) {
+          return jsonResp({ error: "Bu MAC başka bir cihaz anahtarıyla kayıtlı." }, 403, cors);
+        }
+        prev.token_hash = tokenHash;
+        if (!prev.device_key) {
+          const rnd = new Uint32Array(1);
+          crypto.getRandomValues(rnd);
+          prev.device_key = String(100000 + (rnd[0] % 900000));
+        }
+        prev.last_seen = Math.floor(Date.now() / 1000);
+        await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(prev));
+        return jsonResp({ ok: true, mac, device_key: prev.device_key }, 200, cors);
       }
       const rnd = new Uint32Array(1);
       crypto.getRandomValues(rnd);
-      const pin = String(1000 + (rnd[0] % 9000));
-      await env.MAC_KV.put(`pair:${mac}`, pin, { expirationTtl: 600 });
-      return jsonResp({ pin, expires_in: 600 });
+      const deviceKey = String(100000 + (rnd[0] % 900000));
+      const dev = {
+        mac,
+        device_key: deviceKey,
+        token_hash: tokenHash,
+        label: String(data.label || "Yeni Cihaz").trim(),
+        expires_at: "",
+        active: true,
+        sources: [],
+        last_seen: Math.floor(Date.now() / 1000),
+        updated_at: 0,
+      };
+      await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(dev));
+      return jsonResp({ ok: true, mac, device_key: deviceKey }, 200, cors);
+    }
+
+    if (request.method === "POST" && path === "/api/pair/start") {
+      if (!(await checkRateLimit(env, `pstart:${ip}`, 10, 600))) {
+        return jsonResp({ error: "Çok fazla eşleştirme isteği. Lütfen bekleyin." }, 429, cors);
+      }
+      const data = await request.json().catch(() => ({}));
+      const mac = normMac(data.mac);
+      const token = String(request.headers.get("X-Device-Token") || data.device_token || "").trim();
+      if (mac.replace(/[^0-9A-F]/g, "").length !== 12 || token.length < 32) {
+        return jsonResp({ error: "Geçersiz MAC adresi veya cihaz anahtarı" }, 400, cors);
+      }
+      const tokenHash = await sha256Hex(token);
+      const prevRaw = await env.MAC_KV.get(`dev:${mac}`);
+      if (prevRaw) {
+        const prev = JSON.parse(prevRaw);
+        if (prev.token_hash && !safeEqual(prev.token_hash, tokenHash)) {
+          return jsonResp({ error: "Cihaz doğrulaması başarısız." }, 403, cors);
+        }
+      }
+      const rnd = new Uint32Array(1);
+      crypto.getRandomValues(rnd);
+      const pin = String(100000 + (rnd[0] % 900000));
+      await env.MAC_KV.put(`pair:${mac}`, JSON.stringify({ pin, token_hash: tokenHash }), { expirationTtl: 300 });
+      return jsonResp({ pin, expires_in: 300 }, 200, cors);
     }
 
     if (request.method === "POST" && path === "/api/pair/submit") {
       const data = await request.json().catch(() => ({}));
       const mac = normMac(data.mac);
+      const rlKey = `psub:${ip}:${mac}`;
+      if (!(await checkRateLimit(env, rlKey, 5, 900))) {
+        return jsonResp({ error: "Çok fazla hatalı deneme. 15 dakika sonra tekrar deneyin." }, 429, cors);
+      }
       const pin = String(data.pin || "").trim();
-      const storedPin = await env.MAC_KV.get(`pair:${mac}`);
-      if (!storedPin || storedPin !== pin) {
-        return jsonResp({ error: "4 haneli doğrulama kodu hatalı veya süresi dolmuş." }, 403);
+      const storedRaw = await env.MAC_KV.get(`pair:${mac}`);
+      const stored = storedRaw ? JSON.parse(storedRaw) : null;
+      if (!stored || !safeEqual(stored.pin, pin)) {
+        return jsonResp({ error: "6 haneli doğrulama kodu hatalı veya süresi dolmuş." }, 403, cors);
       }
       const srcUrl = String(data.url || "").trim();
-      if (!srcUrl) return jsonResp({ error: "Lütfen yayın adresini girin." }, 400);
+      if (!srcUrl) return jsonResp({ error: "Lütfen yayın adresini girin." }, 400, cors);
+      await clearRateLimit(env, rlKey);
       const type = data.type === "xtream" ? "xtream" : "m3u";
       const prevRaw = await env.MAC_KV.get(`dev:${mac}`);
       const prev = prevRaw ? JSON.parse(prevRaw) : { mac, label: "QR Eşleştirme", active: true, sources: [] };
+      prev.token_hash = prev.token_hash || stored.token_hash;
       const newSrc = {
         id: `mac_qr_${Date.now()}`,
         name: String(data.name || "Mobil Playlist").trim(),
@@ -479,7 +580,7 @@ export default {
       prev.updated_at = Math.floor(Date.now() / 1000);
       await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(prev));
       await env.MAC_KV.delete(`pair:${mac}`);
-      return jsonResp({ ok: true });
+      return jsonResp({ ok: true }, 200, cors);
     }
 
     if (request.method === "GET" && (path === "/" || path === "/index.html")) {
@@ -493,50 +594,76 @@ export default {
 
     if (request.method === "GET" && path.startsWith("/api/device/")) {
       const mac = normMac(decodeURIComponent(path.slice("/api/device/".length)));
+      const reqToken = String(request.headers.get("X-Device-Token") || "").trim();
+      if (reqToken.length < 32) {
+        return jsonResp({ error: "Cihaz doğrulama anahtarı (X-Device-Token) gerekli." }, 401, cors);
+      }
       const raw = await env.MAC_KV.get(`dev:${mac}`);
-      if (!raw) return jsonResp({ error: "Bu MAC adresine tanımlı yayın bulunamadı." }, 404);
+      if (!raw) return jsonResp({ error: "Bu MAC adresine tanımlı yayın bulunamadı." }, 404, cors);
       const dev = JSON.parse(raw);
-      if (!dev.active) return jsonResp({ error: "Bu cihazın aboneliği pasif durumda." }, 403);
+      const reqHash = await sha256Hex(reqToken);
+      if (dev.token_hash && !safeEqual(dev.token_hash, reqHash)) {
+        return jsonResp({ error: "Cihaz doğrulama anahtarı geçersiz." }, 401, cors);
+      }
+      if (!dev.token_hash) {
+        dev.token_hash = reqHash;
+      }
+      if (!dev.active) return jsonResp({ error: "Bu cihazın aboneliği pasif durumda." }, 403, cors);
       const today = new Date().toISOString().slice(0, 10);
       if (dev.expires_at && dev.expires_at < today) {
-        return jsonResp({ error: `Abonelik süresi dolmuş (${dev.expires_at}).` }, 403);
+        return jsonResp({ error: `Abonelik süresi dolmuş (${dev.expires_at}).` }, 403, cors);
       }
       dev.last_seen = Math.floor(Date.now() / 1000);
       await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(dev));
       return jsonResp({
         mac: dev.mac,
         label: dev.label || "",
+        device_key: dev.device_key || "",
         updated_at: dev.updated_at || 0,
         sources: dev.sources || [],
-      });
+      }, 200, cors);
     }
 
     if (request.method === "POST" && path === "/api/admin/setup") {
       const existing = await env.MAC_KV.get("config:admin_hash");
-      if (existing) return jsonResp({ error: "Admin şifresi zaten belirlenmiş." }, 400);
+      if (existing) return jsonResp({ error: "İlk kurulum kilitli." }, 403);
       const data = await request.json().catch(() => ({}));
       const pw = String(data.password || "").trim();
-      if (pw.length < 4) return jsonResp({ error: "Şifre en az 4 karakter olmalıdır." }, 400);
+      if (pw.length < 10) return jsonResp({ error: "Şifre en az 10 karakter olmalıdır." }, 400);
       await env.MAC_KV.put("config:admin_hash", await hashPassword(pw, randomHex(16)));
       return jsonResp({ token: await createSession(env) });
     }
 
     if (request.method === "POST" && path === "/api/admin/login") {
+      const rlKey = `login:${ip}`;
+      if (!(await checkRateLimit(env, rlKey, 5, 900))) {
+        return jsonResp({ error: "Çok fazla hatalı giriş denemesi. 15 dakika bekleyin." }, 429);
+      }
       const stored = await env.MAC_KV.get("config:admin_hash");
       const data = await request.json().catch(() => ({}));
       if (!(await verifyPassword(String(data.password || ""), stored))) {
         return jsonResp({ error: "Şifre yanlış." }, 401);
       }
+      await clearRateLimit(env, rlKey);
       return jsonResp({ token: await createSession(env) });
     }
 
     if (request.method === "GET" && path === "/api/admin/devices") {
       if (!(await checkAuth(request, env))) return jsonResp({ error: "Yetkisiz erişim" }, 401);
-      const list = await env.MAC_KV.list({ prefix: "dev:" });
       const devices = [];
-      for (const k of list.keys) {
-        const v = await env.MAC_KV.get(k.name);
-        if (v) devices.push(JSON.parse(v));
+      let cursor = undefined;
+      for (;;) {
+        const list = await env.MAC_KV.list({ prefix: "dev:", cursor });
+        for (const k of list.keys) {
+          const v = await env.MAC_KV.get(k.name);
+          if (v) {
+            const parsed = JSON.parse(v);
+            delete parsed.token_hash;
+            devices.push(parsed);
+          }
+        }
+        if (list.list_complete || !list.cursor) break;
+        cursor = list.cursor;
       }
       devices.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
       return jsonResp({ devices });
@@ -553,6 +680,8 @@ export default {
       const prev = prevRaw ? JSON.parse(prevRaw) : {};
       const dev = {
         mac,
+        device_key: prev.device_key || String(data.device_key || "").trim(),
+        token_hash: prev.token_hash || "",
         label: String(data.label || "").trim(),
         expires_at: String(data.expires_at || "").trim(),
         active: data.active !== false,

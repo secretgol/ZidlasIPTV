@@ -23,6 +23,26 @@ PORT = int(os.environ.get("OPEN_IPTV_PANEL_PORT", "8787"))
 DB_PATH = Path(__file__).resolve().parent / "mac_panel.db"
 SESSIONS: dict[str, float] = {}
 SESSION_TTL = 12 * 3600
+RATE_LIMITS: dict[str, list[float]] = {}
+
+
+def check_rate_limit(key: str, max_attempts: int = 5, window_sec: int = 900) -> bool:
+    now = time.time()
+    arr = [t for t in RATE_LIMITS.get(key, []) if now - t < window_sec]
+    if len(arr) >= max_attempts:
+        RATE_LIMITS[key] = arr
+        return False
+    arr.append(now)
+    RATE_LIMITS[key] = arr
+    return True
+
+
+def clear_rate_limit(key: str) -> None:
+    RATE_LIMITS.pop(key, None)
+
+
+def sha256_hex(text: str) -> str:
+    return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
 def norm_mac(raw: str) -> str:
@@ -54,9 +74,16 @@ def init_db() -> None:
                 expires_at TEXT DEFAULT '',
                 sources_json TEXT DEFAULT '[]',
                 last_seen INTEGER DEFAULT 0,
-                updated_at INTEGER DEFAULT 0
+                updated_at INTEGER DEFAULT 0,
+                token_hash TEXT DEFAULT '',
+                device_key TEXT DEFAULT ''
             )"""
         )
+        for col in ("token_hash", "device_key"):
+            try:
+                con.execute(f"ALTER TABLE devices ADD COLUMN {col} TEXT DEFAULT ''")
+            except sqlite3.OperationalError:
+                pass
         con.commit()
 
 
@@ -382,16 +409,17 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         pass
 
-    def _send(self, code: int, body: bytes, ctype: str = "application/json; charset=utf-8"):
+    def _send(self, code: int, body: bytes, ctype: str = "application/json; charset=utf-8", allow_cors: bool = False):
         self.send_response(code)
         self.send_header("Content-Type", ctype)
         self.send_header("Content-Length", str(len(body)))
-        self.send_header("Access-Control-Allow-Origin", "*")
+        if allow_cors:
+            self.send_header("Access-Control-Allow-Origin", "*")
         self.end_headers()
         self.wfile.write(body)
 
-    def _json(self, code: int, obj: dict):
-        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"))
+    def _json(self, code: int, obj: dict, allow_cors: bool = False):
+        self._send(code, json.dumps(obj, ensure_ascii=False).encode("utf-8"), allow_cors=allow_cors)
 
     def _read_json(self) -> dict:
         ln = int(self.headers.get("Content-Length", "0"))
@@ -400,10 +428,12 @@ class Handler(BaseHTTPRequestHandler):
         return json.loads(self.rfile.read(ln).decode("utf-8"))
 
     def do_OPTIONS(self):
+        parsed = urllib.parse.urlparse(self.path)
         self.send_response(204)
-        self.send_header("Access-Control-Allow-Origin", "*")
-        self.send_header("Access-Control-Allow-Methods", "GET,POST,DELETE,OPTIONS")
-        self.send_header("Access-Control-Allow-Headers", "Content-Type,Authorization")
+        if parsed.path.startswith("/api/device"):
+            self.send_header("Access-Control-Allow-Origin", "*")
+            self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type,X-Device-Token")
         self.end_headers()
 
     def do_GET(self):
@@ -417,20 +447,30 @@ class Handler(BaseHTTPRequestHandler):
             return
         if path.startswith("/api/device/"):
             mac = norm_mac(urllib.parse.unquote(path[len("/api/device/") :]))
+            req_token = (self.headers.get("X-Device-Token") or "").strip()
+            if len(req_token) < 32:
+                self._json(401, {"error": "Cihaz doğrulama anahtarı (X-Device-Token) gerekli."}, allow_cors=True)
+                return
+            req_hash = sha256_hex(req_token)
             with sqlite3.connect(DB_PATH) as con:
                 row = con.execute(
-                    "SELECT label, active, expires_at, sources_json, updated_at FROM devices WHERE mac=?",
+                    "SELECT label, active, expires_at, sources_json, updated_at, token_hash, device_key FROM devices WHERE mac=?",
                     (mac,),
                 ).fetchone()
                 if not row:
-                    self._json(404, {"error": "Bu MAC adresine tanımlı yayın bulunamadı."})
+                    self._json(404, {"error": "Bu MAC adresine tanımlı yayın bulunamadı."}, allow_cors=True)
                     return
-                label, active, expires_at, sources_json, updated_at = row
+                label, active, expires_at, sources_json, updated_at, token_hash, device_key = row
+                if token_hash and not hmac.compare_digest(token_hash, req_hash):
+                    self._json(401, {"error": "Cihaz doğrulama anahtarı geçersiz."}, allow_cors=True)
+                    return
+                if not token_hash:
+                    con.execute("UPDATE devices SET token_hash=? WHERE mac=?", (req_hash, mac))
                 if not active:
-                    self._json(403, {"error": "Bu cihazın aboneliği pasif durumda."})
+                    self._json(403, {"error": "Bu cihazın aboneliği pasif durumda."}, allow_cors=True)
                     return
                 if expires_at and expires_at < time.strftime("%Y-%m-%d"):
-                    self._json(403, {"error": f"Abonelik süresi dolmuş ({expires_at})."})
+                    self._json(403, {"error": f"Abonelik süresi dolmuş ({expires_at})."}, allow_cors=True)
                     return
                 con.execute("UPDATE devices SET last_seen=? WHERE mac=?", (int(time.time()), mac))
                 con.commit()
@@ -439,9 +479,11 @@ class Handler(BaseHTTPRequestHandler):
                 {
                     "mac": mac,
                     "label": label,
+                    "device_key": device_key or "",
                     "updated_at": updated_at or 0,
                     "sources": json.loads(sources_json or "[]"),
                 },
+                allow_cors=True,
             )
             return
         if path == "/api/admin/devices":
@@ -472,13 +514,41 @@ class Handler(BaseHTTPRequestHandler):
         path = parsed.path
         data = self._read_json()
 
+        ip = self.client_address[0] if self.client_address else "unknown"
+
+        if path == "/api/device/register":
+            if not check_rate_limit(f"reg:{ip}", 20, 600):
+                self._json(429, {"error": "Çok fazla istek. Biraz bekleyin."}, allow_cors=True)
+                return
+            mac = norm_mac(str(data.get("mac", "")))
+            tok = str(data.get("device_token", "")).strip()
+            if len(re.sub(r"[^0-9A-F]", "", mac)) != 12 or len(tok) < 32:
+                self._json(400, {"error": "Geçersiz MAC veya cihaz anahtarı."}, allow_cors=True)
+                return
+            th = sha256_hex(tok)
+            with sqlite3.connect(DB_PATH) as con:
+                row = con.execute("SELECT token_hash, device_key FROM devices WHERE mac=?", (mac,)).fetchone()
+                if row and row[0] and not hmac.compare_digest(row[0], th):
+                    self._json(403, {"error": "Bu MAC başka bir cihaz anahtarıyla kayıtlı."}, allow_cors=True)
+                    return
+                dkey = (row[1] if row and row[1] else str(100000 + secrets.randbelow(900000)))
+                con.execute(
+                    """INSERT INTO devices(mac, label, active, sources_json, last_seen, token_hash, device_key)
+                       VALUES(?, 'Yeni Cihaz', 1, '[]', ?, ?, ?)
+                       ON CONFLICT(mac) DO UPDATE SET token_hash=excluded.token_hash, device_key=excluded.device_key, last_seen=excluded.last_seen""",
+                    (mac, int(time.time()), th, dkey),
+                )
+                con.commit()
+            self._json(200, {"ok": True, "mac": mac, "device_key": dkey}, allow_cors=True)
+            return
+
         if path == "/api/admin/setup":
             if get_admin_hash():
-                self._json(400, {"error": "Admin şifresi zaten belirlenmiş."})
+                self._json(403, {"error": "İlk kurulum kilitli."})
                 return
             pw = str(data.get("password", "")).strip()
-            if len(pw) < 4:
-                self._json(400, {"error": "Şifre en az 4 karakter olmalıdır."})
+            if len(pw) < 10:
+                self._json(400, {"error": "Şifre en az 10 karakter olmalıdır."})
                 return
             set_admin_password(pw)
             tok = secrets.token_urlsafe(32)
@@ -487,10 +557,15 @@ class Handler(BaseHTTPRequestHandler):
             return
 
         if path == "/api/admin/login":
+            rl_key = f"login:{ip}"
+            if not check_rate_limit(rl_key, 5, 900):
+                self._json(429, {"error": "Çok fazla hatalı giriş denemesi. 15 dakika bekleyin."})
+                return
             pw = str(data.get("password", ""))
             if not verify_password(pw, get_admin_hash()):
                 self._json(401, {"error": "Şifre yanlış."})
                 return
+            clear_rate_limit(rl_key)
             tok = secrets.token_urlsafe(32)
             SESSIONS[tok] = time.time() + SESSION_TTL
             self._json(200, {"token": tok})
