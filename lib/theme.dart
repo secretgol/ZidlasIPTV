@@ -133,28 +133,11 @@ ThemeData buildTheme([String themeId = 'emerald_night', int customAccentHex = 0]
     focusColor: accent.withValues(alpha: 0.34),
     hoverColor: accent.withValues(alpha: 0.14),
     highlightColor: accent.withValues(alpha: 0.22),
-    filledButtonTheme: FilledButtonThemeData(
-      style: ButtonStyle(side: focusSide),
-    ),
-    outlinedButtonTheme: OutlinedButtonThemeData(
-      style: ButtonStyle(
-        side: WidgetStateProperty.resolveWith((states) {
-          if (states.contains(WidgetState.focused)) return const BorderSide(color: Colors.white, width: 2.2);
-          return const BorderSide(color: kBorder, width: 1);
-        }),
-      ),
-    ),
     textButtonTheme: TextButtonThemeData(
       style: ButtonStyle(side: focusSide),
     ),
     iconButtonTheme: IconButtonThemeData(
       style: ButtonStyle(side: focusSide),
-    ),
-    chipTheme: ChipThemeData(
-      backgroundColor: s2,
-      selectedColor: accent.withValues(alpha: 0.26),
-      side: const BorderSide(color: kBorder),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
     ),
     listTileTheme: ListTileThemeData(
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
@@ -243,13 +226,18 @@ ThemeData buildTheme([String themeId = 'emerald_night', int customAccentHex = 0]
         foregroundColor: onAccent,
         textStyle: const TextStyle(fontWeight: FontWeight.w700),
         shape: const StadiumBorder(),
-      ),
+      ).copyWith(side: focusSide),
     ),
     outlinedButtonTheme: OutlinedButtonThemeData(
       style: OutlinedButton.styleFrom(
         foregroundColor: kText,
         side: const BorderSide(color: kBorder),
         shape: const StadiumBorder(),
+      ).copyWith(
+        side: WidgetStateProperty.resolveWith((states) {
+          if (states.contains(WidgetState.focused)) return const BorderSide(color: Colors.white, width: 2.2);
+          return const BorderSide(color: kBorder, width: 1);
+        }),
       ),
     ),
     textTheme: const TextTheme(
