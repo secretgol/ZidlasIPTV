@@ -31,12 +31,22 @@ class AppState extends ChangeNotifier {
   bool autoEpg = true;
   String epgRegion = 'tr';
   double playerVolume = 100.0;
-  String themeId = 'emerald_night';
+  String themeId = 'tvos_glass';
   int customAccentHex = 0;
   String cardSize = 'normal'; // 'small' | 'normal' | 'large'
   int gridColumns = 6; // 4 | 5 | 6 | 7
   String sidebarMode = 'auto'; // 'auto' | 'icons' | 'labels'
-  String sidebarSide = 'left'; // 'left' | 'right'
+  String sidebarSide = 'top'; // 'top' (tvOS) | 'left' | 'right'
+  String fontStyle = 'modern'; // 'modern' | 'cinema' | 'bold'
+  double textScale = 1.0; // 0.9 .. 1.25
+  bool simpleMode = false; // Basit Mod (büyük sade kutucuklar)
+  bool lowRamMode = true; // Düşük RAM / Android TV Box 60 FPS akıcılık modu
+  int timeshiftBufferMb = 512; // 256 | 512 | 1024 | 2048
+  bool autoNextEpisode = true;
+  String openSubtitlesApiKey = '';
+  Set<String> favoriteTeams = {};
+  Set<String> hiddenHomeRows = {};
+  Map<String, Map<String, String>> trackPrefs = {};
   Set<String> watchedKeys = {};
   String appLang = 'tr'; // 'tr' | 'en' | 'de' | 'fr' | 'ar'
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
@@ -102,13 +112,36 @@ class AppState extends ChangeNotifier {
     autoEpg = _prefs.getBool('auto_epg') ?? true;
     epgRegion = _prefs.getString('epg_region') ?? 'tr';
     playerVolume = (_prefs.getDouble('player_volume') ?? 100.0).clamp(0.0, 100.0);
-    themeId = _prefs.getString('theme_id') ?? 'emerald_night';
-    if (themeId == 'ipvio') themeId = 'emerald_night';
+    themeId = _prefs.getString('theme_id') ?? 'tvos_glass';
+    if (themeId == 'ipvio') themeId = 'tvos_glass';
     customAccentHex = _prefs.getInt('custom_accent_hex') ?? 0;
     cardSize = _prefs.getString('card_size') ?? 'normal';
     gridColumns = (_prefs.getInt('grid_columns') ?? 6).clamp(4, 7);
     sidebarMode = _prefs.getString('sidebar_mode') ?? 'auto';
-    sidebarSide = _prefs.getString('sidebar_side') ?? 'left';
+    sidebarSide = _prefs.getString('sidebar_side') ?? (themeId == 'tvos_glass' ? 'top' : 'left');
+    fontStyle = _prefs.getString('font_style') ?? 'modern';
+    textScale = (_prefs.getDouble('text_scale') ?? 1.0).clamp(0.85, 1.3);
+    simpleMode = _prefs.getBool('simple_mode') ?? false;
+    lowRamMode = _prefs.getBool('low_ram_mode') ?? Platform.isAndroid;
+    timeshiftBufferMb = (_prefs.getInt('timeshift_buffer_mb') ?? 512).clamp(256, 2048);
+    autoNextEpisode = _prefs.getBool('auto_next_episode') ?? true;
+    openSubtitlesApiKey = _prefs.getString('opensubtitles_key') ?? '';
+    favoriteTeams = (_prefs.getStringList('favorite_teams') ?? const []).toSet();
+    hiddenHomeRows = (_prefs.getStringList('hidden_home_rows') ?? const []).toSet();
+    try {
+      final rawTracks = jsonDecode(_prefs.getString('media_track_prefs') ?? '{}');
+      if (rawTracks is Map) {
+        trackPrefs = {
+          for (final e in rawTracks.entries)
+            if (e.value is Map)
+              e.key.toString(): {
+                for (final kv in (e.value as Map).entries) kv.key.toString(): kv.value.toString(),
+              }
+        };
+      }
+    } catch (_) {
+      trackPrefs = {};
+    }
     watchedKeys = (_prefs.getStringList('watched_keys') ?? const []).toSet();
     appLang = _prefs.getString('app_lang') ?? 'tr';
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
@@ -249,12 +282,19 @@ class AppState extends ChangeNotifier {
     await _prefs.setDouble('player_volume', playerVolume);
   }
 
-  /// Trakt (JSON) veya Letterboxd (CSV) dışa aktarımından izleme listesini içe aktarır.
+  /// Trakt (JSON), Letterboxd (CSV) veya MyAnimeList (XML) dışa aktarımından izleme listesini içe aktarır.
   Future<({int imported, int parsed})> importWatchlistFromText(String raw) async {
     final titles = <String>[];
     final trimmed = raw.trim();
     if (trimmed.isEmpty) return (imported: 0, parsed: 0);
-    if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
+    if (trimmed.startsWith('<')) {
+      // MyAnimeList XML (<series_title><![CDATA[...]]></series_title> veya <title>...</title>)
+      final rx = RegExp(r'<(?:series_title|title)>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</(?:series_title|title)>', caseSensitive: false, dotAll: true);
+      for (final m in rx.allMatches(trimmed)) {
+        final t = (m.group(1) ?? '').trim();
+        if (t.isNotEmpty) titles.add(t);
+      }
+    } else if (trimmed.startsWith('[') || trimmed.startsWith('{')) {
       try {
         final decoded = jsonDecode(trimmed);
         final list = decoded is List ? decoded : (decoded is Map ? (decoded['items'] ?? decoded['watchlist'] ?? []) : []);
@@ -380,6 +420,88 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> setFontStyle(String style) async {
+    fontStyle = style;
+    await _prefs.setString('font_style', style);
+    notifyListeners();
+  }
+
+  Future<void> setTextScale(double scale) async {
+    textScale = scale.clamp(0.85, 1.3);
+    await _prefs.setDouble('text_scale', textScale);
+    notifyListeners();
+  }
+
+  Future<void> setSimpleMode(bool v) async {
+    simpleMode = v;
+    await _prefs.setBool('simple_mode', v);
+    notifyListeners();
+  }
+
+  Future<void> setLowRamMode(bool v) async {
+    lowRamMode = v;
+    await _prefs.setBool('low_ram_mode', v);
+    notifyListeners();
+  }
+
+  Future<void> setTimeshiftBufferMb(int mb) async {
+    timeshiftBufferMb = mb.clamp(256, 2048);
+    await _prefs.setInt('timeshift_buffer_mb', timeshiftBufferMb);
+    notifyListeners();
+  }
+
+  Future<void> setAutoNextEpisode(bool v) async {
+    autoNextEpisode = v;
+    await _prefs.setBool('auto_next_episode', v);
+    notifyListeners();
+  }
+
+  Future<void> setOpenSubtitlesKey(String key) async {
+    openSubtitlesApiKey = key.trim();
+    await _prefs.setString('opensubtitles_key', openSubtitlesApiKey);
+    notifyListeners();
+  }
+
+  Future<void> toggleFavoriteTeam(String teamName) async {
+    final t = teamName.trim();
+    if (t.isEmpty) return;
+    if (favoriteTeams.contains(t)) {
+      favoriteTeams.remove(t);
+    } else {
+      favoriteTeams.add(t);
+    }
+    await _prefs.setStringList('favorite_teams', favoriteTeams.toList());
+    notifyListeners();
+  }
+
+  Future<void> toggleHomeRowVisibility(String rowKey) async {
+    if (hiddenHomeRows.contains(rowKey)) {
+      hiddenHomeRows.remove(rowKey);
+    } else {
+      hiddenHomeRows.add(rowKey);
+    }
+    await _prefs.setStringList('hidden_home_rows', hiddenHomeRows.toList());
+    notifyListeners();
+  }
+
+  Map<String, String> getTrackPref(String mediaKey) => trackPrefs[mediaKey] ?? const {};
+
+  Future<void> saveTrackPref(String mediaKey, {String? audioId, String? subId, String? subUrl}) async {
+    if (mediaKey.isEmpty) return;
+    final cur = Map<String, String>.from(trackPrefs[mediaKey] ?? const {});
+    if (audioId != null) cur['audio'] = audioId;
+    if (subId != null) cur['sub'] = subId;
+    if (subUrl != null) cur['subUrl'] = subUrl;
+    trackPrefs[mediaKey] = cur;
+    if (trackPrefs.length > 200) {
+      final keys = trackPrefs.keys.toList();
+      for (var i = 0; i < keys.length - 200; i++) {
+        trackPrefs.remove(keys[i]);
+      }
+    }
+    await _prefs.setString('media_track_prefs', jsonEncode(trackPrefs));
+  }
+
   Future<void> toggleWatched(String key) async {
     if (watchedKeys.contains(key)) {
       watchedKeys.remove(key);
@@ -391,18 +513,26 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> resetAppearanceDefaults() async {
-    themeId = 'emerald_night';
+    themeId = 'tvos_glass';
     customAccentHex = 0;
     cardSize = 'normal';
     gridColumns = 6;
     sidebarMode = 'auto';
-    sidebarSide = 'left';
+    sidebarSide = 'top';
+    fontStyle = 'modern';
+    textScale = 1.0;
+    simpleMode = false;
+    hiddenHomeRows.clear();
     await _prefs.setString('theme_id', themeId);
     await _prefs.setInt('custom_accent_hex', customAccentHex);
     await _prefs.setString('card_size', cardSize);
     await _prefs.setInt('grid_columns', gridColumns);
     await _prefs.setString('sidebar_mode', sidebarMode);
     await _prefs.setString('sidebar_side', sidebarSide);
+    await _prefs.setString('font_style', fontStyle);
+    await _prefs.setDouble('text_scale', textScale);
+    await _prefs.setBool('simple_mode', simpleMode);
+    await _prefs.setStringList('hidden_home_rows', const []);
     notifyListeners();
   }
 

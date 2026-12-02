@@ -94,13 +94,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       });
     });
     _posSub = p.stream.position.listen((d) {
-      if (mounted && _dragPosSec == null) setState(() => _pos = d);
+      if (mounted && _dragPosSec == null) {
+        setState(() => _pos = d);
+        _checkAutoNext();
+      }
     });
     _durSub = p.stream.duration.listen((d) {
       if (mounted) setState(() => _dur = d);
     });
-    _tracksSub = p.stream.tracks.listen((_) {
-      if (mounted) setState(() {});
+    _tracksSub = p.stream.tracks.listen((tracks) {
+      if (!mounted) return;
+      _restoreSavedTracks(p, tracks);
+      setState(() {});
     });
     _trackSub = p.stream.track.listen((_) {
       if (mounted) setState(() {});
@@ -125,6 +130,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Timer? _osdTimer;
   Timer? _volOsdTimer;
   Timer? _reconnectTimer;
+  Timer? _nextEpTimer;
 
   bool _playing = true;
   double _volume = 100.0;
@@ -133,6 +139,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   Duration _pos = Duration.zero;
   Duration _dur = Duration.zero;
   double? _dragPosSec;
+  bool _introSkipped = false;
+  bool _nextDismissed = false;
+  int _nextCountdown = 0;
+  String _restoredTracksKey = '';
+
+  Player? _pipPlayer;
+  VideoController? _pipCtrl;
+  Channel? _pipChannel;
 
   int _sleepMinutes = 0;
   double _rate = 1.0;
@@ -268,7 +282,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       await native.setProperty('network-timeout', '30');
       await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
       await native.setProperty('cache', 'yes');
-      await native.setProperty('demuxer-max-bytes', '64MiB');
+      final bufMb = widget.state.timeshiftBufferMb.clamp(256, 2048);
+      await native.setProperty('demuxer-max-bytes', '${bufMb}MiB');
+      await native.setProperty('demuxer-max-back-bytes', '${(bufMb ~/ 2)}MiB');
       await native.setProperty('demuxer-seekable-cache', 'yes');
       await native.setProperty('alang', 'tur,tr,eng,en');
       await native.setProperty('slang', 'tur,tr,eng,en');
@@ -323,7 +339,118 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
     _dur = v.duration;
     _playing = v.isPlaying;
+    _checkAutoNext();
     setState(() {});
+  }
+
+  PlayItem? get _nextEpisodeItem {
+    if (_cur.playlist.isEmpty || _cur.playlistIndex < 0) return null;
+    final nxt = _cur.playlistIndex + 1;
+    if (nxt >= _cur.playlist.length) return null;
+    return _cur.playlist[nxt];
+  }
+
+  void _checkAutoNext() {
+    if (!widget.state.autoNextEpisode || _cur.isLive || _nextDismissed) return;
+    final nxt = _nextEpisodeItem;
+    if (nxt == null) return;
+    if (_dur.inSeconds < 90) return;
+    final rem = (_dur - _pos).inSeconds;
+    if (rem <= 35 && rem >= 0 && _nextEpTimer == null) {
+      setState(() => _nextCountdown = 10);
+      _nextEpTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+        if (!mounted || _nextDismissed) {
+          t.cancel();
+          _nextEpTimer = null;
+          return;
+        }
+        if (_nextCountdown <= 1) {
+          t.cancel();
+          _nextEpTimer = null;
+          _playNextEpisode();
+        } else {
+          setState(() => _nextCountdown--);
+        }
+      });
+    }
+  }
+
+  void _playNextEpisode() {
+    final nxt = _nextEpisodeItem;
+    if (nxt == null) return;
+    _nextEpTimer?.cancel();
+    _nextEpTimer = null;
+    _save();
+    setState(() {
+      _cur = PlayItem(
+        title: nxt.title,
+        url: nxt.url,
+        key: nxt.key,
+        kind: nxt.kind,
+        poster: nxt.poster,
+        subtitle: nxt.subtitle,
+        userAgent: nxt.userAgent,
+        playlist: _cur.playlist,
+        playlistIndex: _cur.playlistIndex + 1,
+      );
+      _introSkipped = false;
+      _nextDismissed = false;
+      _nextCountdown = 0;
+      _restoredTracksKey = '';
+      _pos = Duration.zero;
+      _dur = Duration.zero;
+    });
+    _start();
+  }
+
+  void _restoreSavedTracks(Player p, Tracks tracks) {
+    if (_restoredTracksKey == _cur.key) return;
+    if (tracks.audio.length <= 2 && tracks.subtitle.length <= 2) return;
+    final pref = widget.state.getTrackPref(_cur.key);
+    if (pref.isEmpty) {
+      _restoredTracksKey = _cur.key;
+      return;
+    }
+    _restoredTracksKey = _cur.key;
+    final aId = pref['audio'];
+    if (aId != null && aId.isNotEmpty) {
+      final found = tracks.audio.where((x) => x.id == aId).firstOrNull;
+      if (found != null) p.setAudioTrack(found);
+    }
+    final sUrl = pref['subUrl'];
+    final sId = pref['sub'];
+    if (sUrl != null && sUrl.isNotEmpty) {
+      p.setSubtitleTrack(SubtitleTrack.uri(sUrl));
+    } else if (sId != null && sId.isNotEmpty) {
+      final found = tracks.subtitle.where((x) => x.id == sId).firstOrNull;
+      if (found != null) p.setSubtitleTrack(found);
+    }
+  }
+
+  Future<void> _startPipChannel(Channel c) async {
+    await _closePip();
+    final p = Player();
+    final ctrl = VideoController(p);
+    await p.setVolume(0);
+    await p.open(Media(c.url, httpHeaders: {'User-Agent': _cur.userAgent}), play: true);
+    if (!mounted) {
+      await p.dispose();
+      return;
+    }
+    setState(() {
+      _pipPlayer = p;
+      _pipCtrl = ctrl;
+      _pipChannel = c;
+    });
+  }
+
+  Future<void> _closePip() async {
+    final old = _pipPlayer;
+    _pipPlayer = null;
+    _pipCtrl = null;
+    _pipChannel = null;
+    if (old != null) await old.dispose();
+    if (mounted) setState(() {});
   }
 
   void _togglePlayPause() {
@@ -705,13 +832,79 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       );
       if (picked != null && picked.isNotEmpty) {
         await player.setSubtitleTrack(SubtitleTrack.uri(picked));
+        await widget.state.saveTrackPref(_cur.key, subUrl: picked);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı yüklendi.')));
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı yüklendi ve kaydedildi.')));
         }
       }
     } catch (_) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı araması başarısız oldu.')));
+      }
+    }
+  }
+
+  Future<void> _searchOpenSubtitles() async {
+    final query = _cur.title.replaceAll(RegExp(r'\(\d{4}\)|\[.*?\]|S\d+E\d+', caseSensitive: false), '').trim();
+    if (query.isEmpty) return;
+    try {
+      final headers = <String, String>{
+        'User-Agent': 'ZidlasIPTV v1.6.0',
+        'Accept': 'application/json',
+        if (widget.state.openSubtitlesApiKey.isNotEmpty) 'Api-Key': widget.state.openSubtitlesApiKey,
+      };
+      final uri = Uri.parse(
+        'https://rest.opensubtitles.org/search/query-${Uri.encodeComponent(query)}/sublanguageid-tur,eng',
+      );
+      final r = await http.get(uri, headers: headers).timeout(const Duration(seconds: 12));
+      if (r.statusCode != 200 || !mounted) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles yanıt vermedi; SubDL deneyebilirsiniz.')));
+        }
+        return;
+      }
+      final raw = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
+      final list = raw is List ? raw : const [];
+      if (list.isEmpty) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles üzerinde altyazı bulunamadı.')));
+        return;
+      }
+      final picked = await showDialog<String>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: Text('OpenSubtitles Sonuçları (${list.length})'),
+          content: SizedBox(
+            width: 440,
+            height: 340,
+            child: ListView.builder(
+              itemCount: list.length.clamp(0, 30),
+              itemBuilder: (_, i) {
+                final x = list[i] as Map;
+                final release = '${x['SubFileName'] ?? x['MovieReleaseName'] ?? 'Altyazı ${i + 1}'}';
+                final lang = '${x['ISO639'] ?? x['LanguageName'] ?? ''}'.toUpperCase();
+                final dl = '${x['SubDownloadLink'] ?? ''}'.replaceAll('.gz', '');
+                return ListTile(
+                  dense: true,
+                  leading: TagPill(lang.isEmpty ? 'SUB' : lang),
+                  title: Text(release, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () => Navigator.pop(ctx, dl),
+                );
+              },
+            ),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal'))],
+        ),
+      );
+      if (picked != null && picked.isNotEmpty) {
+        await player.setSubtitleTrack(SubtitleTrack.uri(picked));
+        await widget.state.saveTrackPref(_cur.key, subUrl: picked);
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles altyazısı yüklendi.')));
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles araması başarısız oldu.')));
       }
     }
   }
@@ -757,6 +950,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _focus.dispose();
     _playBtnFocus.dispose();
     _save();
+    _nextEpTimer?.cancel();
+    _pipPlayer?.dispose();
     _exo?.removeListener(_onExoTick);
     _exo?.dispose();
     _mpv?.dispose();
@@ -807,6 +1002,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   trailing: a == cur ? const Icon(Icons.check_rounded, color: kCyan) : null,
                   onTap: () {
                     player.setAudioTrack(a);
+                    widget.state.saveTrackPref(_cur.key, audioId: a.id);
                     Navigator.pop(ctx);
                   },
                 ),
@@ -862,6 +1058,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     trailing: s == cur ? const Icon(Icons.check_rounded, color: kCyan) : null,
                     onTap: () {
                       player.setSubtitleTrack(s);
+                      widget.state.saveTrackPref(_cur.key, subId: s.id, subUrl: '');
                       Navigator.pop(ctx);
                     },
                   ),
@@ -871,6 +1068,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   onTap: () {
                     Navigator.pop(ctx);
                     _searchOnlineSubtitles();
+                  },
+                ),
+                ListTile(
+                  leading: const Icon(Icons.subtitles_outlined, color: kGold),
+                  title: const Text('Çevrimiçi Altyazı Ara (OpenSubtitles · TR/EN)'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _searchOpenSubtitles();
                   },
                 ),
                 ListTile(
@@ -983,6 +1188,43 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               _showSubtitleSheet();
             },
           ),
+          if (_cur.isLive && _cur.zapList.length > 1)
+            ListTile(
+              leading: const Icon(Icons.picture_in_picture_alt_rounded, color: kCyan),
+              title: Text(_pipChannel != null ? 'PiP Kapat (${_pipChannel!.displayName})' : 'İkinci Yayın (PiP Pencere)'),
+              subtitle: const Text('Köşede ikinci bir canlı kanalı sessiz takip et'),
+              onTap: () async {
+                Navigator.pop(ctx);
+                if (_pipChannel != null) {
+                  await _closePip();
+                  return;
+                }
+                final picked = await showDialog<Channel>(
+                  context: context,
+                  builder: (dCtx) => AlertDialog(
+                    title: const Text('İkinci Yayın (PiP) Kanal Seç'),
+                    content: SizedBox(
+                      width: 380,
+                      height: 360,
+                      child: ListView.builder(
+                        itemCount: _cur.zapList.length,
+                        itemBuilder: (_, i) {
+                          final ch = _cur.zapList[i];
+                          return ListTile(
+                            dense: true,
+                            leading: ChannelLogo(ch.logo, name: ch.displayName),
+                            title: Text(ch.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
+                            onTap: () => Navigator.pop(dCtx, ch),
+                          );
+                        },
+                      ),
+                    ),
+                    actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('İptal'))],
+                  ),
+                );
+                if (picked != null) await _startPipChannel(picked);
+              },
+            ),
           ListTile(
             leading: const Icon(Icons.open_in_new_rounded, color: kGold),
             title: const Text('Harici Oynatıcıda Aç (VLC / MX Player)'),
@@ -1798,6 +2040,113 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           ),
                         ]),
                       ),
+                    ),
+                  ),
+
+                // Intro Atla (+85 sn) hızlı butonu
+                if (!_cur.isLive && !_introSkipped && _pos.inSeconds >= 12 && _pos.inSeconds <= 180 && _nextCountdown == 0)
+                  Positioned(
+                    right: 24,
+                    bottom: _hudVisible ? 128 : 34,
+                    child: FilledButton.icon(
+                      style: FilledButton.styleFrom(
+                        backgroundColor: Colors.white.withValues(alpha: 0.92),
+                        foregroundColor: const Color(0xFF0A0F1D),
+                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                      ),
+                      onPressed: () {
+                        setState(() => _introSkipped = true);
+                        _seekBy(85);
+                      },
+                      icon: const Icon(Icons.skip_next_rounded, size: 20),
+                      label: const Text('Intro Atla (+85 sn)', style: TextStyle(fontWeight: FontWeight.w800)),
+                    ),
+                  ),
+
+                // Otomatik Sonraki Bölüm geri sayım kartı
+                if (_nextCountdown > 0 && _nextEpisodeItem != null)
+                  Positioned(
+                    right: 24,
+                    bottom: _hudVisible ? 128 : 34,
+                    child: Container(
+                      width: 310,
+                      padding: const EdgeInsets.all(14),
+                      decoration: BoxDecoration(
+                        color: const Color(0xEE131B2E),
+                        borderRadius: BorderRadius.circular(18),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.3), width: 1.5),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18)],
+                      ),
+                      child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                        Text('SONRAKİ BÖLÜM · $_nextCountdown sn', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGold, letterSpacing: 0.6)),
+                        const SizedBox(height: 4),
+                        Text(_nextEpisodeItem!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                        const SizedBox(height: 10),
+                        Row(children: [
+                          Expanded(
+                            child: FilledButton.icon(
+                              style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0A0F1D)),
+                              onPressed: _playNextEpisode,
+                              icon: const Icon(Icons.play_arrow_rounded, size: 18),
+                              label: const Text('Şimdi Geç', style: TextStyle(fontWeight: FontWeight.w800)),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          OutlinedButton(
+                            onPressed: () {
+                              _nextEpTimer?.cancel();
+                              _nextEpTimer = null;
+                              setState(() {
+                                _nextDismissed = true;
+                                _nextCountdown = 0;
+                              });
+                            },
+                            child: const Text('İptal'),
+                          ),
+                        ]),
+                      ]),
+                    ),
+                  ),
+
+                // İkinci Yayın (PiP Pencere)
+                if (_pipCtrl != null && _pipChannel != null)
+                  Positioned(
+                    right: 20,
+                    bottom: _hudVisible ? 132 : 24,
+                    child: Container(
+                      width: 260,
+                      height: 148,
+                      decoration: BoxDecoration(
+                        color: Colors.black,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.55), width: 2),
+                        boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.65), blurRadius: 18)],
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: Stack(fit: StackFit.expand, children: [
+                        Video(controller: _pipCtrl!, fit: BoxFit.cover, controls: NoVideoControls),
+                        Positioned(
+                          left: 8,
+                          top: 6,
+                          child: Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(6)),
+                            child: Text(_pipChannel!.displayName, style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white)),
+                          ),
+                        ),
+                        Positioned(
+                          right: 4,
+                          top: 4,
+                          child: InkWell(
+                            onTap: _closePip,
+                            child: const CircleAvatar(
+                              radius: 12,
+                              backgroundColor: Colors.black87,
+                              child: Icon(Icons.close_rounded, size: 14, color: Colors.white),
+                            ),
+                          ),
+                        ),
+                      ]),
                     ),
                   ),
 

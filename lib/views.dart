@@ -1542,13 +1542,16 @@ class _VodViewState extends State<VodView> {
   bool _rowsLoading = false;
   bool _rowMode = true;
   String query = '', cat = '', sort = 'default';
+  String _filterYear = '', _filterTag = '';
+  double _filterMinRating = 0;
   bool more = true, busy = false;
   int gen = 0, ver = -1, vVer = -1, wVer = -1;
   Timer? deb;
 
   AppState get s => widget.state;
   String? get _vodSrc => s.mergeVodSources ? '*' : s.active?.id;
-  bool get _showRows => !widget.watchOnly && _rowMode && cat.isEmpty && query.trim().isEmpty && sort == 'default';
+  bool get _hasAdvFilter => _filterYear.isNotEmpty || _filterTag.isNotEmpty || _filterMinRating > 0;
+  bool get _showRows => !widget.watchOnly && _rowMode && cat.isEmpty && query.trim().isEmpty && sort == 'default' && !_hasAdvFilter;
 
   @override
   void initState() {
@@ -1666,12 +1669,17 @@ class _VodViewState extends State<VodView> {
     if (src == null || src.isEmpty || busy || !more) return;
     busy = true;
     final myGen = gen;
+    final effectiveQ = [
+      if (query.trim().isNotEmpty) query.trim(),
+      if (_filterYear.isNotEmpty) _filterYear,
+      if (_filterTag.isNotEmpty) _filterTag,
+    ].join(' ');
     final r = await Db.items(
       src: src,
       profile: s.profile.id,
       kind: widget.kind,
       cat: cat,
-      q: query,
+      q: effectiveQ,
       watchOnly: widget.watchOnly,
       kids: s.profile.kids,
       sort: sort,
@@ -1680,9 +1688,81 @@ class _VodViewState extends State<VodView> {
     if (myGen != gen) return;
     busy = false;
     if (!mounted) return;
-    items.addAll(r);
+    final filtered = _filterMinRating > 0
+        ? r.where((it) => (double.tryParse(it.rating) ?? 0) >= _filterMinRating).toList()
+        : r;
+    items.addAll(filtered);
     more = r.length >= Db.pageSize;
     setState(() {});
+  }
+
+  Future<void> _showAdvancedFilterDialog() async {
+    var y = _filterYear;
+    var tag = _filterTag;
+    var minR = _filterMinRating;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Gelişmiş Keşfet Filtreleri'),
+          content: SizedBox(
+            width: 460,
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              const Text('Yıl', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final yr in ['', '2026', '2025', '2024', '2023', '2022', '2021', '2020'])
+                  ChoiceChip(
+                    label: Text(yr.isEmpty ? 'Tümü' : yr),
+                    selected: y == yr,
+                    onSelected: (_) => setLocal(() => y = yr),
+                  ),
+              ]),
+              const SizedBox(height: 14),
+              const Text('Minimum Puan (IMDb)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final rt in [0.0, 6.0, 7.0, 8.0])
+                  ChoiceChip(
+                    label: Text(rt == 0 ? 'Tümü' : '★ ${rt.toInt()}+'),
+                    selected: minR == rt,
+                    onSelected: (_) => setLocal(() => minR = rt),
+                  ),
+              ]),
+              const SizedBox(height: 14),
+              const Text('Dil / Ülke / Kalite Etiketi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final tg in [('', 'Tümü'), ('TR', 'TR / Dublaj'), ('EN', 'İngilizce'), ('4K', '4K UHD')])
+                  ChoiceChip(
+                    label: Text(tg.$2),
+                    selected: tag == tg.$1,
+                    onSelected: (_) => setLocal(() => tag = tg.$1),
+                  ),
+              ]),
+            ]),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () {
+                y = '';
+                tag = '';
+                minR = 0;
+                Navigator.pop(ctx, true);
+              },
+              child: const Text('Temizle'),
+            ),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Uygula')),
+          ],
+        ),
+      ),
+    );
+    if (ok == true && mounted) {
+      _filterYear = y;
+      _filterTag = tag;
+      _filterMinRating = minR;
+      _filterChanged();
+    }
   }
 
   void _filterChanged() {
@@ -2006,14 +2086,27 @@ class _VodViewState extends State<VodView> {
               icon: Icons.apps_rounded,
               value: _totalCount > 0 ? '$_totalCount' : 'Tümü',
               label: widget.kind == 'series' ? 'Tüm Diziler' : 'Tüm Filmler',
-              selected: cat.isEmpty && sort == 'default' && query.isEmpty && _rowMode,
+              selected: cat.isEmpty && sort == 'default' && query.isEmpty && !_hasAdvFilter && _rowMode,
               onTap: () {
                 cat = '';
                 sort = 'default';
                 query = '';
+                _filterYear = '';
+                _filterTag = '';
+                _filterMinRating = 0;
                 _rowMode = true;
                 _filterChanged();
               },
+            ),
+            const SizedBox(width: 8),
+            _filterTile(
+              icon: Icons.tune_rounded,
+              value: _hasAdvFilter ? 'Aktif' : 'Filtre',
+              label: _hasAdvFilter
+                  ? [if (_filterYear.isNotEmpty) _filterYear, if (_filterMinRating > 0) '★${_filterMinRating.toInt()}+', if (_filterTag.isNotEmpty) _filterTag].join(' · ')
+                  : 'Yıl / Puan / Dil',
+              selected: _hasAdvFilter,
+              onTap: _showAdvancedFilterDialog,
             ),
             const SizedBox(width: 8),
             _filterTile(
@@ -2731,6 +2824,7 @@ class SeriesScreen extends StatefulWidget {
 
 class _SeriesScreenState extends State<SeriesScreen> {
   late final Future<Map<int, List<Episode>>> future;
+  int? _selectedSeason;
 
   @override
   void initState() {
@@ -2739,68 +2833,316 @@ class _SeriesScreenState extends State<SeriesScreen> {
     future = src == null ? Future.value(<int, List<Episode>>{}) : fetchEpisodes(src, widget.series);
   }
 
+  void _playEpisode(BuildContext context, Map<int, List<Episode>> data, int season, int epIdx) {
+    final it = widget.series;
+    final ua = widget.state.active?.effectiveUa ?? kUa;
+    final allSeasons = data.keys.toList()..sort();
+    final flat = <PlayItem>[];
+    var targetIdx = 0;
+    for (final sn in allSeasons) {
+      final list = data[sn] ?? const [];
+      for (var i = 0; i < list.length; i++) {
+        final e = list[i];
+        if (sn == season && i == epIdx) targetIdx = flat.length;
+        flat.add(PlayItem(
+          title: '${it.name}  S${sn.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
+          url: e.url,
+          key: '${it.key}|$sn|${e.number}',
+          kind: 'series',
+          poster: e.thumb.isNotEmpty ? e.thumb : it.poster,
+          subtitle: e.title,
+          userAgent: ua,
+        ));
+      }
+    }
+    if (flat.isEmpty) return;
+    final cur = flat[targetIdx];
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => PlayerScreen(
+          widget.state,
+          PlayItem(
+            title: cur.title,
+            url: cur.url,
+            key: cur.key,
+            kind: cur.kind,
+            poster: cur.poster,
+            subtitle: cur.subtitle,
+            userAgent: cur.userAgent,
+            playlist: flat,
+            playlistIndex: targetIdx,
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final it = widget.series;
     final ua = widget.state.active?.effectiveUa ?? kUa;
+    final accent = Theme.of(context).colorScheme.primary;
+    final wide = MediaQuery.of(context).size.width >= 720;
     return Scaffold(
-      appBar: AppBar(title: Text(it.name)),
-      body: FutureBuilder<Map<int, List<Episode>>>(
-        future: future,
-        builder: (context, snap) {
-          if (snap.connectionState != ConnectionState.done) return const Center(child: CircularProgressIndicator(color: kCyan));
-          if (snap.hasError || (snap.data ?? {}).isEmpty) return const Center(child: Text('Bölümler alınamadı.'));
-          final seasons = snap.data!.keys.toList()..sort();
-          return ListView(children: [
-            for (final sn in seasons)
-              ExpansionTile(
-                initiallyExpanded: seasons.length == 1,
-                title: Text('Sezon $sn', style: const TextStyle(fontWeight: FontWeight.w700, color: kCyan)),
-                children: [
-                  for (final e in snap.data![sn]!)
-                    ListTile(
-                      leading: TagPill('B${e.number}'),
-                      title: Text(e.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        IconButton(
-                          icon: const Icon(Icons.download_outlined, color: kGold, size: 20),
-                          tooltip: 'Bölümü indir',
-                          onPressed: () {
-                            widget.state.media.startDownload(PlayItem(
-                              title: '${it.name} S${sn.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
-                              url: e.url,
-                              key: '${it.key}|$sn|${e.number}',
-                              kind: 'series',
-                              poster: it.poster,
-                              userAgent: ua,
-                            ));
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İndiriliyor: ${e.title}')));
-                          },
-                        ),
-                        const Icon(Icons.play_arrow_rounded, color: kCyan),
-                      ]),
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => PlayerScreen(
-                            widget.state,
-                            PlayItem(
-                              title: '${it.name}  S${sn.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
-                              url: e.url,
-                              key: '${it.key}|$sn|${e.number}',
-                              kind: 'series',
-                              poster: it.poster,
-                              userAgent: ua,
+      extendBodyBehindAppBar: true,
+      appBar: AppBar(
+        backgroundColor: Colors.transparent,
+        title: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+        actions: [
+          IconButton(
+            tooltip: it.watch ? 'Listemden çıkar' : 'Listeme ekle',
+            icon: Icon(it.watch ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: it.watch ? kLive : Colors.white),
+            onPressed: () {
+              setState(() => it.watch = !it.watch);
+              widget.state.toggleWatch(it.key);
+            },
+          ),
+        ],
+      ),
+      body: Stack(fit: StackFit.expand, children: [
+        if (it.poster.isNotEmpty)
+          Opacity(
+            opacity: 0.22,
+            child: Image.network(
+              it.poster,
+              fit: BoxFit.cover,
+              cacheWidth: widget.state.lowRamMode ? 540 : 900,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+            ),
+          ),
+        Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.7),
+                Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.96),
+              ],
+            ),
+          ),
+        ),
+        SafeArea(
+          child: FutureBuilder<Map<int, List<Episode>>>(
+            future: future,
+            builder: (context, snap) {
+              if (snap.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator(color: accent));
+              final data = snap.data ?? {};
+              if (snap.hasError || data.isEmpty) return const Center(child: Text('Bölümler alınamadı.'));
+              final seasons = data.keys.toList()..sort();
+              final activeSeason = (_selectedSeason != null && data.containsKey(_selectedSeason)) ? _selectedSeason! : seasons.first;
+              final eps = data[activeSeason] ?? const <Episode>[];
+
+              Widget seasonList = ListView.separated(
+                padding: const EdgeInsets.fromLTRB(16, 12, 12, 24),
+                itemCount: seasons.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                itemBuilder: (_, i) {
+                  final sn = seasons[i];
+                  final sel = sn == activeSeason;
+                  final count = (data[sn] ?? const []).length;
+                  return StatefulBuilder(builder: (ctx, setLocal) {
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(14),
+                      onFocusChange: (_) => setLocal(() {}),
+                      onTap: () => setState(() => _selectedSeason = sn),
+                      child: Builder(builder: (innerCtx) {
+                        final focused = Focus.of(innerCtx).hasFocus;
+                        return Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                          decoration: BoxDecoration(
+                            color: sel ? Colors.white : Colors.white.withValues(alpha: 0.08),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(
+                              color: focused ? accent : Colors.white.withValues(alpha: 0.12),
+                              width: focused ? 2.4 : 1,
                             ),
                           ),
+                          child: Row(children: [
+                            Expanded(
+                              child: Text(
+                                'Sezon $sn',
+                                style: TextStyle(
+                                  fontSize: 14.5,
+                                  fontWeight: FontWeight.w800,
+                                  color: sel ? const Color(0xFF0A0F1D) : Colors.white,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '$count bölüm',
+                              style: TextStyle(fontSize: 11.5, color: sel ? const Color(0xFF334155) : kTextMuted),
+                            ),
+                          ]),
+                        );
+                      }),
+                    );
+                  });
+                },
+              );
+
+              Widget episodeList = ListView.separated(
+                padding: const EdgeInsets.fromLTRB(12, 12, 20, 24),
+                addAutomaticKeepAlives: false,
+                itemCount: eps.length,
+                separatorBuilder: (_, __) => const SizedBox(height: 10),
+                itemBuilder: (_, i) {
+                  final e = eps[i];
+                  final epKey = '${it.key}|$activeSeason|${e.number}';
+                  final watched = widget.state.watchedKeys.contains(epKey);
+                  final img = e.thumb.isNotEmpty ? e.thumb : it.poster;
+                  return RepaintBoundary(
+                    child: StatefulBuilder(builder: (ctx, setLocal) {
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(16),
+                        onFocusChange: (_) => setLocal(() {}),
+                        onTap: () => _playEpisode(context, data, activeSeason, i),
+                        child: Builder(builder: (innerCtx) {
+                          final focused = Focus.of(innerCtx).hasFocus;
+                          return AnimatedScale(
+                            duration: const Duration(milliseconds: 110),
+                            scale: focused ? 1.02 : 1.0,
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: focused ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.06),
+                                borderRadius: BorderRadius.circular(16),
+                                border: Border.all(
+                                  color: focused ? Colors.white : Colors.white.withValues(alpha: 0.12),
+                                  width: focused ? 2.4 : 1,
+                                ),
+                              ),
+                              child: Row(children: [
+                                ClipRRect(
+                                  borderRadius: BorderRadius.circular(10),
+                                  child: SizedBox(
+                                    width: wide ? 156 : 112,
+                                    height: wide ? 88 : 66,
+                                    child: Stack(fit: StackFit.expand, children: [
+                                      img.isEmpty
+                                          ? Container(color: kSurface2, child: const Icon(Icons.tv_rounded, color: kTextMuted))
+                                          : Image.network(
+                                              img,
+                                              fit: BoxFit.cover,
+                                              cacheWidth: widget.state.lowRamMode ? 220 : 320,
+                                              filterQuality: FilterQuality.low,
+                                              errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.tv_rounded)),
+                                            ),
+                                      Center(
+                                        child: CircleAvatar(
+                                          radius: 16,
+                                          backgroundColor: Colors.black.withValues(alpha: 0.6),
+                                          child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                                        ),
+                                      ),
+                                      Positioned(
+                                        left: 6,
+                                        top: 6,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(5)),
+                                          child: Text('B${e.number}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                                        ),
+                                      ),
+                                    ]),
+                                  ),
+                                ),
+                                const SizedBox(width: 14),
+                                Expanded(
+                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                    Row(children: [
+                                      Expanded(
+                                        child: Text(
+                                          e.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Colors.white),
+                                        ),
+                                      ),
+                                      if (watched) const Icon(Icons.check_circle_rounded, size: 16, color: kOk),
+                                    ]),
+                                    const SizedBox(height: 4),
+                                    Wrap(spacing: 8, children: [
+                                      if (e.duration.isNotEmpty) Text(e.duration, style: const TextStyle(fontSize: 11.5, color: kTextMuted)),
+                                      if (e.rating.isNotEmpty) Text('★ ${e.rating}', style: const TextStyle(fontSize: 11.5, color: kGold, fontWeight: FontWeight.w700)),
+                                    ]),
+                                    if (e.plot.isNotEmpty) ...[
+                                      const SizedBox(height: 4),
+                                      Text(e.plot, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kTextSoft, height: 1.35)),
+                                    ],
+                                  ]),
+                                ),
+                                IconButton(
+                                  icon: const Icon(Icons.download_outlined, color: kGold, size: 20),
+                                  tooltip: 'Bölümü indir',
+                                  onPressed: () {
+                                    widget.state.media.startDownload(PlayItem(
+                                      title: '${it.name} S${activeSeason.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
+                                      url: e.url,
+                                      key: epKey,
+                                      kind: 'series',
+                                      poster: it.poster,
+                                      userAgent: ua,
+                                    ));
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İndiriliyor: ${e.title}')));
+                                  },
+                                ),
+                              ]),
+                            ),
+                          );
+                        }),
+                      );
+                    }),
+                  );
+                },
+              );
+
+              if (!wide) {
+                return Column(children: [
+                  SizedBox(height: 60, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), children: [
+                    for (final sn in seasons)
+                      Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: ChoiceChip(
+                          label: Text('Sezon $sn'),
+                          selected: sn == activeSeason,
+                          onSelected: (_) => setState(() => _selectedSeason = sn),
                         ),
                       ),
+                  ])),
+                  Expanded(child: episodeList),
+                ]);
+              }
+
+              return Row(children: [
+                SizedBox(
+                  width: 240,
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
+                      child: FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: const Color(0xFF0A0F1D),
+                          minimumSize: const Size.fromHeight(44),
+                        ),
+                        onPressed: eps.isEmpty ? null : () => _playEpisode(context, data, activeSeason, 0),
+                        icon: const Icon(Icons.play_arrow_rounded),
+                        label: Text('S$activeSeason · B1 İzle', style: const TextStyle(fontWeight: FontWeight.w800)),
+                      ),
                     ),
-                ],
-              ),
-          ]);
-        },
-      ),
+                    Expanded(child: FocusTraversalGroup(child: seasonList)),
+                  ]),
+                ),
+                const VerticalDivider(width: 1),
+                Expanded(child: FocusTraversalGroup(child: episodeList)),
+              ]);
+            },
+          ),
+        ),
+      ]),
     );
   }
 }

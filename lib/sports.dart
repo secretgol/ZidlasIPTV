@@ -219,8 +219,9 @@ class _SportsHubViewState extends State<SportsHubView> {
   List<SportsMatch> _matches = const [];
   List<Channel> _sportChannels = const [];
   bool _loading = true;
-  String _viewTab = 'overview'; // 'overview' | 'live' | 'fixtures' | 'leagues' | 'channels'
+  String _viewTab = 'overview'; // 'overview' | 'live' | 'fixtures' | 'teams' | 'leagues' | 'channels'
   String _selectedLeague = 'all';
+  String _fixtureWindow = 'all'; // 'all' | 'today' | 'tomorrow' | '48h'
   Timer? _timer;
 
   @override
@@ -374,6 +375,7 @@ class _SportsHubViewState extends State<SportsHubView> {
               ('overview', 'Genel bakış'),
               ('live', totalLiveCount > 0 ? 'Canlı ($totalLiveCount)' : 'Canlı'),
               ('fixtures', 'Fikstür'),
+              ('teams', 'Takımlarım (${s.favoriteTeams.length})'),
               ('leagues', 'Ligler'),
               ('channels', 'Kanallar (${_sportChannels.length})'),
             ])
@@ -404,6 +406,49 @@ class _SportsHubViewState extends State<SportsHubView> {
           ]),
         ),
       ),
+      if (_viewTab == 'fixtures')
+        SizedBox(
+          height: 38,
+          child: ListView(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.symmetric(horizontal: 16),
+            children: [
+              for (final w in [('all', 'Tümü'), ('today', 'Bugün'), ('tomorrow', 'Yarın'), ('48h', '48 Saat')])
+                Padding(
+                  padding: const EdgeInsets.only(right: 6),
+                  child: ChoiceChip(
+                    visualDensity: VisualDensity.compact,
+                    label: Text(w.$2, style: const TextStyle(fontSize: 11.5)),
+                    selected: _fixtureWindow == w.$1,
+                    onSelected: (_) => setState(() => _fixtureWindow = w.$1),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      if (_viewTab == 'teams')
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 2, 16, 4),
+          child: Row(children: [
+            Expanded(
+              child: Text(
+                s.favoriteTeams.isEmpty
+                    ? 'Henüz favori takım seçmediniz.'
+                    : 'Takip edilenler: ${s.favoriteTeams.join(', ')}',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 12, color: kTextSoft),
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
+              onPressed: () => _showFavoriteTeamsPicker(context),
+              icon: const Icon(Icons.star_rounded, size: 16),
+              label: const Text('Takım Seç', style: TextStyle(fontSize: 12)),
+            ),
+          ]),
+        ),
       if (_viewTab == 'leagues' || _selectedLeague != 'all')
         SizedBox(
           height: 38,
@@ -445,10 +490,103 @@ class _SportsHubViewState extends State<SportsHubView> {
                         accent,
                         _viewTab == 'live'
                             ? liveMatches
-                            : (_viewTab == 'fixtures' ? upcomingMatches : byLeague),
+                            : _viewTab == 'teams'
+                                ? _matches.where((m) {
+                                    final favs = s.favoriteTeams.map((e) => e.toLowerCase()).toSet();
+                                    return favs.any((f) => m.home.toLowerCase().contains(f) || m.away.toLowerCase().contains(f));
+                                  }).toList()
+                                : (_viewTab == 'fixtures' ? _filterByWindow(upcomingMatches) : byLeague),
                       ),
       ),
     ]);
+  }
+
+  List<SportsMatch> _filterByWindow(List<SportsMatch> list) {
+    if (_fixtureWindow == 'all') return list;
+    final now = DateTime.now();
+    final todayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
+    final tomorrowEnd = todayEnd.add(const Duration(days: 1));
+    final h48End = now.add(const Duration(hours: 48));
+    return list.where((m) {
+      final dt = m.startTime;
+      if (dt == null) return _fixtureWindow == 'all';
+      return switch (_fixtureWindow) {
+        'today' => !dt.isAfter(todayEnd),
+        'tomorrow' => dt.isAfter(todayEnd) && !dt.isAfter(tomorrowEnd),
+        '48h' => !dt.isAfter(h48End),
+        _ => true,
+      };
+    }).toList();
+  }
+
+  Future<void> _showFavoriteTeamsPicker(BuildContext context) async {
+    final s = widget.state;
+    final allTeams = <String>{
+      ...s.favoriteTeams,
+      for (final m in _matches) ...[
+        if (m.home.trim().isNotEmpty) m.home.trim(),
+        if (m.away.trim().isNotEmpty) m.away.trim(),
+      ],
+    }.toList()
+      ..sort();
+    final ctrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Favori Takımlarım'),
+          content: SizedBox(
+            width: 440,
+            height: 380,
+            child: Column(children: [
+              Row(children: [
+                Expanded(
+                  child: TextField(
+                    controller: ctrl,
+                    decoration: const InputDecoration(hintText: 'Takım adı ekle (örn. Galatasaray, Real Madrid)…'),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                FilledButton(
+                  onPressed: () async {
+                    final v = ctrl.text.trim();
+                    if (v.isEmpty) return;
+                    await s.toggleFavoriteTeam(v);
+                    if (!allTeams.contains(v)) allTeams.insert(0, v);
+                    ctrl.clear();
+                    setLocal(() {});
+                    if (mounted) setState(() {});
+                  },
+                  child: const Text('Ekle'),
+                ),
+              ]),
+              const SizedBox(height: 10),
+              Expanded(
+                child: ListView.builder(
+                  itemCount: allTeams.length,
+                  itemBuilder: (_, i) {
+                    final team = allTeams[i];
+                    final isFav = s.favoriteTeams.contains(team);
+                    return CheckboxListTile(
+                      dense: true,
+                      value: isFav,
+                      title: Text(team),
+                      onChanged: (_) async {
+                        await s.toggleFavoriteTeam(team);
+                        setLocal(() {});
+                        if (mounted) setState(() {});
+                      },
+                    );
+                  },
+                ),
+              ),
+            ]),
+          ),
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+        ),
+      ),
+    );
+    ctrl.dispose();
   }
 
   Widget _buildOverview(

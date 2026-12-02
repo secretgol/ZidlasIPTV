@@ -583,7 +583,7 @@ class SettingsView extends StatelessWidget {
   }
 
   Future<void> _importWatchlistFile(BuildContext context) async {
-    const tg = XTypeGroup(label: 'Trakt JSON / Letterboxd CSV', extensions: ['json', 'csv', 'txt']);
+    const tg = XTypeGroup(label: 'Trakt JSON / Letterboxd CSV / MyAnimeList XML', extensions: ['json', 'csv', 'xml', 'txt']);
     final f = await openFile(acceptedTypeGroups: const [tg]);
     if (f == null) return;
     try {
@@ -904,11 +904,69 @@ class SettingsView extends StatelessWidget {
                 ]),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final side in [('left', 'Solda'), ('right', 'Sağda')])
+                  for (final side in [('top', 'Üst (tvOS Cam)'), ('left', 'Solda'), ('right', 'Sağda')])
                     ChoiceChip(
                       label: Text(side.$2),
                       selected: s.sidebarSide == side.$1,
                       onSelected: (_) => s.setSidebarSide(side.$1),
+                    ),
+                ]),
+                const SizedBox(height: 14),
+                const Text('Yazı Tipi & Metin Ölçeği', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  for (final fs in [('modern', 'Modern'), ('cinema', 'Sinema'), ('bold', 'Okunaklı Kalın')])
+                    ChoiceChip(
+                      label: Text(fs.$2),
+                      selected: s.fontStyle == fs.$1,
+                      onSelected: (_) => s.setFontStyle(fs.$1),
+                    ),
+                ]),
+                const SizedBox(height: 6),
+                Row(children: [
+                  Text('Ölçek: ${(s.textScale * 100).round()}%', style: const TextStyle(fontSize: 12.5, color: kTextSoft)),
+                  Expanded(
+                    child: Slider(
+                      value: s.textScale,
+                      min: 0.9,
+                      max: 1.25,
+                      divisions: 7,
+                      onChanged: s.setTextScale,
+                    ),
+                  ),
+                ]),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Basit Mod (Büyük Kutucuklar)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Ana Sayfa\'yı büyük ve sade TV başlatıcı kartlarına çevirir', style: TextStyle(fontSize: 11.5)),
+                  value: s.simpleMode,
+                  onChanged: s.setSimpleMode,
+                ),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  title: const Text('Düşük RAM / TV Box Akıcılık Modu', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: const Text('Önbellek ve görsel çözünürlüğünü 60 FPS akıcılık için optimize eder', style: TextStyle(fontSize: 11.5)),
+                  value: s.lowRamMode,
+                  onChanged: s.setLowRamMode,
+                ),
+                const SizedBox(height: 8),
+                const Text('Ana Sayfa Satırları', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                const SizedBox(height: 6),
+                Wrap(spacing: 6, runSpacing: 6, children: [
+                  for (final r in [
+                    ('continue', 'İzlemeye Devam Et'),
+                    ('top10', 'Top 10'),
+                    ('because', 'İzlediklerinize Göre'),
+                    ('live', 'Canlı Favoriler'),
+                    ('movies', 'Yeni Filmler'),
+                    ('series', 'Yeni Diziler'),
+                  ])
+                    FilterChip(
+                      label: Text(r.$2, style: const TextStyle(fontSize: 11.5)),
+                      selected: !s.hiddenHomeRows.contains(r.$1),
+                      onSelected: (_) => s.toggleHomeRowVisibility(r.$1),
                     ),
                 ]),
               ]),
@@ -1036,6 +1094,26 @@ class SettingsView extends StatelessWidget {
                     onSelected: (_) => s.setHwdecMode(h.$1),
                   ),
               ]),
+              const SizedBox(height: 14),
+              const Text('Canlı TV Timeshift Tamponu (Disk/RAM)', style: TextStyle(fontWeight: FontWeight.w700)),
+              const SizedBox(height: 6),
+              Wrap(spacing: 8, runSpacing: 8, children: [
+                for (final mb in [256, 512, 1024, 2048])
+                  ChoiceChip(
+                    label: Text(mb >= 1024 ? '${mb ~/ 1024} GB' : '$mb MB'),
+                    selected: s.timeshiftBufferMb == mb,
+                    onSelected: (_) => s.setTimeshiftBufferMb(mb),
+                  ),
+              ]),
+              const SizedBox(height: 8),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                dense: true,
+                title: const Text('Otomatik Sonraki Bölüm', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: const Text('Dizi bölümü biterken geri sayımla sonraki bölüme geçer', style: TextStyle(fontSize: 11.5)),
+                value: s.autoNextEpisode,
+                onChanged: s.setAutoNextEpisode,
+              ),
             ]),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
@@ -1055,8 +1133,8 @@ class SettingsView extends StatelessWidget {
             ListTile(
               dense: true,
               leading: const Icon(Icons.playlist_add_check_rounded, color: kGold),
-              title: const Text('Trakt (JSON) / Letterboxd (CSV) İçe Aktar'),
-              subtitle: const Text('Dışa aktarılan izleme listenizi arşivle eşleştirir'),
+              title: const Text('Trakt / Letterboxd / MyAnimeList İçe Aktar'),
+              subtitle: const Text('JSON, CSV veya XML izleme listenizi arşivle eşleştirir'),
               onTap: () {
                 Navigator.pop(ctx);
                 _importWatchlistFile(context);

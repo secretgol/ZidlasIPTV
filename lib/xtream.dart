@@ -148,11 +148,20 @@ Future<Map<int, List<Episode>>> fetchEpisodes(Source s, MediaItem series) async 
     final rawExt = '${e['container_extension'] ?? ''}'.trim();
     final ext = rawExt.isEmpty ? 'mp4' : rawExt;
     final n = int.tryParse('${e['episode_num']}') ?? 0;
+    final info = e['info'] is Map ? e['info'] as Map : const {};
+    final thumb = '${info['movie_image'] ?? info['cover_big'] ?? e['movie_image'] ?? ''}'.trim();
+    final plot = '${info['plot'] ?? info['description'] ?? ''}'.trim();
+    final dur = '${info['duration'] ?? ''}'.trim();
+    final rt = '${info['rating'] ?? ''}'.trim();
     out.putIfAbsent(season, () => []).add(Episode(
           title: '${e['title'] ?? 'Bölüm $n'}',
           url: '${_base(s)}/series/$user/$pass/${e['id']}.$ext',
           season: season,
           number: n,
+          thumb: thumb,
+          plot: plot,
+          duration: dur,
+          rating: (rt == '0' || rt == 'null') ? '' : rt,
         ));
   }
 

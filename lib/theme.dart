@@ -37,9 +37,19 @@ class AppThemeSpec {
 
 const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
+    id: 'tvos_glass',
+    name: 'tvOS Cam (Glass)',
+    subtitle: 'Buzlu cam üst menü, derin gece mavisi & beyaz odak parıltısı',
+    bg: Color(0xFF0A0F1D),
+    panel: Color(0xFF131B2E),
+    surface2: Color(0xFF1D2842),
+    accent: Color(0xFF38BDF8),
+    onAccent: Color(0xFF06131F),
+  ),
+  AppThemeSpec(
     id: 'emerald_night',
     name: 'Zümrüt Gece',
-    subtitle: 'Derin gece laciverti & zümrüt yeşili (Varsayılan)',
+    subtitle: 'Derin gece laciverti & zümrüt yeşili',
     bg: Color(0xFF0B0E17),
     panel: Color(0xFF131826),
     surface2: Color(0xFF1E263B),
@@ -93,7 +103,7 @@ const kCustomAccentSwatches = <(String, int)>[
 AppThemeSpec themeSpecById(String id) =>
     kAppThemes.where((t) => t.id == id).firstOrNull ?? kAppThemes.first;
 
-ThemeData buildTheme([String themeId = 'emerald_night', int customAccentHex = 0]) {
+ThemeData buildTheme([String themeId = 'tvos_glass', int customAccentHex = 0, String fontStyle = 'modern']) {
   final spec = themeSpecById(themeId);
   final bg = spec.bg;
   final panel = spec.panel;
@@ -102,6 +112,9 @@ ThemeData buildTheme([String themeId = 'emerald_night', int customAccentHex = 0]
   final onAccent = customAccentHex != 0
       ? (accent.computeLuminance() > 0.45 ? const Color(0xFF061310) : Colors.white)
       : spec.onAccent;
+  final isGlass = themeId == 'tvos_glass';
+  final fontFamily = fontStyle == 'cinema' ? 'serif' : null;
+  final bodyWeight = fontStyle == 'bold' ? FontWeight.w600 : FontWeight.w400;
 
   final scheme = ColorScheme.fromSeed(
     seedColor: accent,
@@ -155,11 +168,11 @@ ThemeData buildTheme([String themeId = 'emerald_night', int customAccentHex = 0]
       ),
     ),
     cardTheme: CardThemeData(
-      color: panel,
+      color: isGlass ? panel.withValues(alpha: 0.78) : panel,
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(14),
-        side: const BorderSide(color: kBorder),
+        borderRadius: BorderRadius.circular(isGlass ? 18 : 14),
+        side: BorderSide(color: isGlass ? Colors.white.withValues(alpha: 0.14) : kBorder),
       ),
     ),
     dialogTheme: DialogThemeData(
@@ -240,13 +253,13 @@ ThemeData buildTheme([String themeId = 'emerald_night', int customAccentHex = 0]
         }),
       ),
     ),
-    textTheme: const TextTheme(
-      headlineMedium: TextStyle(color: kText, fontWeight: FontWeight.w800, letterSpacing: -0.6),
-      titleLarge: TextStyle(color: kText, fontWeight: FontWeight.w700, letterSpacing: -0.4),
-      titleMedium: TextStyle(color: kText, fontWeight: FontWeight.w600, letterSpacing: -0.2),
-      titleSmall: TextStyle(color: kTextSoft, fontWeight: FontWeight.w600),
-      bodyMedium: TextStyle(color: kText),
-      bodySmall: TextStyle(color: kTextMuted),
+    textTheme: TextTheme(
+      headlineMedium: TextStyle(color: kText, fontFamily: fontFamily, fontWeight: FontWeight.w800, letterSpacing: -0.6),
+      titleLarge: TextStyle(color: kText, fontFamily: fontFamily, fontWeight: FontWeight.w700, letterSpacing: -0.4),
+      titleMedium: TextStyle(color: kText, fontFamily: fontFamily, fontWeight: FontWeight.w600, letterSpacing: -0.2),
+      titleSmall: TextStyle(color: kTextSoft, fontFamily: fontFamily, fontWeight: FontWeight.w600),
+      bodyMedium: TextStyle(color: kText, fontFamily: fontFamily, fontWeight: bodyWeight),
+      bodySmall: TextStyle(color: kTextMuted, fontFamily: fontFamily, fontWeight: bodyWeight),
     ),
   );
 }

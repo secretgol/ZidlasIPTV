@@ -86,9 +86,18 @@ class MediaItem {
 }
 
 class Episode {
-  final String title, url;
+  final String title, url, thumb, plot, duration, rating;
   final int season, number;
-  const Episode({required this.title, required this.url, required this.season, required this.number});
+  const Episode({
+    required this.title,
+    required this.url,
+    required this.season,
+    required this.number,
+    this.thumb = '',
+    this.plot = '',
+    this.duration = '',
+    this.rating = '',
+  });
 }
 
 /// Oynatıcıya verilen öğe: canlı kanal, film, bölüm, kayıt ya da çevrimdışı dosya.
@@ -99,6 +108,8 @@ class PlayItem {
   final List<ChannelVariant> variants;
   final List<Channel> zapList;
   final int zapIndex;
+  final List<PlayItem> playlist;
+  final int playlistIndex;
 
   const PlayItem({
     required this.title,
@@ -112,6 +123,8 @@ class PlayItem {
     this.variants = const [],
     this.zapList = const [],
     this.zapIndex = -1,
+    this.playlist = const [],
+    this.playlistIndex = -1,
   }) : _key = key;
 
   String get key => _key.isEmpty ? url : _key;
