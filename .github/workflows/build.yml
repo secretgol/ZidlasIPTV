@@ -55,107 +55,7 @@ jobs:
         run: |
           flutter create --platforms=android --project-name open_iptv --org com.openiptv .
           rm -rf test
-          python3 - <<'PY'
-          from pathlib import Path
-          p = Path("android/app/src/main/AndroidManifest.xml")
-          txt = p.read_text(encoding="utf-8")
-          perms = [
-              '    <uses-permission android:name="android.permission.INTERNET"/>',
-              '    <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE"/>',
-              '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>',
-              '    <uses-feature android:name="android.software.leanback" android:required="false"/>',
-              '    <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>',
-          ]
-          missing = "\n".join(x for x in perms if x.strip() not in txt)
-          if missing:
-              txt = txt.replace("<application", f"{missing}\n    <application", 1)
-          if 'android:usesCleartextTraffic=' not in txt:
-              txt = txt.replace("<application", '<application\n        android:usesCleartextTraffic="true"', 1)
-          txt = txt.replace('android:label="open_iptv"', 'android:label="Zıdlas IPTV"')
-          if 'android.intent.category.LEANBACK_LAUNCHER' not in txt:
-              txt = txt.replace(
-                  '<category android:name="android.intent.category.LAUNCHER"/>',
-                  '<category android:name="android.intent.category.LAUNCHER"/>\n                <category android:name="android.intent.category.LEANBACK_LAUNCHER"/>',
-                  1,
-              )
-          if 'androidx.core.content.FileProvider' not in txt:
-              fp_xml = """        <provider
-            android:name="androidx.core.content.FileProvider"
-            android:authorities="${applicationId}.fileprovider"
-            android:exported="false"
-            android:grantUriPermissions="true">
-            <meta-data
-                android:name="android.support.FILE_PROVIDER_PATHS"
-                android:resource="@xml/file_paths" />
-        </provider>
-    </application>"""
-              txt = txt.replace("</application>", fp_xml, 1)
-          p.write_text(txt, encoding="utf-8")
-
-          xml_dir = Path("android/app/src/main/res/xml")
-          xml_dir.mkdir(parents=True, exist_ok=True)
-          (xml_dir / "file_paths.xml").write_text(
-              '<?xml version="1.0" encoding="utf-8"?>\n<paths>\n    <cache-path name="apk_cache" path="." />\n    <external-cache-path name="ext_cache" path="." />\n</paths>\n',
-              encoding="utf-8",
-          )
-
-          for kt in Path("android/app/src/main/kotlin").rglob("MainActivity.kt"):
-              kt.write_text(
-                  """package com.openiptv.open_iptv
-
-import android.content.Intent
-import androidx.core.content.FileProvider
-import io.flutter.embedding.android.FlutterActivity
-import io.flutter.embedding.engine.FlutterEngine
-import io.flutter.plugin.common.MethodChannel
-import java.io.File
-
-class MainActivity : FlutterActivity() {
-    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
-        super.configureFlutterEngine(flutterEngine)
-        MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "com.openiptv.open_iptv/installer")
-            .setMethodCallHandler { call, result ->
-                if (call.method == "installApk") {
-                    val path = call.argument<String>("path")
-                    if (path.isNullOrEmpty()) {
-                        result.error("NO_PATH", "APK path missing", null)
-                        return@setMethodCallHandler
-                    }
-                    try {
-                        val file = File(path)
-                        val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-                        val intent = Intent(Intent.ACTION_VIEW).apply {
-                            setDataAndType(uri, "application/vnd.android.package-archive")
-                            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
-                        }
-                        startActivity(intent)
-                        result.success(true)
-                    } catch (e: Exception) {
-                        result.error("INSTALL_ERR", e.message, null)
-                    }
-                } else {
-                    result.notImplemented()
-                }
-            }
-    }
-}
-""",
-                  encoding="utf-8",
-              )
-
-          # Disable AGP lintVitalRelease crash (JavaDocParser NoSuchMethodError)
-          for gname in ("android/app/build.gradle.kts", "android/app/build.gradle"):
-              gp = Path(gname)
-              if gp.exists():
-                  gt = gp.read_text(encoding="utf-8")
-                  if "checkReleaseBuilds" not in gt and "android {" in gt:
-                      gt = gt.replace(
-                          "android {",
-                          "android {\n    lint {\n        checkReleaseBuilds = false\n        abortOnError = false\n    }",
-                          1,
-                      )
-                      gp.write_text(gt, encoding="utf-8")
-          PY
+          python3 scripts/configure_android.py
       - name: Configure persistent Android release keystore
         env:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -417,11 +317,11 @@ class MainActivity : FlutterActivity() {
           > ⭐ Projeyi beğendiyseniz **Star (Yıldız)** verin · ☕ Destek olmak için: [Buy Me a Coffee](https://buymeacoffee.com/secretgol)
 
           ## Uygulama Görünümü
-          | Ana Sayfa | Canlı TV & EPG Paneli |
+          | Filmler & Canlı Üst Önizleme (v1.5.3) | Yeni Spor Merkezi & Canlı Skorlar |
           | :---: | :---: |
-          | ![Ana Sayfa](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/home.jpg) | ![Canlı TV](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/live.jpg) |
-          | **Çoklu İzleme (Multiview)** | **Spor Merkezi & Canlı Skorlar** |
-          | ![Çoklu İzleme](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/multiview.jpg) | ![Spor Merkezi](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/sports_hub_live_scores.png) |
+          | ![Filmler ve Canlı Önizleme](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/movies_v153.jpg) | ![Spor Merkezi](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/sports_v153.jpg) |
+          | **Renkli Kompakt Ayarlar & Tema Özelleştirme** | **Canlı TV & 3 Sütunlu EPG Paneli** |
+          | ![Ayarlar](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/settings_v153.jpg) | ![Canlı TV](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/live.jpg) |
           """
           body = "\n".join(line[10:] if line.startswith("          ") else line for line in body.splitlines())
           Path("release_body.md").write_text(body.strip() + "\n", encoding="utf-8")
