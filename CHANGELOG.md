@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.1
+### Yeni tvOS Liquid Glass Logo, Hafif Split APK'lar, Bluetooth Ses & Google Play Hazırlığı
+- **Yeni Resmi Logo (`tvOS Liquid Glass Z-Play`):** Android/TV ikonu, Android TV `320x180` banner, Windows `ZidlasIPTV.exe` ikonu, Smart TV ikonu ve Google Play `512x512` / `1024x500` mağaza görselleri güncellendi.
+- **Downloader Kodu (`3301338`) & Hafif Split APK (~32–38 MB):** `arm64` ve `armv7` ayrı APK'lar ile Fire TV Stick / düşük depolamalı TV Box cihazlarında ~%60 daha küçük boyut.
+- **Bluetooth Ses & Çok Kanallı Destek:** AC3 / E-AC3 / DTS için **Bluetooth Stereo Downmix** ve **`±1000 ms` ses senkronu (`audio-delay`)** + resmi HLS/MPEG-DASH/MPEG-TS destek tablosu.
+- **Kişisel Bulut Senkronizasyonu (WebDAV):** Kullanıcıların kendi Nextcloud/Yandex/Koofr/NAS hesaplarında cihazlar arası senkronizasyon.
+- **Güvenlik, GNU GPLv3 & Google Play `.aab`:** 22 maddelik güvenlik sıkılaştırması (`X-Device-Token`, rate limit, PIN hash, parametreli SQL, Smart TV Diziler + yerel HLS.js), GNU GPLv3 lisansı, `PRIVACY_POLICY.md`, `ARCHITECTURE.md` ve `PLAY_STORE=true` `.aab` paketi.
+
 ## v1.6.0
 ### tvOS Cam (Glass) Tema, Sinematik Arayüz & Oynatıcı Pro Güncellemesi
 - **Yeni `tvOS Cam (Glass)` Teması & Yüzen Üst Menü (Top Bar):** Buzlu cam yüzen üst menü, parlak beyaz odak halkası/büyümesi, 3 yazı tipi stili (`Modern / Sinema / Kalın`), metin ölçekleme (`%90`–`%125`), **Basit Mod (Büyük Kutucuklar)** ve **Düşük RAM / Android TV Box 60 FPS Akıcılık Modu**.

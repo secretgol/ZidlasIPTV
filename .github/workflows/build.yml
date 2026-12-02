@@ -218,6 +218,9 @@ jobs:
             $cm = $cm -replace 'set\(BINARY_NAME "open_iptv"\)', 'set(BINARY_NAME "ZidlasIPTV")'
             Set-Content $winCmake $cm -NoNewline
           }
+          if (Test-Path "assets/app_icon.ico") {
+            Copy-Item "assets/app_icon.ico" "windows/runner/resources/app_icon.ico" -Force
+          }
           $mainCpp = "windows/runner/main.cpp"
           if (Test-Path $mainCpp) {
             $content = Get-Content $mainCpp -Raw

@@ -1,7 +1,21 @@
 import os
+import shutil
 from pathlib import Path
 
 is_play_store = os.environ.get("PLAY_STORE") == "1"
+
+# 0. Copy custom tvOS Glass app icon & Android TV banner
+icon_src = Path("assets/app_icon.png")
+if icon_src.exists():
+    res_root = Path("android/app/src/main/res")
+    for md in res_root.glob("mipmap-*"):
+        if md.is_dir():
+            shutil.copy2(icon_src, md / "ic_launcher.png")
+banner_src = Path("docs/store_assets/tv_banner_320x180.png")
+if banner_src.exists():
+    dr = Path("android/app/src/main/res/drawable")
+    dr.mkdir(parents=True, exist_ok=True)
+    shutil.copy2(banner_src, dr / "tv_banner.png")
 
 # 1. Patch AndroidManifest.xml
 manifest = Path("android/app/src/main/AndroidManifest.xml")
@@ -19,6 +33,8 @@ if missing:
     txt = txt.replace("<application", f"{missing}\n    <application", 1)
 if 'android:usesCleartextTraffic=' not in txt:
     txt = txt.replace("<application", '<application\n        android:usesCleartextTraffic="true"', 1)
+if 'android:banner=' not in txt and Path("docs/store_assets/tv_banner_320x180.png").exists():
+    txt = txt.replace("<application", '<application\n        android:banner="@drawable/tv_banner"', 1)
 txt = txt.replace('android:label="open_iptv"', 'android:label="Zıdlas IPTV"')
 if 'android.intent.category.LEANBACK_LAUNCHER' not in txt:
     txt = txt.replace(
