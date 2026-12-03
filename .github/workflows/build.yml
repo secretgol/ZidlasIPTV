@@ -392,11 +392,11 @@ jobs:
           ## Uygulama Görünümü (tvOS Cam Tema · v1.6.0)
           | tvOS Cam · Ana Sayfa Sinematik Hero | tvOS Cam · Canlı TV & Sağ Üst Kanal Ara |
           | :---: | :---: |
-          | ![tvOS Ana Sayfa](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/tvos_home_v160.jpg) | ![tvOS Canlı TV](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/tvos_livetv_right_search_v160.jpg) |
+          | ![tvOS Ana Sayfa](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_home_v160.jpg) | ![tvOS Canlı TV](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_livetv_right_search_v160.jpg) |
           | **tvOS Cam · Canlı TV Launcher Izgarası** | **2 Sütunlu Dizi Ekranı (Sezon & Bölümler)** |
-          | ![tvOS Canlı TV Izgara](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/tvos_livetv_v160.jpg) | ![tvOS Diziler](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/tvos_series_v160.jpg) |
+          | ![tvOS Canlı TV Izgara](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_livetv_v160.jpg) | ![tvOS Diziler](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_series_v160.jpg) |
           | **Spor Merkezi · Takımlarım & 48 Saat** | **Birleşik Sinematik Arama** |
-          | ![tvOS Spor Merkezi](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/tvos_sports_v160.jpg) | ![tvOS Birleşik Arama](https://raw.githubusercontent.com/secretgol/workflows/main/docs/screenshots/tvos_search_v160.jpg) |
+          | ![tvOS Spor Merkezi](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_sports_v160.jpg) | ![tvOS Birleşik Arama](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_search_v160.jpg) |
           """
           body = "\n".join(line[10:] if line.startswith("          ") else line for line in body.splitlines())
           Path("release_body.md").write_text(body.strip() + "\n", encoding="utf-8")

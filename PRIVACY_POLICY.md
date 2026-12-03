@@ -10,7 +10,7 @@
 - **Yerel Depolama:** Eklediğiniz playlist adresleri, favoriler, izleme geçmişi ve tercihler yalnızca kendi cihazınızda (`SQLite` ve `SharedPreferences`) saklanır.
 - **İsteğe Bağlı Senkronizasyon:** Kullanıcı açıkça etkinleştirmediği sürece hiçbir arka plan sunucusuna bağlantı kurulmaz. WebDAV veya MAC senkronizasyonu yalnızca kullanıcının kendi onayıyla ve şifreli token (`X-Device-Token`) üzerinden çalışır.
 - **Üçüncü Taraf İstekleri:** Oynattığınız medya akışları, isteğe bağlı EPG rehberleri veya altyazı aramaları doğrudan seçtiğiniz sağlayıcıya/hizmete gider.
-- **İletişim:** Gizlilikle ilgili sorularınız için GitHub Issues üzerinden ulaşabilirsiniz: https://github.com/secretgol/workflows/issues
+- **İletişim:** Gizlilikle ilgili sorularınız için GitHub Issues üzerinden ulaşabilirsiniz: https://github.com/secretgol/ZidlasIPTV/issues
 
 ---
 
@@ -21,4 +21,4 @@
 - **Zero Personal Data Collection:** The app does not collect names, emails, location, advertising IDs, or analytics, and never shares data with third parties.
 - **On-Device Storage:** All playlists, favorites, watch history, and settings remain strictly on your device (`SQLite` and `SharedPreferences`).
 - **Opt-In Sync Only:** No background cloud requests occur unless explicitly enabled by the user. Optional WebDAV or MAC sync operates only with user consent and token authentication.
-- **Contact:** https://github.com/secretgol/workflows/issues
+- **Contact:** https://github.com/secretgol/ZidlasIPTV/issues

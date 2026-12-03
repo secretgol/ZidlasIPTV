@@ -1,11 +1,17 @@
 # Zıdlas IPTV
 
-[![Son Sürüm](https://img.shields.io/github/v/release/secretgol/workflows?label=Son%20S%C3%BCr%C3%BCm&color=22D3EE&style=for-the-badge)](https://github.com/secretgol/workflows/releases/latest)
-[![Lisans: GPLv3](https://img.shields.io/badge/Lisans-GPLv3-10B981?style=for-the-badge)](LICENSE)
-[![Toplam İndirme](https://img.shields.io/github/downloads/secretgol/workflows/total?label=%C4%B0ndirme&color=D9BC84&style=for-the-badge)](https://github.com/secretgol/workflows/releases/latest)
-[![GitHub Stars](https://img.shields.io/github/stars/secretgol/workflows?label=Y%C4%B1ld%C4%B1z&color=34D399&style=for-the-badge)](https://github.com/secretgol/workflows/stargazers)
-[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Destek%20Ol-EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/secretgol)
-[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Destek%20Ol-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/secretgol)
+[🇹🇷 Türkçe](#türkçe) · [🇬🇧 English](#english)
+
+[![Son Sürüm](https://img.shields.io/github/v/release/secretgol/ZidlasIPTV?label=Release&color=22D3EE&style=for-the-badge)](https://github.com/secretgol/ZidlasIPTV/releases/latest)
+[![Lisans: GPLv3](https://img.shields.io/badge/License-GPLv3-10B981?style=for-the-badge)](LICENSE)
+[![Toplam İndirme](https://img.shields.io/github/downloads/secretgol/ZidlasIPTV/total?label=Downloads&color=D9BC84&style=for-the-badge)](https://github.com/secretgol/ZidlasIPTV/releases/latest)
+[![GitHub Stars](https://img.shields.io/github/stars/secretgol/ZidlasIPTV?label=Stars&color=34D399&style=for-the-badge)](https://github.com/secretgol/ZidlasIPTV/stargazers)
+[![GitHub Sponsors](https://img.shields.io/badge/GitHub%20Sponsors-Support-EA4AAA?style=for-the-badge&logo=github-sponsors&logoColor=white)](https://github.com/sponsors/secretgol)
+[![Buy Me a Coffee](https://img.shields.io/badge/Buy%20Me%20a%20Coffee-Support-FFDD00?style=for-the-badge&logo=buy-me-a-coffee&logoColor=000000)](https://buymeacoffee.com/secretgol)
+
+---
+
+## Türkçe
 
 **Windows (64-Bit)**, **iOS**, **Android**, **Android TV / Google TV**, **Amazon Fire TV / Fire Stick**, **Samsung Tizen** ve **LG webOS** için modern, **GNU GPLv3** açık kaynaklı IPTV oynatıcı. **Sorumluluk Reddi:** Zıdlas IPTV hiçbir TV kanalı, film veya medya içeriği sağlamaz; yalnızca kendi yasal playlist'inizi oynatırsınız.
 
@@ -16,7 +22,7 @@
 
 Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) **Releases** sayfasından doğrudan indirebilirsiniz:
 
-- **[Son Sürümü İndir (Windows / Android / Android TV / iOS / Samsung / LG)](https://github.com/secretgol/workflows/releases/latest)**
+- **[Son Sürümü İndir (Windows / Android / Android TV / iOS / Samsung / LG)](https://github.com/secretgol/ZidlasIPTV/releases/latest)**
 
 | Platform | Dosya | Kurulum |
 | --- | --- | --- |
@@ -69,3 +75,28 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 - **Kaynaklar & Akıllı Kanal Yönetimi**: M3U URL, Yerel M3U, Xtream Codes, MAC/Stalker, Jellyfin/Emby; ilk kurulumda hazır ücretsiz ulusal TV kanalları, otomatik ücretsiz EPG (`epgshare01` + `open-epg`), otomatik logo eşleştirme, `4K / FHD / HD` varyant gruplama ve **Özel Gruplarım**
 - **14 Günlük TV Rehberi (EPG) & Çoklu İzleme Pro**: Zaman çizelgesi, manuel EPG eşleştirme, Catch-up, hatırlatıcılar, çevrimdışı indirme / DVR kayıt ve `2 / 4 / 1+3 / 6 / 9` Çoklu İzleme
 - **Profiller, Yedekleme & Liste İçe Aktarma**: PIN korumalı Çocuk Profili, JSON yedekleme/aktarım ve **Trakt (JSON) / Letterboxd (CSV) / MyAnimeList (XML)** izleme listesi içe aktarma
+
+
+---
+
+## English
+
+**Zıdlas IPTV** is a free, ad-free, **GNU GPLv3** open-source multi-platform IPTV media player for **Windows (64-Bit)**, **Android / Android TV / Google TV**, **Amazon Fire TV & Fire Stick**, **iOS**, **Samsung Tizen**, and **LG webOS**.
+
+> **Disclaimer:** Zıdlas IPTV does **not** provide, host, or sell any TV channels, movies, or media streams. You bring your own legal M3U, Xtream Codes, Stalker/MAG, or Jellyfin/Emby playlist.
+
+### Quick Install
+- **Android TV / Fire TV Downloader Code:** **`3301338`** ([http://aftv.news/3301338](http://aftv.news/3301338))
+- **All Platforms (Latest Release):** https://github.com/secretgol/ZidlasIPTV/releases/latest
+  - **Windows 64-Bit:** `ZidlasIPTV-Windows-x64-Setup-x.x.x.exe` (`ZidlasIPTV.exe`) or Portable ZIP
+  - **Android / Fire TV (`arm64` ~35 MB · `armv7` ~32 MB):** Lightweight split APKs
+  - **iOS:** `ZidlasIPTV-iOS-unsigned-x.x.x.ipa` (Sideloadly / AltStore / SideStore)
+  - **Smart TV:** Samsung Tizen `.wgt` & LG webOS `.ipk` (bundled local `hls.min.js`)
+
+### Key Highlights
+- **tvOS Glass Theme & Low-RAM 60 FPS Mode:** Floating frosted top pill bar, customizable accent colors, 3 font styles, text scaling, Simple Mode, and Low-RAM optimization for budget TV boxes & Fire Stick Lite.
+- **Dual Player Engine & Bluetooth Audio:** Media3/ExoPlayer + automatic `libmpv` fallback on Android; **HLS (`.m3u8`), MPEG-DASH (`.mpd`), MPEG-TS (`.ts`)**; **AC3 / E-AC3 / DTS Bluetooth Stereo Downmix** & `±1000 ms` audio delay sync; configurable Timeshift buffer (`256 MB`–`2 GB`); in-player PiP; Auto Next Episode; Skip Intro; SubDL & OpenSubtitles.
+- **Cinema Home, 2-Column Series, Sports Hub & Multiview Pro:** Dynamic Cinema Hero, Unified Search, 2-column Series view, Sports Hub with Favorite Teams & Live Score overlay, up to **9-screen Multiview**, 14-day EPG, DVR recording, and **Personal WebDAV Cloud Sync**.
+- **Privacy & Security:** Zero personal data collection ([PRIVACY_POLICY.md](PRIVACY_POLICY.md)), open architecture ([ARCHITECTURE.md](ARCHITECTURE.md)), salted PIN hashes, parameterized SQL, and optional token-authenticated MAC activation (`X-Device-Token`).
+
+⭐ If you like **Zıdlas IPTV**, please give it a **Star** on GitHub and share your feedback in [Issues](https://github.com/secretgol/ZidlasIPTV/issues) or [Discussions](https://github.com/secretgol/ZidlasIPTV/discussions)!
