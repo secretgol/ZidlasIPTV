@@ -340,16 +340,19 @@ jobs:
           if [ -f dist/open-iptv-ipa/open-iptv-unsigned.ipa ]; then
             cp dist/open-iptv-ipa/open-iptv-unsigned.ipa "release_files/ZidlasIPTV-iOS-unsigned-${VER}.ipa"
           fi
-          if [ -f dist/open-iptv-apk/app-arm64-v8a-release.apk ]; then
-            cp dist/open-iptv-apk/app-arm64-v8a-release.apk "release_files/ZidlasIPTV-Android-arm64-${VER}.apk"
-            cp dist/open-iptv-apk/app-arm64-v8a-release.apk "release_files/ZidlasIPTV-Android-arm64.apk"
+          ARM64_APK=$(find dist/open-iptv-apk -name 'app-arm64-v8a-release.apk' | head -n1)
+          ARMV7_APK=$(find dist/open-iptv-apk -name 'app-armeabi-v7a-release.apk' | head -n1)
+          PLAY_AAB=$(find dist/open-iptv-apk -name 'app-release.aab' | head -n1)
+          if [ -n "$ARM64_APK" ]; then
+            cp "$ARM64_APK" "release_files/ZidlasIPTV-Android-arm64-${VER}.apk"
+            cp "$ARM64_APK" "release_files/ZidlasIPTV-Android-arm64.apk"
           fi
-          if [ -f dist/open-iptv-apk/app-armeabi-v7a-release.apk ]; then
-            cp dist/open-iptv-apk/app-armeabi-v7a-release.apk "release_files/ZidlasIPTV-Android-armv7-${VER}.apk"
-            cp dist/open-iptv-apk/app-armeabi-v7a-release.apk "release_files/ZidlasIPTV-Android-armv7.apk"
+          if [ -n "$ARMV7_APK" ]; then
+            cp "$ARMV7_APK" "release_files/ZidlasIPTV-Android-armv7-${VER}.apk"
+            cp "$ARMV7_APK" "release_files/ZidlasIPTV-Android-armv7.apk"
           fi
-          if [ -f dist/open-iptv-apk/app-release.aab ]; then
-            cp dist/open-iptv-apk/app-release.aab "release_files/ZidlasIPTV-PlayStore-${VER}.aab"
+          if [ -n "$PLAY_AAB" ]; then
+            cp "$PLAY_AAB" "release_files/ZidlasIPTV-PlayStore-${VER}.aab"
           fi
           for f in dist/open-iptv-smart-tv/*; do
             [ -f "$f" ] && cp "$f" release_files/
