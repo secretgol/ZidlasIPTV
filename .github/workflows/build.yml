@@ -102,11 +102,11 @@ jobs:
                   gp.write_text(gt, encoding="utf-8")
           PY
           else
-            if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
-              echo "::error::ANDROID_KEYSTORE_BASE64 secret eksik; release imzalı APK üretilemez."
+            if [[ "${GITHUB_REF}" == refs/tags/* || "${GITHUB_EVENT_NAME}" == "workflow_dispatch" ]]; then
+              echo "::error::ANDROID_KEYSTORE_BASE64 secret eksik; release/dispatch imzalı APK üretilemez."
               exit 1
             fi
-            echo "::warning::ANDROID_KEYSTORE_BASE64 eksik — test amaçlı debug imza kullanılıyor."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 eksik — dal test derlemesi için debug imza kullanılıyor."
           fi
       - name: Install dependencies, analyze and test
         run: |
@@ -327,6 +327,7 @@ jobs:
     if: >-
       (startsWith(github.ref, 'refs/tags/v') || github.event_name == 'workflow_dispatch') &&
       needs.android.result == 'success' &&
+      needs.ios.result == 'success' &&
       needs.windows.result == 'success' &&
       needs.smart_tv.result == 'success'
     steps:
@@ -367,6 +368,7 @@ jobs:
           for f in dist/open-iptv-smart-tv/*; do
             [ -f "$f" ] && cp "$f" release_files/
           done
+          (cd release_files && sha256sum * > SHA256SUMS.txt)
           ls -lh release_files
 
           python3 - "$VER" "$TAG" <<'PY'
@@ -381,15 +383,18 @@ jobs:
 
           ## İndirme Dosyaları
           - **Windows 64-Bit Kurulum (Önerilen):** `ZidlasIPTV-Windows-x64-Setup-{ver}.exe` — Çift tıklayıp kurun (64-bit kurulum, Başlat Menüsü ve Masaüstü kısayolu).
-          - **Windows 64-Bit Taşınabilir (ZIP):** `ZidlasIPTV-Windows-x64-Portable-{ver}.zip` — Kurulumsuz kullanım için ZIP'i açıp `open_iptv.exe` çalıştırın.
-          - **Android / Android TV / Amazon Fire TV & Fire Stick:** `ZidlasIPTV-Android-{ver}.apk` — Telefon, tablet, Android TV, Google TV, Android Box ve Amazon Fire TV / Fire Stick cihazlarına doğrudan kurabilirsiniz.
+          - **Windows 64-Bit Taşınabilir (ZIP):** `ZidlasIPTV-Windows-x64-Portable-{ver}.zip` — Kurulumsuz kullanım için ZIP'i açıp `ZidlasIPTV.exe` çalıştırın.
+          - **Android / Android TV / Fire TV (64-Bit, Önerilen):** `ZidlasIPTV-Android-arm64-{ver}.apk` (veya AFTVnews Downloader kodu: **`3301338`**).
+          - **Android / Eski TV Box / Fire Stick Lite (32-Bit):** `ZidlasIPTV-Android-armv7-{ver}.apk` — 32-bit `armeabi-v7a` cihazlar için.
+          - **Google Play App Bundle:** `ZidlasIPTV-PlayStore-{ver}.aab` (`com.zidlas.iptv`, Play uyumlu sürüm).
           - **iOS (iPhone / iPad):** `ZidlasIPTV-iOS-unsigned-{ver}.ipa` — Sideloadly veya AltStore ile imzalayıp kurabilirsiniz.
           - **Samsung Tizen TV:** `ZidlasIPTV-Samsung-Tizen-{ver}.wgt` — Tizen Developer Mode ile kurulur.
           - **LG webOS TV:** `ZidlasIPTV-LG-webOS-{ver}.ipk` — webOS Dev Manager / Developer Mode ile kurulur.
+          - **Bütünlük Doğrulaması (SHA-256):** `SHA256SUMS.txt` — Tüm dosyaların SHA-256 özetleri (uygulama içi güncelleyici tarafından otomatik doğrulanır).
 
           > ⭐ Projeyi beğendiyseniz **Star (Yıldız)** verin · ☕ Destek olmak için: [Buy Me a Coffee](https://buymeacoffee.com/secretgol)
 
-          ## Uygulama Görünümü (tvOS Cam Tema · v1.6.0)
+          ## Uygulama Görünümü (tvOS Cam Tema · {tag})
           | tvOS Cam · Ana Sayfa Sinematik Hero | tvOS Cam · Canlı TV & Sağ Üst Kanal Ara |
           | :---: | :---: |
           | ![tvOS Ana Sayfa](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_home_v160.jpg) | ![tvOS Canlı TV](https://raw.githubusercontent.com/secretgol/ZidlasIPTV/main/docs/screenshots/tvos_livetv_right_search_v160.jpg) |

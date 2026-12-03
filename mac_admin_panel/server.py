@@ -18,7 +18,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-HOST = "0.0.0.0"
+HOST = os.environ.get("OPEN_IPTV_PANEL_HOST", "127.0.0.1")
 PORT = int(os.environ.get("OPEN_IPTV_PANEL_PORT", "8787"))
 DB_PATH = Path(__file__).resolve().parent / "mac_panel.db"
 SESSIONS: dict[str, float] = {}
@@ -433,19 +433,24 @@ class Handler(BaseHTTPRequestHandler):
         if parsed.path.startswith("/api/device"):
             self.send_header("Access-Control-Allow-Origin", "*")
             self.send_header("Access-Control-Allow-Methods", "GET,POST,OPTIONS")
-            self.send_header("Access-Control-Allow-Headers", "Content-Type,X-Device-Token")
+            self.send_header("Access-Control-Allow-Headers", "Content-Type,X-Device-Token,X-Device-Key")
+            self.send_header("Vary", "Origin")
         self.end_headers()
 
     def do_GET(self):
         parsed = urllib.parse.urlparse(self.path)
         path = parsed.path
+        ip = self.client_address[0] if self.client_address else "unknown"
         if path in ("/", "/index.html"):
             self._send(200, ADMIN_HTML.encode("utf-8"), "text/html; charset=utf-8")
             return
         if path == "/api/status":
-            self._json(200, {"configured": bool(get_admin_hash()), "lan_url": f"http://{get_lan_ip()}:{PORT}"})
+            self._json(200, {"configured": bool(get_admin_hash()), "lan_url": f"http://{HOST if HOST != '0.0.0.0' else get_lan_ip()}:{PORT}"})
             return
         if path.startswith("/api/device/"):
+            if not check_rate_limit(f"dev:{ip}", 30, 60):
+                self._json(429, {"error": "Çok fazla istek. Lütfen biraz bekleyin."}, allow_cors=True)
+                return
             mac = norm_mac(urllib.parse.unquote(path[len("/api/device/") :]))
             req_token = (self.headers.get("X-Device-Token") or "").strip()
             if len(req_token) < 32:
@@ -465,6 +470,10 @@ class Handler(BaseHTTPRequestHandler):
                     self._json(401, {"error": "Cihaz doğrulama anahtarı geçersiz."}, allow_cors=True)
                     return
                 if not token_hash:
+                    req_key = (self.headers.get("X-Device-Key") or "").strip()
+                    if not device_key or not hmac.compare_digest(device_key, req_key):
+                        self._json(401, {"error": "Cihaz henüz eşleştirilmemiş. İlk bağlantı için 6 haneli X-Device-Key gerekli."}, allow_cors=True)
+                        return
                     con.execute("UPDATE devices SET token_hash=? WHERE mac=?", (req_hash, mac))
                 if not active:
                     self._json(403, {"error": "Bu cihazın aboneliği pasif durumda."}, allow_cors=True)
@@ -531,6 +540,11 @@ class Handler(BaseHTTPRequestHandler):
                 if row and row[0] and not hmac.compare_digest(row[0], th):
                     self._json(403, {"error": "Bu MAC başka bir cihaz anahtarıyla kayıtlı."}, allow_cors=True)
                     return
+                if row and not row[0]:
+                    req_key = str(data.get("device_key") or self.headers.get("X-Device-Key") or "").strip()
+                    if not row[1] or not hmac.compare_digest(row[1], req_key):
+                        self._json(403, {"error": "Ön-tanımlı MAC kaydı için 6 haneli device_key gerekli."}, allow_cors=True)
+                        return
                 dkey = (row[1] if row and row[1] else str(100000 + secrets.randbelow(900000)))
                 con.execute(
                     """INSERT INTO devices(mac, label, active, sources_json, last_seen, token_hash, device_key)
@@ -584,17 +598,19 @@ class Handler(BaseHTTPRequestHandler):
             active = 1 if data.get("active", True) else 0
             sources = data.get("sources") or []
             with sqlite3.connect(DB_PATH) as con:
+                prev = con.execute("SELECT device_key FROM devices WHERE mac=?", (mac,)).fetchone()
+                dkey = (prev[0] if prev and prev[0] else str(data.get("device_key") or "").strip()) or str(100000 + secrets.randbelow(900000))
                 con.execute(
-                    """INSERT INTO devices(mac, label, active, expires_at, sources_json, updated_at)
-                       VALUES(?, ?, ?, ?, ?, ?)
+                    """INSERT INTO devices(mac, label, active, expires_at, sources_json, updated_at, device_key)
+                       VALUES(?, ?, ?, ?, ?, ?, ?)
                        ON CONFLICT(mac) DO UPDATE SET
                          label=excluded.label, active=excluded.active,
                          expires_at=excluded.expires_at, sources_json=excluded.sources_json,
-                         updated_at=excluded.updated_at""",
-                    (mac, label, active, expires_at, json.dumps(sources, ensure_ascii=False), int(time.time())),
+                         updated_at=excluded.updated_at, device_key=excluded.device_key""",
+                    (mac, label, active, expires_at, json.dumps(sources, ensure_ascii=False), int(time.time()), dkey),
                 )
                 con.commit()
-            self._json(200, {"ok": True, "mac": mac})
+            self._json(200, {"ok": True, "mac": mac, "device_key": dkey})
             return
 
         self._json(404, {"error": "Bulunamadı"})
@@ -631,13 +647,16 @@ def _udp_discovery_loop():
 
 def main():
     init_db()
-    threading.Thread(target=_udp_discovery_loop, daemon=True).start()
+    if HOST == "0.0.0.0":
+        threading.Thread(target=_udp_discovery_loop, daemon=True).start()
     lan = get_lan_ip()
     srv = ThreadingHTTPServer((HOST, PORT), Handler)
-    print(f"Open IPTV MAC Admin Paneli calisiyor:")
-    print(f"  Bu bilgisayar : http://localhost:{PORT}")
-    print(f"  Yerel ag (LAN): http://{lan}:{PORT}")
-    print(f"  Otomatik kesif: UDP 8788 aktif")
+    print("Zidlas IPTV MAC Admin Paneli calisiyor:")
+    print(f"  Dinleme adresi: http://{HOST}:{PORT}")
+    if HOST == "0.0.0.0":
+        print(f"  Yerel ag (LAN): http://{lan}:{PORT} (UDP 8788 aktif)")
+    else:
+        print("  Guvenlik modu : Yalnizca yerel erisim (127.0.0.1). LAN acmak icin OPEN_IPTV_PANEL_HOST=0.0.0.0 ayarlayin.")
     if os.environ.get("OPEN_IPTV_NO_BROWSER") != "1":
         try:
             webbrowser.open(f"http://localhost:{PORT}")

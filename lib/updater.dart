@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
@@ -10,12 +11,13 @@ import 'theme.dart';
 import 'util.dart';
 
 class UpdateInfo {
-  final String version; // örn: 1.0.7
-  final String tag; // örn: v1.0.7
+  final String version; // örn: 1.6.2
+  final String tag; // örn: v1.6.2
   final String notes;
   final String downloadUrl;
   final String fileName;
   final String releasePageUrl;
+  final String? sha256SumsUrl;
 
   const UpdateInfo({
     required this.version,
@@ -24,10 +26,11 @@ class UpdateInfo {
     required this.downloadUrl,
     required this.fileName,
     required this.releasePageUrl,
+    this.sha256SumsUrl,
   });
 }
 
-int _compareSemver(String a, String b) {
+int compareSemver(String a, String b) {
   List<int> parse(String s) {
     final clean = s.replaceFirst(RegExp(r'^[vV]'), '').split('+').first.split('-').first;
     final parts = clean.split('.').map((x) => int.tryParse(x) ?? 0).toList();
@@ -44,8 +47,87 @@ int _compareSemver(String a, String b) {
   return 0;
 }
 
+/// Cihazın desteklediği ABI listesine (`Build.SUPPORTED_ABIS`) göre en uygun
+/// Android APK asset'ini seçer. 32-bit cihazlara asla arm64 APK seçmez.
+Map<String, String>? selectAndroidAsset(List<dynamic> assets, List<String> supportedAbis) {
+  final apks = <Map<String, String>>[];
+  for (final a in assets) {
+    if (a is! Map) continue;
+    final name = '${a['name'] ?? ''}'.trim();
+    final url = '${a['browser_download_url'] ?? ''}'.trim();
+    if (name.toLowerCase().endsWith('.apk') && url.isNotEmpty) {
+      apks.add({'name': name, 'url': url});
+    }
+  }
+  if (apks.isEmpty) return null;
+
+  final normAbis = supportedAbis.map((e) => e.toLowerCase().trim()).toList();
+  for (final abi in normAbis) {
+    if (abi.contains('arm64')) {
+      for (final a in apks) {
+        final low = a['name']!.toLowerCase();
+        if (low.contains('arm64') && !low.contains('armv7')) return a;
+      }
+    } else if (abi.contains('armeabi') || abi.contains('armv7')) {
+      for (final a in apks) {
+        final low = a['name']!.toLowerCase();
+        if (low.contains('armv7') || low.contains('armeabi')) return a;
+      }
+    } else if (abi.contains('x86_64')) {
+      for (final a in apks) {
+        if (a['name']!.toLowerCase().contains('x86_64')) return a;
+      }
+    }
+  }
+
+  // ABI eşleşmesi bulunamadıysa yalnızca evrensel (ABI etiketsiz) APK varsa seç
+  for (final a in apks) {
+    final low = a['name']!.toLowerCase();
+    if (!low.contains('arm64') && !low.contains('armv7') && !low.contains('armeabi') && !low.contains('x86')) {
+      return a;
+    }
+  }
+  return null;
+}
+
+/// Standart `sha256sum` çıktısını (`<64-hex>  <dosya_adı>`) haritaya dönüştürür.
+Map<String, String> parseSha256Sums(String content) {
+  final map = <String, String>{};
+  final rx = RegExp(r'^([a-fA-F0-9]{64})\s+\*?(.+)$');
+  for (final rawLine in content.split('\n')) {
+    final line = rawLine.trim();
+    if (line.isEmpty || line.startsWith('#')) continue;
+    final m = rx.firstMatch(line);
+    if (m != null) {
+      final hash = m.group(1)!.toLowerCase();
+      final fname = m.group(2)!.trim().split('/').last;
+      map[fname] = hash;
+    }
+  }
+  return map;
+}
+
+/// İndirilen dosyanın SHA-256 özetini bellek dostu (akış) şekilde hesaplar.
+Future<String> computeFileSha256(File file) async {
+  final digest = await sha256.bind(file.openRead()).first;
+  return digest.toString().toLowerCase();
+}
+
+Future<List<String>> _getAndroidSupportedAbis() async {
+  try {
+    const ch = MethodChannel('com.openiptv.open_iptv/installer');
+    final res = await ch.invokeMethod<List<dynamic>>('getSupportedAbis');
+    if (res != null && res.isNotEmpty) {
+      return res.map((e) => '$e').toList();
+    }
+  } catch (_) {}
+  return const [];
+}
+
 /// GitHub Releases üzerinden cihaz platformuna uygun en güncel sürümü kontrol eder.
+/// Google Play Store derlemelerinde (`PLAY_STORE=true`) tamamen devre dışıdır.
 Future<UpdateInfo?> checkForUpdate() async {
+  if (kIsPlayStore) return null;
   try {
     final uri = Uri.parse('https://api.github.com/repos/$kGithubRepo/releases/latest');
     final r = await http.get(uri, headers: {'User-Agent': kUa, 'Accept': 'application/vnd.github+json'}).timeout(const Duration(seconds: 15));
@@ -55,35 +137,49 @@ Future<UpdateInfo?> checkForUpdate() async {
 
     final tag = '${j['tag_name'] ?? ''}'.trim();
     final latestVer = tag.replaceFirst(RegExp(r'^[vV]'), '');
-    if (latestVer.isEmpty || _compareSemver(latestVer, kAppVersion) <= 0) return null;
+    if (latestVer.isEmpty || compareSemver(latestVer, kAppVersion) <= 0) return null;
 
     final assets = (j['assets'] is List) ? j['assets'] as List : const [];
     String dlUrl = '';
     String fName = '';
+    String? shaUrl;
 
     for (final a in assets) {
       if (a is! Map) continue;
-      final name = '${a['name'] ?? ''}';
-      final url = '${a['browser_download_url'] ?? ''}';
-      final low = name.toLowerCase();
-      if (Platform.isWindows && low.endsWith('.exe')) {
-        dlUrl = url;
-        fName = name;
-        break;
-      } else if (Platform.isAndroid && low.endsWith('.apk')) {
-        dlUrl = url;
-        fName = name;
-        break;
-      } else if (Platform.isIOS && low.endsWith('.ipa')) {
-        dlUrl = url;
-        fName = name;
-        break;
+      final name = '${a['name'] ?? ''}'.trim();
+      final url = '${a['browser_download_url'] ?? ''}'.trim();
+      if (name.toUpperCase() == 'SHA256SUMS.TXT' && url.isNotEmpty) {
+        shaUrl = url;
+      }
+    }
+
+    if (Platform.isAndroid) {
+      final abis = await _getAndroidSupportedAbis();
+      final picked = selectAndroidAsset(assets, abis);
+      if (picked != null) {
+        dlUrl = picked['url']!;
+        fName = picked['name']!;
+      }
+    } else {
+      for (final a in assets) {
+        if (a is! Map) continue;
+        final name = '${a['name'] ?? ''}'.trim();
+        final url = '${a['browser_download_url'] ?? ''}'.trim();
+        final low = name.toLowerCase();
+        if (Platform.isWindows && low.endsWith('.exe')) {
+          dlUrl = url;
+          fName = name;
+          break;
+        } else if (Platform.isIOS && low.endsWith('.ipa')) {
+          dlUrl = url;
+          fName = name;
+          break;
+        }
       }
     }
 
     final pageUrl = '${j['html_url'] ?? 'https://github.com/$kGithubRepo/releases/latest'}';
     final rawBody = '${j['body'] ?? ''}';
-    // İndirme/görsel tablolarını kırpıp sadece değişiklik notlarını göster
     final cut = rawBody.indexOf('## İndirme Dosyaları');
     final cleanNotes = (cut > 0 ? rawBody.substring(0, cut) : rawBody).trim();
 
@@ -94,22 +190,28 @@ Future<UpdateInfo?> checkForUpdate() async {
       downloadUrl: dlUrl.isNotEmpty ? dlUrl : pageUrl,
       fileName: fName,
       releasePageUrl: pageUrl,
+      sha256SumsUrl: shaUrl,
     );
   } catch (_) {
     return null;
   }
 }
 
-/// Güncelleme penceresini açar:
-/// - Windows: Setup.exe'yi arka planda indirip sessizce kurulumu başlatır ve uygulamayı yeniden açar.
-/// - Android / Android TV: APK indirme bağlantısını doğrudan açar.
-/// - iOS: IPA / Release sayfasını Safari'de açar.
+/// Güncelleme penceresini açar. Google Play Store derlemesinde kapalıdır.
 Future<void> showUpdateDialog(BuildContext context, UpdateInfo info) {
+  if (kIsPlayStore) return Future.value();
   return showDialog<void>(
     context: context,
     barrierDismissible: false,
     builder: (ctx) => _UpdateDialog(info),
   );
+}
+
+class _Sha256MismatchException implements Exception {
+  final String message;
+  const _Sha256MismatchException(this.message);
+  @override
+  String toString() => message;
 }
 
 class _UpdateDialog extends StatefulWidget {
@@ -131,9 +233,29 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     super.dispose();
   }
 
+  Future<void> _verifySha256IfAvailable(File file, String fileName, String? shaUrl) async {
+    if (shaUrl == null || shaUrl.isEmpty || fileName.isEmpty) return;
+    if (mounted) setState(() => _status = 'SHA-256 bütünlüğü doğrulanıyor…');
+    final r = await http.get(Uri.parse(shaUrl), headers: {'User-Agent': kUa}).timeout(const Duration(seconds: 15));
+    if (r.statusCode != 200) {
+      throw const _Sha256MismatchException('SHA256SUMS.txt indirilemedi, güvenlik nedeniyle kurulum durduruldu.');
+    }
+    final sums = parseSha256Sums(utf8.decode(r.bodyBytes, allowMalformed: true));
+    final expected = sums[fileName];
+    if (expected == null) return;
+    final actual = await computeFileSha256(file);
+    if (actual != expected) {
+      try {
+        await file.delete();
+      } catch (_) {}
+      throw const _Sha256MismatchException('SHA-256 doğrulaması başarısız! İndirilen dosya bozuk veya değiştirilmiş olabilir.');
+    }
+  }
+
   Future<void> _install() async {
+    if (kIsPlayStore) return;
     final info = widget.info;
-    // Windows: .exe kurulum dosyasını indir ve otomatik başlat
+    // Windows: .exe kurulum dosyasını indir, SHA-256 doğrula ve otomatik başlat
     if (Platform.isWindows && info.downloadUrl.toLowerCase().endsWith('.exe')) {
       setState(() {
         _downloading = true;
@@ -145,7 +267,8 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       IOSink? sink;
       try {
         final dir = await getTemporaryDirectory();
-        final file = File(p.join(dir.path, info.fileName.isNotEmpty ? info.fileName : 'ZidlasIPTV-Setup-${info.version}.exe'));
+        final fileName = info.fileName.isNotEmpty ? info.fileName : 'ZidlasIPTV-Setup-${info.version}.exe';
+        final file = File(p.join(dir.path, fileName));
         final req = http.Request('GET', Uri.parse(info.downloadUrl));
         req.headers['User-Agent'] = kUa;
         final resp = await client.send(req);
@@ -167,7 +290,8 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         }
         await sink.close();
         sink = null;
-        if (mounted) setState(() => _status = 'Güncelleme başlatılıyor…');
+        await _verifySha256IfAvailable(file, info.fileName, info.sha256SumsUrl);
+        if (mounted) setState(() => _status = 'Doğrulandı. Güncelleme başlatılıyor…');
         await Process.start(
           file.path,
           const ['/S'],
@@ -179,7 +303,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         if (mounted) {
           setState(() {
             _downloading = false;
-            _status = 'İndirme hatası: $e';
+            _status = 'Hata: $e';
           });
         }
       } finally {
@@ -188,7 +312,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       return;
     }
 
-    // Android / Android TV / Fire TV: APK'yı uygulama içinde indir ve doğrudan Paket Yükleyiciyi aç (Chrome yok!)
+    // Android / Android TV / Fire TV: ABI'ye uygun APK'yı indir, SHA-256 doğrula ve Paket Yükleyiciyi aç
     if (Platform.isAndroid && info.downloadUrl.toLowerCase().endsWith('.apk')) {
       setState(() {
         _downloading = true;
@@ -200,7 +324,8 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       IOSink? sink;
       try {
         final dir = await getTemporaryDirectory();
-        final file = File(p.join(dir.path, info.fileName.isNotEmpty ? info.fileName : 'ZidlasIPTV-Android-${info.version}.apk'));
+        final fileName = info.fileName.isNotEmpty ? info.fileName : 'ZidlasIPTV-Android-${info.version}.apk';
+        final file = File(p.join(dir.path, fileName));
         final req = http.Request('GET', Uri.parse(info.downloadUrl));
         req.headers['User-Agent'] = kUa;
         final resp = await client.send(req);
@@ -222,13 +347,22 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         }
         await sink.close();
         sink = null;
-        if (mounted) setState(() => _status = 'Android Paket Yükleyici açılıyor…');
+        await _verifySha256IfAvailable(file, info.fileName, info.sha256SumsUrl);
+        if (mounted) setState(() => _status = 'Doğrulandı. Android Paket Yükleyici açılıyor…');
         const ch = MethodChannel('com.openiptv.open_iptv/installer');
         await ch.invokeMethod('installApk', {'path': file.path});
         if (mounted) Navigator.pop(context);
+      } on _Sha256MismatchException catch (e) {
+        await sink?.close();
+        if (mounted) {
+          setState(() {
+            _downloading = false;
+            _status = '$e';
+          });
+        }
       } catch (e) {
         await sink?.close();
-        // Native yükleyici açılamazsa yedek olarak tarayıcıdan indir
+        // Yalnızca native yükleyici açılamazsa tarayıcıya yönlendir
         final target = Uri.parse(info.downloadUrl);
         await launchUrl(target, mode: LaunchMode.externalApplication);
         if (mounted) Navigator.pop(context);
@@ -238,7 +372,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       return;
     }
 
-    // iOS: Release sayfasını Safari'de aç
+    // iOS veya evrensel bağlantı: Release sayfasını tarayıcıda aç
     final target = Uri.parse(Platform.isIOS ? info.releasePageUrl : info.downloadUrl);
     await launchUrl(target, mode: LaunchMode.externalApplication);
     if (mounted) Navigator.pop(context);

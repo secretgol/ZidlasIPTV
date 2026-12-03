@@ -1,12 +1,13 @@
 /**
- * Open IPTV — Cloudflare Workers + KV Global Şifreli MAC Yönetim Paneli
+ * Zıdlas IPTV — Cloudflare Workers + KV Global Şifreli MAC Yönetim Paneli
  * 7/24 dünyanın her yerinden cihazlara otomatik MAC yayın gönderimi.
  */
 
 const DEVICE_CORS = {
   "Access-Control-Allow-Origin": "*",
   "Access-Control-Allow-Methods": "GET,POST,OPTIONS",
-  "Access-Control-Allow-Headers": "Content-Type,X-Device-Token",
+  "Access-Control-Allow-Headers": "Content-Type,X-Device-Token,X-Device-Key",
+  "Vary": "Origin",
 };
 
 function normMac(raw) {
@@ -489,7 +490,13 @@ export default {
         if (prev.token_hash && !safeEqual(prev.token_hash, tokenHash)) {
           return jsonResp({ error: "Bu MAC başka bir cihaz anahtarıyla kayıtlı." }, 403, cors);
         }
-        prev.token_hash = tokenHash;
+        if (!prev.token_hash) {
+          const reqKey = String(data.device_key || request.headers.get("X-Device-Key") || "").trim();
+          if (!prev.device_key || !safeEqual(prev.device_key, reqKey)) {
+            return jsonResp({ error: "Ön-tanımlı MAC kaydı için 6 haneli Cihaz Anahtarı (device_key) gerekli." }, 403, cors);
+          }
+          prev.token_hash = tokenHash;
+        }
         if (!prev.device_key) {
           const rnd = new Uint32Array(1);
           crypto.getRandomValues(rnd);
@@ -593,6 +600,9 @@ export default {
     }
 
     if (request.method === "GET" && path.startsWith("/api/device/")) {
+      if (!(await checkRateLimit(env, `dev:${ip}`, 30, 60))) {
+        return jsonResp({ error: "Çok fazla istek. Lütfen biraz bekleyin." }, 429, cors);
+      }
       const mac = normMac(decodeURIComponent(path.slice("/api/device/".length)));
       const reqToken = String(request.headers.get("X-Device-Token") || "").trim();
       if (reqToken.length < 32) {
@@ -606,6 +616,10 @@ export default {
         return jsonResp({ error: "Cihaz doğrulama anahtarı geçersiz." }, 401, cors);
       }
       if (!dev.token_hash) {
+        const reqKey = String(request.headers.get("X-Device-Key") || "").trim();
+        if (!dev.device_key || !safeEqual(dev.device_key, reqKey)) {
+          return jsonResp({ error: "Cihaz henüz eşleştirilmemiş. İlk bağlantı için 6 haneli X-Device-Key gerekli." }, 401, cors);
+        }
         dev.token_hash = reqHash;
       }
       if (!dev.active) return jsonResp({ error: "Bu cihazın aboneliği pasif durumda." }, 403, cors);
@@ -625,9 +639,18 @@ export default {
     }
 
     if (request.method === "POST" && path === "/api/admin/setup") {
+      if (!(await checkRateLimit(env, `setup:${ip}`, 5, 900))) {
+        return jsonResp({ error: "Çok fazla kurulum denemesi. 15 dakika bekleyin." }, 429);
+      }
       const existing = await env.MAC_KV.get("config:admin_hash");
       if (existing) return jsonResp({ error: "İlk kurulum kilitli." }, 403);
       const data = await request.json().catch(() => ({}));
+      if (env.SETUP_SECRET) {
+        const providedSecret = String(data.setup_secret || request.headers.get("X-Setup-Secret") || "").trim();
+        if (!safeEqual(providedSecret, env.SETUP_SECRET)) {
+          return jsonResp({ error: "Kurulum anahtarı (SETUP_SECRET) geçersiz." }, 403);
+        }
+      }
       const pw = String(data.password || "").trim();
       if (pw.length < 10) return jsonResp({ error: "Şifre en az 10 karakter olmalıdır." }, 400);
       await env.MAC_KV.put("config:admin_hash", await hashPassword(pw, randomHex(16)));
@@ -678,9 +701,15 @@ export default {
       }
       const prevRaw = await env.MAC_KV.get(`dev:${mac}`);
       const prev = prevRaw ? JSON.parse(prevRaw) : {};
+      let dKey = prev.device_key || String(data.device_key || "").trim();
+      if (!dKey) {
+        const rnd = new Uint32Array(1);
+        crypto.getRandomValues(rnd);
+        dKey = String(100000 + (rnd[0] % 900000));
+      }
       const dev = {
         mac,
-        device_key: prev.device_key || String(data.device_key || "").trim(),
+        device_key: dKey,
         token_hash: prev.token_hash || "",
         label: String(data.label || "").trim(),
         expires_at: String(data.expires_at || "").trim(),
@@ -690,7 +719,7 @@ export default {
         updated_at: Math.floor(Date.now() / 1000),
       };
       await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(dev));
-      return jsonResp({ ok: true, mac });
+      return jsonResp({ ok: true, mac, device_key: dKey });
     }
 
     if (request.method === "DELETE" && path.startsWith("/api/admin/device/")) {

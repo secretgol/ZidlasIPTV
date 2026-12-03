@@ -753,7 +753,9 @@ class AppState extends ChangeNotifier {
     }
     try {
       final uri = Uri.parse('$macPanelUrl/api/device/${Uri.encodeComponent(deviceMac)}');
-      final r = await http.get(uri, headers: {'X-Device-Token': deviceToken}).timeout(const Duration(seconds: 12));
+      final headers = <String, String>{'X-Device-Token': deviceToken};
+      if (deviceKey.isNotEmpty) headers['X-Device-Key'] = deviceKey;
+      final r = await http.get(uri, headers: headers).timeout(const Duration(seconds: 12));
       final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
       if (r.statusCode < 200 || r.statusCode >= 300) {
         if (silent) return '';

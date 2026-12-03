@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.2
+### Güvenlik, Güncelleyici Bütünlüğü, ABI Eşleştirme & Play Store Uyumluluğu
+- **Android ABI Eşleştirmeli Güncelleyici (`arm64` / `armv7`):** Uygulama içi güncelleyici artık cihazın `Build.SUPPORTED_ABIS` mimarisini sorgulayarak 64-bit cihazlara `arm64`, 32-bit cihazlara (Fire Stick Lite, eski Android TV Box) `armv7` APK indirir; uyumsuz APK kurulumu önlenir.
+- **SHA-256 Bütünlük Doğrulaması (`SHA256SUMS.txt`):** CI tüm sürüm dosyaları için `SHA256SUMS.txt` yayımlar; Windows `.exe` ve Android `.apk` güncelleyicisi indirilen dosyayı çalıştırmadan önce SHA-256 ile doğrular.
+- **Google Play Store Tam Uyumluluğu (`com.zidlas.iptv`):** `PLAY_STORE=1` `.aab` derlemesinde kalıcı uygulama kimliği `com.zidlas.iptv` yapılır; `updater.dart`, `FileProvider`, `REQUEST_INSTALL_PACKAGES` ve `installApk` yolları tamamen dışarıda bırakılır.
+- **MAC Yönetim Paneli Sıkılaştırması (`worker.js` & `server.py`):** Sahiplenilmemiş MAC otomatik devralma kapatıldı (ön-tanımlı kayıtlar için 6 haneli `X-Device-Key` zorunlu), `GET /api/device/:mac` ucuna hız sınırı eklendi, `/api/admin/setup` için `SETUP_SECRET` desteği getirildi ve `server.py` varsayılan dinleme adresi `127.0.0.1` yapıldı.
+- **CI Güvenlik Kapıları & Şeffaflık:** `workflow_dispatch` için de Android keystore zorunluluğu, iOS derleme başarı kapısı, `PRIVACY_POLICY.md` tüm üçüncü taraf servis listesi, `ARCHITECTURE.md` cleartext HTTP gerekçesi ve yeni güncelleyici/SHA-256 birim testleri eklendi.
+
 ## v1.6.1
 ### Yeni tvOS Liquid Glass Logo, Hafif Split APK'lar, Bluetooth Ses & Google Play Hazırlığı
 - **Yeni Resmi Logo (`tvOS Liquid Glass Z-Play`):** Android/TV ikonu, Android TV `320x180` banner, Windows `ZidlasIPTV.exe` ikonu, Smart TV ikonu ve Google Play `512x512` / `1024x500` mağaza görselleri güncellendi.
