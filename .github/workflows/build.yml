@@ -153,6 +153,16 @@ jobs:
         run: |
           flutter create --platforms=ios --project-name open_iptv --org com.openiptv .
           rm -f test/widget_test.dart
+          if [ -f assets/app_icon.png ]; then
+            for f in ios/Runner/Assets.xcassets/AppIcon.appiconset/*.png; do
+              [ -f "$f" ] || continue
+              w=$(sips -g pixelWidth "$f" | awk '/pixelWidth/{print $2}')
+              h=$(sips -g pixelHeight "$f" | awk '/pixelHeight/{print $2}')
+              if [ -n "$w" ] && [ -n "$h" ]; then
+                sips -z "$h" "$w" assets/app_icon.png --out "$f" >/dev/null
+              fi
+            done
+          fi
           flutter pub get
           flutter build ios --config-only --no-codesign || true
 

@@ -4,13 +4,17 @@ from pathlib import Path
 
 is_play_store = os.environ.get("PLAY_STORE") == "1"
 
-# 0. Copy custom tvOS Glass app icon & Android TV banner
+# 0. Copy custom tvOS Glass app icon & Android TV banner (and remove default Flutter adaptive XML)
 icon_src = Path("assets/app_icon.png")
 if icon_src.exists():
     res_root = Path("android/app/src/main/res")
+    for anydpi in res_root.glob("mipmap-anydpi*"):
+        if anydpi.is_dir():
+            shutil.rmtree(anydpi)
     for md in res_root.glob("mipmap-*"):
         if md.is_dir():
             shutil.copy2(icon_src, md / "ic_launcher.png")
+            shutil.copy2(icon_src, md / "ic_launcher_round.png")
 banner_src = Path("docs/store_assets/tv_banner_320x180.png")
 if banner_src.exists():
     dr = Path("android/app/src/main/res/drawable")
