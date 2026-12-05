@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:open_iptv/l10n.dart';
 import 'package:open_iptv/updater.dart';
 import 'package:open_iptv/util.dart';
 
@@ -90,6 +91,41 @@ invalid line
 
     test('kIsPlayStore defaults to false in standard builds', () {
       expect(kIsPlayStore, isFalse);
+    });
+  });
+
+  group('Multi-Language Localization (10 Global Languages)', () {
+    test('supports 10 global languages including ES, PT, DE, EN, IT, NL, RU, FR, AR, TR', () {
+      final codes = AppL10n.supported.map((e) => e.$1).toSet();
+      expect(codes.length, greaterThanOrEqualTo(10));
+      for (final c in ['tr', 'en', 'de', 'es', 'pt', 'fr', 'it', 'nl', 'ru', 'ar']) {
+        expect(codes.contains(c), isTrue, reason: 'Missing language $c');
+      }
+    });
+
+    test('TR, EN, DE, ES, PT have complete core Settings & Stalker keys', () {
+      const requiredKeys = [
+        'settings',
+        'sources_title',
+        'add_source',
+        'select',
+        'active',
+        'source_activated',
+        'appearance_title',
+        'player_title',
+        'epg_title',
+      ];
+      for (final lang in ['tr', 'en', 'de', 'es', 'pt', 'fr', 'it', 'nl', 'ru', 'ar']) {
+        for (final k in requiredKeys) {
+          final val = AppL10n.t(lang, k);
+          expect(val, isNot(equals(k)), reason: 'Untranslated key $k for $lang');
+        }
+      }
+    });
+
+    test('non-Turkish languages fall back to English instead of Turkish', () {
+      // 'mac_enable_sync' is defined in en/de/es/pt/tr; fr falls back to English
+      expect(AppL10n.t('fr', 'mac_enable_sync'), equals(AppL10n.t('en', 'mac_enable_sync')));
     });
   });
 }

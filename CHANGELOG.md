@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.3
+### 10 Küresel Dil Desteği, Net Stalker/Playlist Profil Seçici & Google Play Protect Uyumu
+- **10 Küresel Dil Desteği (TR, EN, DE, ES, PT, FR, IT, NL, RU, AR):** Ayarlar, Kaynak/Stalker profilleri, Tema, Oynatıcı, EPG, MAC ve Profil diyaloglarının tamamı çoklu dile bağlandı; Türkçe dışı dillerde eksik anahtarlar otomatik olarak İngilizceye düşer.
+- **Net Stalker & Playlist Profil Seçici:** `Playlist & Stalker Profilleri` ekranına belirgin **`AKTİF` rozeti**, her pasif kaynak için **`Seç`** butonu, Stalker MAC alt bilgisi ve Ayarlar üstüne **tek dokunuşla hızlı profil geçiş şeridi** eklendi.
+- **Google Play Protect Uyumu:** Android APK'lardan `REQUEST_INSTALL_PACKAGES` ve uygulama içi paket yükleyici intent'i tamamen kaldırılarak yanlış pozitif zararlı yazılım uyarısı giderildi.
+
 ## v1.6.2
 ### Güvenlik, Güncelleyici Bütünlüğü, ABI Eşleştirme & Play Store Uyumluluğu
 - **Android ABI Eşleştirmeli Güncelleyici (`arm64` / `armv7`):** Uygulama içi güncelleyici artık cihazın `Build.SUPPORTED_ABIS` mimarisini sorgulayarak 64-bit cihazlara `arm64`, 32-bit cihazlara (Fire Stick Lite, eski Android TV Box) `armv7` APK indirir; uyumsuz APK kurulumu önlenir.

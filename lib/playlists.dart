@@ -22,6 +22,8 @@ class SettingsView extends StatelessWidget {
 
   void _snack(BuildContext c, String m) => ScaffoldMessenger.of(c).showSnackBar(SnackBar(content: Text(m)));
 
+  String _t(String key) => AppL10n.t(s.appLang, key);
+
   Future<String?> _pin(BuildContext c, String title) async {
     final t = TextEditingController();
     final res = await showDialog<String>(
@@ -30,8 +32,8 @@ class SettingsView extends StatelessWidget {
         title: Text(title),
         content: TextField(controller: t, obscureText: true, keyboardType: TextInputType.number, autofocus: true),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, t.text), child: const Text('Tamam')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, t.text), child: Text(_t('ok'))),
         ],
       ),
     );
@@ -42,16 +44,16 @@ class SettingsView extends StatelessWidget {
   Future<void> _switch(BuildContext context) async {
     final target = await showDialog<Profile>(
       context: context,
-      builder: (ctx) => SimpleDialog(title: const Text('Profil seç'), children: [
+      builder: (ctx) => SimpleDialog(title: Text(_t('select_profile')), children: [
         for (final p in s.profiles)
           SimpleDialogOption(
             onPressed: () => Navigator.pop(ctx, p),
             child: Row(children: [
-              Expanded(child: Text('${p.name}${p.kids ? '  (çocuk)' : ''}${p.pin.isNotEmpty ? '  🔒' : ''}')),
+              Expanded(child: Text('${p.name}${p.kids ? '  (${_t('kids')})' : ''}${p.pin.isNotEmpty ? '  🔒' : ''}')),
               if (s.profiles.length > 1 && p.id != s.profile.id && !s.profile.kids)
                 IconButton(
                   icon: const Icon(Icons.delete_outline, size: 18),
-                  tooltip: 'Profili sil',
+                  tooltip: _t('delete_profile'),
                   onPressed: () async {
                     await s.removeProfile(p);
                     if (ctx.mounted) Navigator.pop(ctx);
@@ -64,17 +66,17 @@ class SettingsView extends StatelessWidget {
     if (target == null || target.id == s.profile.id || !context.mounted) return;
     final cur = s.profile;
     if (cur.kids && cur.pin.isNotEmpty) {
-      final v = await _pin(context, '${cur.name} profilinin PIN kodu');
+      final v = await _pin(context, '${cur.name} PIN');
       if (v == null || !verifyPin(v, cur.pin)) {
-        if (context.mounted) _snack(context, 'PIN yanlış');
+        if (context.mounted) _snack(context, _t('pin_wrong'));
         return;
       }
     }
     if (!context.mounted) return;
     if (target.pin.isNotEmpty) {
-      final v = await _pin(context, '${target.name} profilinin PIN kodu');
+      final v = await _pin(context, '${target.name} PIN');
       if (v == null || !verifyPin(v, target.pin)) {
-        if (context.mounted) _snack(context, 'PIN yanlış');
+        if (context.mounted) _snack(context, _t('pin_wrong'));
         return;
       }
     }
@@ -88,15 +90,15 @@ class SettingsView extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: const Text('Profil ekle'),
+          title: Text(_t('add_profile')),
           content: SingleChildScrollView(
             child: Column(mainAxisSize: MainAxisSize.min, children: [
-              TextField(controller: name, decoration: const InputDecoration(labelText: 'Ad')),
+              TextField(controller: name, decoration: InputDecoration(labelText: _t('src_name'))),
               const SizedBox(height: 8),
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Çocuk profili'),
-                subtitle: const Text('Ayarlar gizlenir, yetişkin kategorileri süzülür. PIN gerekir.'),
+                title: Text(_t('kids_profile')),
+                subtitle: Text(_t('kids_profile_sub')),
                 value: kids,
                 onChanged: (v) => set(() => kids = v),
               ),
@@ -104,13 +106,13 @@ class SettingsView extends StatelessWidget {
                 controller: pin,
                 obscureText: true,
                 keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: kids ? 'PIN (en az 4 hane)' : 'PIN (isteğe bağlı)'),
+                decoration: InputDecoration(labelText: kids ? _t('pin_min4') : _t('pin_opt')),
               ),
             ]),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('İptal')),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Ekle')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('cancel'))),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(_t('add'))),
           ],
         ),
       ),
@@ -121,7 +123,7 @@ class SettingsView extends StatelessWidget {
     pin.dispose();
     if (ok != true || pName.isEmpty) return;
     if (kids && pPin.length < 4) {
-      if (context.mounted) _snack(context, 'Çocuk profili için en az 4 haneli PIN gerekir.');
+      if (context.mounted) _snack(context, _t('pin_required_kids'));
       return;
     }
     final storedPin = pPin.isEmpty ? '' : hashPin(pPin);
@@ -144,7 +146,7 @@ class SettingsView extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, set) => AlertDialog(
-          title: Text(existing == null ? 'Kaynak ekle' : 'Kaynağı düzenle'),
+          title: Text(existing == null ? _t('add_source') : _t('edit_source')),
           content: SizedBox(
             width: 440,
             child: SingleChildScrollView(
@@ -154,7 +156,7 @@ class SettingsView extends StatelessWidget {
                     ('m3u', 'M3U URL'),
                     ('xtream', 'Xtream'),
                     ('stalker', 'MAC / Stalker'),
-                    ('local_m3u', 'Yerel M3U'),
+                    ('local_m3u', _t('src_local_m3u')),
                     ('jellyfin', 'Jellyfin/Emby'),
                   ])
                     ChoiceChip(
@@ -169,7 +171,7 @@ class SettingsView extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 12),
-                TextField(controller: name, decoration: const InputDecoration(labelText: 'Ad')),
+                TextField(controller: name, decoration: InputDecoration(labelText: _t('src_name'))),
                 const SizedBox(height: 10),
                 TextField(
                   controller: url,
@@ -259,10 +261,10 @@ class SettingsView extends StatelessWidget {
                   TextField(
                     controller: user,
                     decoration: InputDecoration(
-                      labelText: 'MAC Adresi (00:1A:79:...)',
+                      labelText: _t('src_mac_addr'),
                       suffixIcon: IconButton(
                         icon: const Icon(Icons.copy_rounded, size: 18, color: kCyan),
-                        tooltip: 'MAC adresini kopyala',
+                        tooltip: _t('copy'),
                         onPressed: () {
                           Clipboard.setData(ClipboardData(text: user.text.trim()));
                         },
@@ -272,18 +274,18 @@ class SettingsView extends StatelessWidget {
                 ],
                 if (type == 'xtream') ...[
                   const SizedBox(height: 10),
-                  TextField(controller: user, decoration: const InputDecoration(labelText: 'Kullanıcı adı')),
+                  TextField(controller: user, decoration: InputDecoration(labelText: _t('src_user'))),
                   const SizedBox(height: 10),
-                  TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'Şifre')),
+                  TextField(controller: pass, obscureText: true, decoration: InputDecoration(labelText: _t('src_pass'))),
                 ],
                 if (type == 'jellyfin') ...[
                   const SizedBox(height: 10),
-                  TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'API Anahtarı (API Key)')),
+                  TextField(controller: pass, obscureText: true, decoration: const InputDecoration(labelText: 'API Key')),
                 ],
                 const SizedBox(height: 10),
-                TextField(controller: epg, decoration: const InputDecoration(labelText: 'Ek XMLTV EPG adresi (isteğe bağlı)')),
+                TextField(controller: epg, decoration: InputDecoration(labelText: _t('src_epg_opt'))),
                 const SizedBox(height: 10),
-                TextField(controller: ua, decoration: const InputDecoration(labelText: 'Özel User-Agent (isteğe bağlı)')),
+                TextField(controller: ua, decoration: InputDecoration(labelText: _t('src_ua_opt'))),
                 const SizedBox(height: 12),
                 Row(children: [
                   const Text('İçerik:', style: TextStyle(color: kTextSoft, fontSize: 13)),
@@ -330,10 +332,10 @@ class SettingsView extends StatelessWidget {
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('İptal')),
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('cancel'))),
             FilledButton(
               onPressed: () => Navigator.pop(ctx, true),
-              child: Text(existing == null ? 'Ekle' : 'Kaydet'),
+              child: Text(existing == null ? _t('add') : _t('save')),
             ),
           ],
         ),
@@ -705,71 +707,121 @@ class SettingsView extends StatelessWidget {
       builder: (ctx) => ListenableBuilder(
         listenable: s,
         builder: (_, __) => AlertDialog(
-          title: const Text('Playlist & Kaynaklar'),
+          title: Text(_t('sources_title')),
           content: SizedBox(
-            width: 520,
+            width: 560,
             child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   FilledButton.icon(
                     onPressed: () => _editSource(context),
                     icon: const Icon(Icons.add, size: 17),
-                    label: const Text('Kaynak Ekle'),
+                    label: Text(_t('add_source')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () => _showQrPairDialog(context),
                     icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: kGold),
-                    label: const Text('QR ile Ekle'),
+                    label: Text(_t('qr_add_btn')),
                   ),
                   if (!s.sources.any((x) => x.id == kFreeTrSourceId || x.url == kFreeTrPlaylistUrl))
                     OutlinedButton.icon(
                       onPressed: () async {
                         await s.addFreeNationalSource();
-                        if (context.mounted) _snack(context, 'Ücretsiz Ulusal Kanallar (TR) eklendi.');
+                        if (context.mounted) _snack(context, _t('free_tr_added'));
                       },
                       icon: const Icon(Icons.live_tv_rounded, size: 17, color: kGold),
-                      label: const Text('Ücretsiz Ulusal TV'),
+                      label: Text(_t('free_tr_btn')),
                     ),
                 ]),
-                const SizedBox(height: 12),
+                if (s.sources.length > 1) ...[
+                  const SizedBox(height: 10),
+                  Text(_t('source_hint_select'), style: const TextStyle(fontSize: 12, color: kTextMuted)),
+                ],
+                const SizedBox(height: 10),
                 if (s.sources.isEmpty)
-                  const Padding(padding: EdgeInsets.all(20), child: Text('Henüz playlist yok.'))
+                  Padding(padding: const EdgeInsets.all(20), child: Text(_t('no_sources_yet')))
                 else
-                  for (final p in s.sources)
-                    ListTile(
-                      dense: true,
-                      leading: Icon(
-                        p.isManaged
-                            ? Icons.verified_user_rounded
-                            : p.type == 'xtream'
-                                ? Icons.dns_rounded
-                                : p.type == 'jellyfin'
-                                    ? Icons.video_library_rounded
-                                    : Icons.link_rounded,
-                        color: s.active?.id == p.id ? kCyan : kTextMuted,
-                      ),
-                      title: Text(p.name, style: const TextStyle(fontWeight: FontWeight.w600)),
-                      subtitle: Text(
-                        p.isManaged
-                            ? 'MAC Yönetimli Yayın · Gizli Kaynak'
-                            : p.id == kFreeTrSourceId
-                                ? 'Ücretsiz Açık Yayın · Türkiye Ulusal Kanalları'
-                                : '${p.type.toUpperCase()} · ${p.refreshHours}s yenileme',
-                      ),
-                      selected: s.active?.id == p.id,
-                      onTap: () => s.select(p),
-                      trailing: Row(mainAxisSize: MainAxisSize.min, children: [
-                        if (!p.isManaged)
-                          IconButton(icon: const Icon(Icons.edit_outlined, size: 19), tooltip: 'Düzenle', onPressed: () => _editSource(context, p)),
-                        IconButton(icon: const Icon(Icons.refresh, size: 19), tooltip: 'Yenile', onPressed: () => s.refresh(p)),
-                        if (!p.isManaged)
-                          IconButton(icon: const Icon(Icons.delete_outline, size: 19), tooltip: 'Sil', onPressed: () => s.removeSource(p)),
-                      ]),
-                    ),
+                  for (final p in s.sources) ...[
+                    Builder(builder: (_) {
+                      final isActive = s.active?.id == p.id;
+                      final sub = p.isManaged
+                          ? _t('mac_managed_sub')
+                          : p.id == kFreeTrSourceId
+                              ? _t('free_open_sub')
+                              : p.type == 'stalker' && p.user.isNotEmpty
+                                  ? 'STALKER · MAC: ${p.user}'
+                                  : '${p.type.toUpperCase()} · ${p.refreshHours}${_t('refresh_hours_suffix')}';
+                      return Container(
+                        margin: const EdgeInsets.only(bottom: 8),
+                        decoration: BoxDecoration(
+                          color: isActive ? kCyan.withValues(alpha: 0.12) : kSurface2.withValues(alpha: 0.55),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: isActive ? kCyan : kBorder, width: isActive ? 1.5 : 1),
+                        ),
+                        child: ListTile(
+                          dense: true,
+                          leading: Icon(
+                            p.isManaged
+                                ? Icons.verified_user_rounded
+                                : p.type == 'stalker'
+                                    ? Icons.tv_rounded
+                                    : p.type == 'xtream'
+                                        ? Icons.dns_rounded
+                                        : p.type == 'jellyfin'
+                                            ? Icons.video_library_rounded
+                                            : Icons.link_rounded,
+                            color: isActive ? kCyan : kTextMuted,
+                          ),
+                          title: Row(children: [
+                            Flexible(
+                              child: Text(
+                                p.name,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w700, color: isActive ? kText : kTextSoft),
+                              ),
+                            ),
+                            if (isActive) ...[
+                              const SizedBox(width: 8),
+                              Container(
+                                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                                decoration: BoxDecoration(
+                                  color: kCyan.withValues(alpha: 0.2),
+                                  borderRadius: BorderRadius.circular(99),
+                                  border: Border.all(color: kCyan.withValues(alpha: 0.6)),
+                                ),
+                                child: Text(_t('active'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: kCyan)),
+                              ),
+                            ],
+                          ]),
+                          subtitle: Text(sub, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5)),
+                          onTap: () {
+                            s.select(p);
+                            _snack(context, '${_t('source_activated')}: ${p.name}');
+                          },
+                          trailing: Row(mainAxisSize: MainAxisSize.min, children: [
+                            if (!isActive)
+                              TextButton(
+                                onPressed: () {
+                                  s.select(p);
+                                  _snack(context, '${_t('source_activated')}: ${p.name}');
+                                },
+                                child: Text(_t('select'), style: const TextStyle(fontWeight: FontWeight.w700, color: kCyan)),
+                              ),
+                            if (!p.isManaged)
+                              IconButton(icon: const Icon(Icons.edit_outlined, size: 19), tooltip: _t('edit'), onPressed: () => _editSource(context, p)),
+                            IconButton(icon: const Icon(Icons.refresh, size: 19), tooltip: _t('refresh'), onPressed: () => s.refresh(p)),
+                            if (!p.isManaged)
+                              IconButton(icon: const Icon(Icons.delete_outline, size: 19), tooltip: _t('delete'), onPressed: () => s.removeSource(p)),
+                          ]),
+                        ),
+                      );
+                    }),
+                  ],
               ]),
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
         ),
       ),
     );
@@ -783,7 +835,7 @@ class SettingsView extends StatelessWidget {
         builder: (ctx, setLocal) => ListenableBuilder(
           listenable: s,
           builder: (_, __) => AlertDialog(
-            title: const Text('MAC & Güvenli Uzaktan Aktivasyon'),
+            title: Text(_t('mac_dialog_title')),
             content: SizedBox(
               width: 480,
               child: SingleChildScrollView(
@@ -796,21 +848,21 @@ class SettingsView extends StatelessWidget {
                       const SizedBox(width: 10),
                       Expanded(
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                          const Text('Cihaz MAC Adresi', style: TextStyle(fontSize: 11, color: kTextMuted)),
+                          Text(_t('mac_device_addr'), style: const TextStyle(fontSize: 11, color: kTextMuted)),
                           SelectableText(s.deviceMac, style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15)),
                           if (s.deviceKey.isNotEmpty) ...[
                             const SizedBox(height: 4),
-                            Text('Cihaz Anahtarı (Device Key): ${s.deviceKey}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kCyan)),
+                            Text('${_t('mac_device_key')}: ${s.deviceKey}', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kCyan)),
                           ],
                         ]),
                       ),
                       IconButton(
                         icon: const Icon(Icons.copy_rounded, color: kCyan),
-                        tooltip: 'Kopyala',
+                        tooltip: _t('copy'),
                         onPressed: () async {
-                          final copyTxt = s.deviceKey.isNotEmpty ? '${s.deviceMac} (Anahtar: ${s.deviceKey})' : s.deviceMac;
+                          final copyTxt = s.deviceKey.isNotEmpty ? '${s.deviceMac} (${s.deviceKey})' : s.deviceMac;
                           await Clipboard.setData(ClipboardData(text: copyTxt));
-                          if (context.mounted) _snack(context, 'Kopyalandı: $copyTxt');
+                          if (context.mounted) _snack(context, '${_t('copied')}: $copyTxt');
                         },
                       ),
                     ]),
@@ -819,8 +871,8 @@ class SettingsView extends StatelessWidget {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     dense: true,
-                    title: const Text('Uzaktan MAC Yüklemeyi Etkinleştir', style: TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
-                    subtitle: const Text('Yalnızca açıkken cihazınız şifreli X-Device-Token ile panelden yayın alır (izinsiz ping atılmaz).', style: TextStyle(fontSize: 11.5)),
+                    title: Text(_t('mac_enable_sync'), style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700)),
+                    subtitle: Text(_t('mac_enable_sub'), style: const TextStyle(fontSize: 11.5)),
                     value: s.macSyncEnabled,
                     onChanged: (v) async {
                       await s.setMacSyncEnabled(v);
@@ -847,7 +899,7 @@ class SettingsView extends StatelessWidget {
                         if (context.mounted && msg.isNotEmpty) _snack(context, msg);
                       },
                       icon: const Icon(Icons.cloud_sync_rounded, size: 17),
-                      label: const Text('Şimdi Kontrol Et'),
+                      label: Text(_t('mac_check_now')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -859,7 +911,7 @@ class SettingsView extends StatelessWidget {
                         }
                       },
                       icon: const Icon(Icons.pin_rounded, size: 17),
-                      label: const Text('6 Haneli Kod Üret'),
+                      label: Text(_t('mac_gen_pin')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
@@ -867,14 +919,14 @@ class SettingsView extends StatelessWidget {
                         final u = await showDialog<String>(
                           context: context,
                           builder: (uCtx) => AlertDialog(
-                            title: const Text('Özel MAC Panel Adresi'),
+                            title: Text(_t('mac_panel_custom')),
                             content: TextField(
                               controller: ctrl,
-                              decoration: const InputDecoration(hintText: 'https://panel-adresiniz...'),
+                              decoration: const InputDecoration(hintText: 'https://...'),
                             ),
                             actions: [
-                              TextButton(onPressed: () => Navigator.pop(uCtx), child: const Text('İptal')),
-                              FilledButton(onPressed: () => Navigator.pop(uCtx, ctrl.text), child: const Text('Kaydet')),
+                              TextButton(onPressed: () => Navigator.pop(uCtx), child: Text(_t('cancel'))),
+                              FilledButton(onPressed: () => Navigator.pop(uCtx, ctrl.text), child: Text(_t('save'))),
                             ],
                           ),
                         );
@@ -882,21 +934,21 @@ class SettingsView extends StatelessWidget {
                         if (u != null) await s.setMacPanelUrl(u);
                       },
                       icon: const Icon(Icons.link_rounded, size: 17),
-                      label: const Text('Panel Adresi'),
+                      label: Text(_t('mac_panel_addr')),
                     ),
                     OutlinedButton.icon(
                       onPressed: () async {
                         await s.regenerateDeviceMac();
-                        if (context.mounted) _snack(context, 'Yeni MAC ve Cihaz Anahtarı üretildi: ${s.deviceMac}');
+                        if (context.mounted) _snack(context, 'MAC: ${s.deviceMac}');
                       },
                       icon: const Icon(Icons.refresh_rounded, size: 17),
-                      label: const Text('Yeni MAC Üret'),
+                      label: Text(_t('mac_regen')),
                     ),
                   ]),
                 ]),
               ),
             ),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
           ),
         ),
       ),
@@ -909,12 +961,12 @@ class SettingsView extends StatelessWidget {
       builder: (ctx) => ListenableBuilder(
         listenable: s,
         builder: (_, __) => AlertDialog(
-          title: const Text('Görünüm & Tema Özelleştirme'),
+          title: Text(_t('appearance_dialog')),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text('Tema Paleti', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_t('theme_palette'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final t in kAppThemes)
@@ -926,7 +978,7 @@ class SettingsView extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 14),
-                const Text('Özel Vurgu Rengi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_t('accent_color'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final sw in kCustomAccentSwatches)
@@ -940,10 +992,10 @@ class SettingsView extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 14),
-                const Text('Kart Boyutu (Filmler & Diziler)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_t('card_size'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final sz in [('small', 'Küçük'), ('normal', 'Normal'), ('large', 'Büyük')])
+                  for (final sz in [('small', _t('card_small')), ('normal', _t('card_normal')), ('large', _t('card_large'))])
                     ChoiceChip(
                       label: Text(sz.$2),
                       selected: s.cardSize == sz.$1,
@@ -951,21 +1003,21 @@ class SettingsView extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 14),
-                const Text('Izgara Sütun Sayısı', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_t('grid_cols'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final col in [4, 5, 6, 7])
                     ChoiceChip(
-                      label: Text('$col Sütun'),
+                      label: Text('$col ${_t('cols_suffix')}'),
                       selected: s.gridColumns == col,
                       onSelected: (_) => s.setGridColumns(col),
                     ),
                 ]),
                 const SizedBox(height: 14),
-                const Text('Kenar Çubuğu (Menü)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_t('sidebar_menu'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final m in [('auto', 'Otomatik Genişle'), ('icons', 'Sadece İkon'), ('labels', 'Her Zaman Metinli')])
+                  for (final m in [('auto', _t('sidebar_auto')), ('icons', _t('sidebar_icons')), ('labels', _t('sidebar_labels'))])
                     ChoiceChip(
                       label: Text(m.$2),
                       selected: s.sidebarMode == m.$1,
@@ -974,7 +1026,7 @@ class SettingsView extends StatelessWidget {
                 ]),
                 const SizedBox(height: 8),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final side in [('top', 'Üst (tvOS Cam)'), ('left', 'Solda'), ('right', 'Sağda')])
+                  for (final side in [('top', _t('sidebar_top')), ('left', _t('sidebar_left')), ('right', _t('sidebar_right'))])
                     ChoiceChip(
                       label: Text(side.$2),
                       selected: s.sidebarSide == side.$1,
@@ -982,10 +1034,10 @@ class SettingsView extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 14),
-                const Text('Yazı Tipi & Metin Ölçeği', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_t('font_scale'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final fs in [('modern', 'Modern'), ('cinema', 'Sinema'), ('bold', 'Okunaklı Kalın')])
+                  for (final fs in [('modern', 'Modern'), ('cinema', 'Cinema'), ('bold', 'Bold')])
                     ChoiceChip(
                       label: Text(fs.$2),
                       selected: s.fontStyle == fs.$1,
@@ -994,7 +1046,7 @@ class SettingsView extends StatelessWidget {
                 ]),
                 const SizedBox(height: 6),
                 Row(children: [
-                  Text('Ölçek: ${(s.textScale * 100).round()}%', style: const TextStyle(fontSize: 12.5, color: kTextSoft)),
+                  Text('${_t('scale_label')}: ${(s.textScale * 100).round()}%', style: const TextStyle(fontSize: 12.5, color: kTextSoft)),
                   Expanded(
                     child: Slider(
                       value: s.textScale,
@@ -1008,21 +1060,21 @@ class SettingsView extends StatelessWidget {
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Basit Mod (Büyük Kutucuklar)', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Ana Sayfa\'yı büyük ve sade TV başlatıcı kartlarına çevirir', style: TextStyle(fontSize: 11.5)),
+                  title: Text(_t('simple_mode'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: Text(_t('simple_mode_sub'), style: const TextStyle(fontSize: 11.5)),
                   value: s.simpleMode,
                   onChanged: s.setSimpleMode,
                 ),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
-                  title: const Text('Düşük RAM / TV Box Akıcılık Modu', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                  subtitle: const Text('Önbellek ve görsel çözünürlüğünü 60 FPS akıcılık için optimize eder', style: TextStyle(fontSize: 11.5)),
+                  title: Text(_t('low_ram_mode'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                  subtitle: Text(_t('low_ram_sub'), style: const TextStyle(fontSize: 11.5)),
                   value: s.lowRamMode,
                   onChanged: s.setLowRamMode,
                 ),
                 const SizedBox(height: 8),
-                const Text('Ana Sayfa Satırları', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+                Text(_t('home_rows'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final r in [
@@ -1046,11 +1098,11 @@ class SettingsView extends StatelessWidget {
             TextButton(
               onPressed: () {
                 s.resetAppearanceDefaults();
-                _snack(context, 'Görünüm ayarları varsayılana sıfırlandı.');
+                _snack(context, _t('appearance_reset_done'));
               },
-              child: const Text('Sıfırla'),
+              child: Text(_t('reset')),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam')),
+            FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('ok'))),
           ],
         ),
       ),
@@ -1072,7 +1124,7 @@ class SettingsView extends StatelessWidget {
                 onSelected: (_) => s.setAppLang(l.$1),
               ),
           ]),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('ok')))],
         ),
       ),
     );
@@ -1084,19 +1136,19 @@ class SettingsView extends StatelessWidget {
       builder: (ctx) => ListenableBuilder(
         listenable: s,
         builder: (_, __) => AlertDialog(
-          title: const Text('Otomatik TV Rehberi (EPG)'),
+          title: Text(_t('epg_dialog')),
           content: SizedBox(
             width: 440,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
-                title: const Text('Otomatik Ücretsiz EPG Yedeği'),
-                subtitle: const Text('Sağlayıcıda EPG yoksa veya boşsa günlük açık XMLTV rehberini otomatik çeker.'),
+                title: Text(_t('epg_auto_backup')),
+                subtitle: Text(_t('epg_auto_sub')),
                 value: s.autoEpg,
                 onChanged: s.setAutoEpg,
               ),
               const SizedBox(height: 8),
-              const Text('EPG Bölgesi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(_t('epg_region'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final r in kPublicEpgRegions)
@@ -1110,19 +1162,19 @@ class SettingsView extends StatelessWidget {
               if (s.epgStatus.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 10),
-                  child: Text('Durum: ${s.epgStatus}', style: const TextStyle(color: kCyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
+                  child: Text(s.epgStatus, style: const TextStyle(color: kCyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 ),
               FilledButton.icon(
                 onPressed: () {
                   s.refreshAutoEpg(forcePublic: true);
-                  _snack(context, 'TV Rehberi (EPG) arka planda güncelleniyor…');
+                  _snack(context, _t('epg_updating'));
                 },
                 icon: const Icon(Icons.sync_rounded, size: 17),
-                label: const Text('Şimdi EPG Güncelle'),
+                label: Text(_t('epg_update_now')),
               ),
             ]),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
         ),
       ),
     );
@@ -1134,15 +1186,15 @@ class SettingsView extends StatelessWidget {
       builder: (ctx) => ListenableBuilder(
         listenable: s,
         builder: (_, __) => AlertDialog(
-          title: const Text('Oynatıcı Motoru & Video Çözücü'),
+          title: Text(_t('player_dialog')),
           content: SizedBox(
             width: 440,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (Platform.isAndroid) ...[
-                const Text('Oynatıcı Motoru (Android)', style: TextStyle(fontWeight: FontWeight.w700)),
+                Text(_t('player_engine_android'), style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final e in [('exo', 'ExoPlayer (Önerilen)'), ('mpv', 'libmpv'), ('vlc', 'Harici VLC')])
+                  for (final e in [('exo', 'ExoPlayer'), ('mpv', 'libmpv'), ('vlc', 'VLC')])
                     ChoiceChip(
                       label: Text(e.$2),
                       selected: s.playerEngine == e.$1,
@@ -1151,13 +1203,12 @@ class SettingsView extends StatelessWidget {
                 ]),
                 const SizedBox(height: 14),
               ],
-              const Text('Video Çözücü (Donanım Hızlandırma)', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(_t('video_decoder'), style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 4),
-              const Text('Tüm kodekler (H.264/HEVC/AV1/AC3/DTS) yerleşiktir. Donma olursa Yazılım (SW) seçin.',
-                  style: TextStyle(color: kTextMuted, fontSize: 12)),
+              Text(_t('video_decoder_sub'), style: const TextStyle(color: kTextMuted, fontSize: 12)),
               const SizedBox(height: 8),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final h in [('auto-safe', 'Otomatik'), ('auto', 'Donanım (HW)'), ('no', 'Yazılım (SW)')])
+                for (final h in [('auto-safe', _t('hwdec_auto')), ('auto', _t('hwdec_hw')), ('no', _t('hwdec_sw'))])
                   ChoiceChip(
                     label: Text(h.$2),
                     selected: s.hwdecMode == h.$1,
@@ -1165,7 +1216,7 @@ class SettingsView extends StatelessWidget {
                   ),
               ]),
               const SizedBox(height: 14),
-              const Text('Canlı TV Timeshift Tamponu (Disk/RAM)', style: TextStyle(fontWeight: FontWeight.w700)),
+              Text(_t('timeshift_buf'), style: const TextStyle(fontWeight: FontWeight.w700)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final mb in [256, 512, 1024, 2048])
@@ -1179,14 +1230,14 @@ class SettingsView extends StatelessWidget {
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 dense: true,
-                title: const Text('Otomatik Sonraki Bölüm', style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                subtitle: const Text('Dizi bölümü biterken geri sayımla sonraki bölüme geçer', style: TextStyle(fontSize: 11.5)),
+                title: Text(_t('auto_next_ep'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
+                subtitle: Text(_t('auto_next_ep_sub'), style: const TextStyle(fontSize: 11.5)),
                 value: s.autoNextEpisode,
                 onChanged: s.setAutoNextEpisode,
               ),
             ]),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('ok')))],
         ),
       ),
     );
@@ -1426,18 +1477,18 @@ class SettingsView extends StatelessWidget {
       ]);
     }
 
-    final themeName = kAppThemes.where((t) => t.id == s.themeId).firstOrNull?.name ?? 'Zümrüt Gece';
+    final themeName = kAppThemes.where((t) => t.id == s.themeId).firstOrNull?.name ?? 'tvOS Cam';
     final langName = AppL10n.supported.where((l) => l.$1 == s.appLang).firstOrNull?.$2 ?? 'Türkçe';
     final engineLabel = switch (s.playerEngine) { 'mpv' => 'libmpv', 'vlc' => 'VLC', _ => 'ExoPlayer' };
-    final hwLabel = switch (s.hwdecMode) { 'auto' => 'HW', 'no' => 'SW', _ => 'Oto' };
+    final hwLabel = switch (s.hwdecMode) { 'auto' => 'HW', 'no' => 'SW', _ => _t('auto') };
 
     final tiles = <Widget>[
       _bentoTile(
         context: context,
         icon: Icons.playlist_play_rounded,
         iconColor: kCyan,
-        title: 'Playlist & Kaynaklar',
-        subtitle: s.active?.name ?? 'Kaynak eklemek için tıklayın',
+        title: _t('sources_title'),
+        subtitle: s.active != null ? '${_t('active_source_prefix')}: ${s.active!.name}' : _t('sources_empty_sub'),
         badge: '${s.sources.length}',
         badgeActive: s.sources.isNotEmpty,
         onTap: () => _showSourcesDialog(context),
@@ -1446,15 +1497,15 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.qr_code_scanner_rounded,
         iconColor: kGold,
-        title: 'QR ile Hızlı Ekle',
-        subtitle: 'Telefondan 4 haneli PIN ile gönder',
+        title: _t('qr_add_title'),
+        subtitle: _t('qr_add_sub'),
         onTap: () => _showQrPairDialog(context),
       ),
       _bentoTile(
         context: context,
         icon: Icons.router_rounded,
         iconColor: kGold,
-        title: 'MAC & Bulut Senkron',
+        title: _t('mac_title'),
         subtitle: s.deviceMac,
         onTap: () => _showMacDialog(context),
       ),
@@ -1462,16 +1513,16 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.person_rounded,
         iconColor: kCyan,
-        title: 'Profil: ${s.profile.name}',
-        subtitle: 'Değiştir veya yeni profil ekle',
+        title: '${_t('profile')}: ${s.profile.name}',
+        subtitle: _t('profile_sub'),
         onTap: () => showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Profiller'),
+            title: Text(_t('profiles')),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
                 leading: const Icon(Icons.swap_horiz, color: kCyan),
-                title: const Text('Profil Değiştir'),
+                title: Text(_t('switch_profile')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _switch(context);
@@ -1479,14 +1530,14 @@ class SettingsView extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.person_add_alt, color: kGold),
-                title: const Text('Yeni Profil Ekle'),
+                title: Text(_t('add_profile')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _addProfile(context);
                 },
               ),
             ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
           ),
         ),
       ),
@@ -1494,15 +1545,15 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.palette_outlined,
         iconColor: const Color(0xFFEC4899),
-        title: 'Görünüm & Tema',
-        subtitle: '$themeName · Kart: ${s.cardSize == 'small' ? 'Küçük' : (s.cardSize == 'large' ? 'Büyük' : 'Normal')}',
+        title: _t('appearance_title'),
+        subtitle: '$themeName · ${s.cardSize == 'small' ? _t('card_small') : (s.cardSize == 'large' ? _t('card_large') : _t('card_normal'))}',
         onTap: () => _showThemeDialog(context),
       ),
       _bentoTile(
         context: context,
         icon: Icons.translate_rounded,
         iconColor: const Color(0xFF60A5FA),
-        title: AppL10n.t(s.appLang, 'app_lang'),
+        title: _t('app_lang'),
         subtitle: langName,
         onTap: () => _showLangDialog(context),
       ),
@@ -1510,17 +1561,17 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.play_circle_outline_rounded,
         iconColor: kGold,
-        title: 'Oynatıcı & Çözücü',
-        subtitle: Platform.isAndroid ? '$engineLabel · Donanım: $hwLabel' : 'Çözücü: $hwLabel',
+        title: _t('player_title'),
+        subtitle: Platform.isAndroid ? '$engineLabel · $hwLabel' : hwLabel,
         onTap: () => _showPlayerDialog(context),
       ),
       _bentoTile(
         context: context,
         icon: Icons.merge_type_rounded,
         iconColor: kCyan,
-        title: 'Çoklu Playlist Birleştir',
-        subtitle: 'Tüm film & dizileri tek arşivde topla',
-        badge: s.mergeVodSources ? 'AÇIK' : 'KAPALI',
+        title: _t('merge_vod_title'),
+        subtitle: _t('merge_vod_sub'),
+        badge: s.mergeVodSources ? _t('on') : _t('off'),
         badgeActive: s.mergeVodSources,
         onTap: () => s.setMergeVodSources(!s.mergeVodSources),
       ),
@@ -1528,9 +1579,9 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.layers_outlined,
         iconColor: const Color(0xFFA78BFA),
-        title: 'Varyant Gruplama',
-        subtitle: '4K / FHD / HD kanalları tek satırda',
-        badge: s.groupVariants ? 'AÇIK' : 'KAPALI',
+        title: _t('variant_title'),
+        subtitle: _t('variant_sub'),
+        badge: s.groupVariants ? _t('on') : _t('off'),
         badgeActive: s.groupVariants,
         onTap: () => s.setGroupVariants(!s.groupVariants),
       ),
@@ -1538,11 +1589,11 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.calendar_view_day_rounded,
         iconColor: kCyan,
-        title: 'TV Rehberi (EPG)',
+        title: _t('epg_title'),
         subtitle: s.epgStatus.isNotEmpty
             ? s.epgStatus
-            : (s.autoEpg ? 'Otomatik (${s.epgRegion.toUpperCase()}) · 12s yenileme' : 'Kapalı'),
-        badge: s.autoEpg ? 'OTO' : 'KAPALI',
+            : (s.autoEpg ? '${_t('auto')} (${s.epgRegion.toUpperCase()})' : _t('off')),
+        badge: s.autoEpg ? _t('auto') : _t('off'),
         badgeActive: s.autoEpg,
         onTap: () => _showEpgDialog(context),
       ),
@@ -1550,17 +1601,17 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.subtitles_outlined,
         iconColor: kCyan,
-        title: 'Altyazı & TMDB API',
-        subtitle: 'SubDL: ${s.subdlApiKey.isEmpty ? 'Yok' : 'Aktif'} · TMDB: ${s.tmdbApiKey.isEmpty ? 'Yok' : 'Aktif'}',
+        title: _t('sub_tmdb_title'),
+        subtitle: 'SubDL: ${s.subdlApiKey.isEmpty ? _t('none') : _t('configured')} · TMDB: ${s.tmdbApiKey.isEmpty ? _t('none') : _t('configured')}',
         onTap: () => showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Altyazı & TMDB API'),
+            title: Text(_t('sub_tmdb_title')),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
                 leading: const Icon(Icons.subtitles_outlined, color: kCyan),
-                title: const Text('SubDL Altyazı API Anahtarı'),
-                subtitle: Text(s.subdlApiKey.isEmpty ? 'Ayarlı değil' : 'Kayıtlı'),
+                title: Text(_t('subdl_key')),
+                subtitle: Text(s.subdlApiKey.isEmpty ? _t('not_set') : _t('saved')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _editSubdl(context);
@@ -1568,15 +1619,15 @@ class SettingsView extends StatelessWidget {
               ),
               ListTile(
                 leading: const Icon(Icons.movie_filter_outlined, color: kGold),
-                title: const Text('TMDB API Anahtarı'),
-                subtitle: Text(s.tmdbApiKey.isEmpty ? 'Ayarlı değil' : 'Kayıtlı'),
+                title: Text(_t('tmdb_key')),
+                subtitle: Text(s.tmdbApiKey.isEmpty ? _t('not_set') : _t('saved')),
                 onTap: () {
                   Navigator.pop(ctx);
                   _editTmdb(context);
                 },
               ),
             ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
           ),
         ),
       ),
@@ -1584,43 +1635,43 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.backup_outlined,
         iconColor: kOk,
-        title: 'Yedek & Trakt/Letterboxd',
-        subtitle: 'Yedekle veya izleme listesi aktar',
+        title: _t('backup_title'),
+        subtitle: _t('backup_sub'),
         onTap: () => _showBackupAndImportDialog(context),
       ),
       _bentoTile(
         context: context,
         icon: Icons.cleaning_services_rounded,
         iconColor: const Color(0xFFF97316),
-        title: 'Önbellek & Sıfırla',
-        subtitle: 'Görsel önbelleğini temizle / görünümü sıfırla',
+        title: _t('cache_title'),
+        subtitle: _t('cache_sub'),
         onTap: () => showDialog<void>(
           context: context,
           builder: (ctx) => AlertDialog(
-            title: const Text('Önbellek & Sıfırlama'),
+            title: Text(_t('cache_dialog')),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               ListTile(
                 leading: const Icon(Icons.delete_sweep_rounded, color: kCyan),
-                title: const Text('Görsel Önbelleğini Temizle'),
-                subtitle: const Text('Bellekteki poster ve kanal logosu önbelleğini boşaltır'),
+                title: Text(_t('clear_img_cache')),
+                subtitle: Text(_t('clear_img_sub')),
                 onTap: () {
                   PaintingBinding.instance.imageCache.clear();
                   PaintingBinding.instance.imageCache.clearLiveImages();
                   Navigator.pop(ctx);
-                  _snack(context, 'Görsel önbelleği temizlendi.');
+                  _snack(context, _t('clear_img_done'));
                 },
               ),
               ListTile(
                 leading: const Icon(Icons.restore_rounded, color: kGold),
-                title: const Text('Tema & Görünümü Varsayılana Sıfırla'),
+                title: Text(_t('reset_appearance')),
                 onTap: () async {
                   await s.resetAppearanceDefaults();
                   if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) _snack(context, 'Görünüm ayarları sıfırlandı.');
+                  if (context.mounted) _snack(context, _t('appearance_reset_done'));
                 },
               ),
             ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
           ),
         ),
       ),
@@ -1628,9 +1679,9 @@ class SettingsView extends StatelessWidget {
         context: context,
         icon: Icons.system_update_alt_rounded,
         iconColor: kGold,
-        title: 'Güncelleme & Destek',
-        subtitle: s.availableUpdate != null ? 'Yeni: ${s.availableUpdate!.tag}' : 'Zıdlas IPTV v$kAppVersion',
-        badge: s.availableUpdate != null ? 'YENİ' : null,
+        title: _t('update_support_title'),
+        subtitle: s.availableUpdate != null ? '${_t('new_badge')}: ${s.availableUpdate!.tag}' : 'Zıdlas IPTV v$kAppVersion',
+        badge: s.availableUpdate != null ? _t('new_badge') : null,
         badgeActive: s.availableUpdate != null,
         onTap: () => _showUpdateAndSupportDialog(context),
       ),
@@ -1645,14 +1696,43 @@ class SettingsView extends StatelessWidget {
             SliverToBoxAdapter(
               child: Padding(
                 padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-                child: Row(children: [
-                  const Text('Ayarlar', style: TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                  const Spacer(),
-                  FilledButton.icon(
-                    onPressed: () => _editSource(context),
-                    icon: const Icon(Icons.add, size: 17),
-                    label: const Text('Kaynak Ekle'),
-                  ),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
+                    Text(_t('settings'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
+                    const Spacer(),
+                    FilledButton.icon(
+                      onPressed: () => _editSource(context),
+                      icon: const Icon(Icons.add, size: 17),
+                      label: Text(_t('add_source')),
+                    ),
+                  ]),
+                  if (s.sources.length > 1) ...[
+                    const SizedBox(height: 10),
+                    SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(children: [
+                        Text('${_t('active_source_prefix')}: ', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kTextMuted)),
+                        const SizedBox(width: 6),
+                        for (final src in s.sources)
+                          Padding(
+                            padding: const EdgeInsets.only(right: 8),
+                            child: ChoiceChip(
+                              avatar: Icon(
+                                src.type == 'stalker' ? Icons.tv_rounded : Icons.playlist_play_rounded,
+                                size: 15,
+                                color: s.active?.id == src.id ? kCyan : kTextMuted,
+                              ),
+                              label: Text(src.name),
+                              selected: s.active?.id == src.id,
+                              onSelected: (_) {
+                                s.select(src);
+                                _snack(context, '${_t('source_activated')}: ${src.name}');
+                              },
+                            ),
+                          ),
+                      ]),
+                    ),
+                  ],
                 ]),
               ),
             ),
