@@ -312,63 +312,12 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       return;
     }
 
-    // Android / Android TV / Fire TV: ABI'ye uygun APK'yı indir, SHA-256 doğrula ve Paket Yükleyiciyi aç
-    if (Platform.isAndroid && info.downloadUrl.toLowerCase().endsWith('.apk')) {
-      setState(() {
-        _downloading = true;
-        _progress = 0;
-        _status = 'Güncelleme indiriliyor…';
-      });
-      final client = http.Client();
-      _client = client;
-      IOSink? sink;
-      try {
-        final dir = await getTemporaryDirectory();
-        final fileName = info.fileName.isNotEmpty ? info.fileName : 'ZidlasIPTV-Android-${info.version}.apk';
-        final file = File(p.join(dir.path, fileName));
-        final req = http.Request('GET', Uri.parse(info.downloadUrl));
-        req.headers['User-Agent'] = kUa;
-        final resp = await client.send(req);
-        if (resp.statusCode < 200 || resp.statusCode >= 300) {
-          throw Exception('HTTP ${resp.statusCode}');
-        }
-        final total = resp.contentLength ?? 0;
-        var received = 0;
-        sink = file.openWrite();
-        await for (final chunk in resp.stream) {
-          sink.add(chunk);
-          received += chunk.length;
-          if (mounted) {
-            setState(() {
-              _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
-              _status = 'İndiriliyor: ${formatBytes(received)}${total > 0 ? ' / ${formatBytes(total)}' : ''}';
-            });
-          }
-        }
-        await sink.close();
-        sink = null;
-        await _verifySha256IfAvailable(file, info.fileName, info.sha256SumsUrl);
-        if (mounted) setState(() => _status = 'Doğrulandı. Android Paket Yükleyici açılıyor…');
-        const ch = MethodChannel('com.openiptv.open_iptv/installer');
-        await ch.invokeMethod('installApk', {'path': file.path});
-        if (mounted) Navigator.pop(context);
-      } on _Sha256MismatchException catch (e) {
-        await sink?.close();
-        if (mounted) {
-          setState(() {
-            _downloading = false;
-            _status = '$e';
-          });
-        }
-      } catch (e) {
-        await sink?.close();
-        // Yalnızca native yükleyici açılamazsa tarayıcıya yönlendir
-        final target = Uri.parse(info.downloadUrl);
-        await launchUrl(target, mode: LaunchMode.externalApplication);
-        if (mounted) Navigator.pop(context);
-      } finally {
-        client.close();
-      }
+    // Android / Android TV / Fire TV: Google Play Protect uyumlu güncelleme —
+    // REQUEST_INSTALL_PACKAGES olmadan cihaz ABI'sine uygun doğrudan APK bağlantısını açar.
+    if (Platform.isAndroid) {
+      final target = Uri.parse(info.downloadUrl);
+      await launchUrl(target, mode: LaunchMode.externalApplication);
+      if (mounted) Navigator.pop(context);
       return;
     }
 
@@ -415,7 +364,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         FilledButton.icon(
           onPressed: _downloading ? null : _install,
           icon: const Icon(Icons.download_rounded, size: 18),
-          label: Text((Platform.isWindows || Platform.isAndroid) ? 'İndir ve Güncelle' : 'Güncellemeyi İndir'),
+          label: Text(Platform.isWindows ? 'İndir ve Güncelle' : 'Güncellemeyi İndir'),
         ),
       ],
     );
