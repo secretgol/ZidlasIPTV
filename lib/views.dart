@@ -435,9 +435,9 @@ class TvSearchPad extends StatelessWidget {
             duration: const Duration(milliseconds: 90),
             scale: focused ? 1.08 : 1.0,
             child: Container(
-              constraints: BoxConstraints(minWidth: wide ? 64 : 34, minHeight: 34),
-              padding: EdgeInsets.symmetric(horizontal: wide ? 10 : 6, vertical: 6),
-              alignment: Alignment.center,
+              width: wide ? null : 36,
+              height: 36,
+              padding: EdgeInsets.symmetric(horizontal: wide ? 12 : 0),
               decoration: BoxDecoration(
                 color: focused ? Colors.white : kSurface2,
                 borderRadius: BorderRadius.circular(8),
@@ -447,12 +447,15 @@ class TvSearchPad extends StatelessWidget {
                 ),
                 boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 8)] : null,
               ),
-              child: Text(
-                label,
-                style: TextStyle(
-                  fontSize: wide ? 11.5 : 13,
-                  fontWeight: FontWeight.w800,
-                  color: focused ? const Color(0xFF0A0F1D) : Colors.white,
+              child: Center(
+                widthFactor: 1.0,
+                child: Text(
+                  label,
+                  style: TextStyle(
+                    fontSize: wide ? 11.5 : 13,
+                    fontWeight: FontWeight.w800,
+                    color: focused ? const Color(0xFF0A0F1D) : Colors.white,
+                  ),
                 ),
               ),
             ),
@@ -487,17 +490,19 @@ class TvSearchPad extends StatelessWidget {
                       child: Builder(builder: (innerCtx) {
                         final focused = Focus.of(innerCtx).hasFocus;
                         return Container(
-                          constraints: const BoxConstraints(minWidth: 74, minHeight: 34),
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          alignment: Alignment.center,
+                          height: 36,
+                          padding: const EdgeInsets.symmetric(horizontal: 14),
                           decoration: BoxDecoration(
                             color: focused ? Colors.white : accent,
                             borderRadius: BorderRadius.circular(8),
                             border: Border.all(color: Colors.white, width: focused ? 2.2 : 0),
                           ),
-                          child: const Text(
-                            'ARA ↵',
-                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0A0F1D)),
+                          child: const Center(
+                            widthFactor: 1.0,
+                            child: Text(
+                              'ARA ↵',
+                              style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0A0F1D)),
+                            ),
                           ),
                         );
                       }),
