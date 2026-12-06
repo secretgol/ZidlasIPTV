@@ -1,8 +1,10 @@
 import 'dart:io';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_iptv/l10n.dart';
 import 'package:open_iptv/updater.dart';
 import 'package:open_iptv/util.dart';
+import 'package:open_iptv/views.dart';
 
 void main() {
   group('Updater ABI Selection & Semver', () {
@@ -126,6 +128,37 @@ invalid line
     test('non-Turkish languages fall back to English instead of Turkish', () {
       // 'mac_enable_sync' is defined in en/de/es/pt/tr; fr falls back to English
       expect(AppL10n.t('fr', 'mac_enable_sync'), equals(AppL10n.t('en', 'mac_enable_sync')));
+    });
+  });
+
+  group('TV Remote Quick Keyboard (TvSearchPad)', () {
+    testWidgets('TvSearchPad types letters, space, backspace, and clear without OS IME', (tester) async {
+      final ctrl = TextEditingController();
+      var latest = '';
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: TvSearchPad(
+            controller: ctrl,
+            onChanged: (v) => latest = v,
+          ),
+        ),
+      ));
+
+      await tester.tap(find.text('A'));
+      await tester.pump();
+      await tester.tap(find.text('N'));
+      await tester.pump();
+      expect(ctrl.text, 'an');
+      expect(latest, 'an');
+
+      await tester.tap(find.text('⌫'));
+      await tester.pump();
+      expect(ctrl.text, 'a');
+
+      await tester.tap(find.text('TEMİZLE'));
+      await tester.pump();
+      expect(ctrl.text, '');
+      ctrl.dispose();
     });
   });
 }

@@ -757,6 +757,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
   final _ctrl = TextEditingController();
   Timer? _deb;
   bool _busy = false;
+  bool _showTvPad = false;
   String _filter = 'all'; // 'all' | 'movie' | 'series' | 'live' | 'epg'
   MediaItem? _focusedVod;
   List<Channel> _chans = [];
@@ -932,20 +933,80 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
     final hero = _focusedVod;
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-        child: TextField(
-          controller: _ctrl,
-          autofocus: false,
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search_rounded, color: kCyan),
-            hintText: 'Kanal, film, dizi veya TV programı ara…',
+        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+        child: Row(children: [
+          Expanded(
+            child: TextField(
+              controller: _ctrl,
+              autofocus: false,
+              decoration: InputDecoration(
+                prefixIcon: const Icon(Icons.search_rounded, color: kCyan),
+                hintText: 'Kanal, film, dizi veya TV programı ara…',
+                suffixIcon: _ctrl.text.isNotEmpty
+                    ? IconButton(
+                        icon: const Icon(Icons.clear_rounded, size: 18),
+                        onPressed: () {
+                          _ctrl.clear();
+                          _search('');
+                          setState(() {});
+                        },
+                      )
+                    : null,
+              ),
+              onChanged: (v) {
+                setState(() {});
+                _deb?.cancel();
+                _deb = Timer(const Duration(milliseconds: 240), () => _search(v));
+              },
+            ),
           ),
-          onChanged: (v) {
-            _deb?.cancel();
-            _deb = Timer(const Duration(milliseconds: 240), () => _search(v));
-          },
-        ),
+          const SizedBox(width: 10),
+          StatefulBuilder(builder: (ctx, setBtn) {
+            final accent = Theme.of(ctx).colorScheme.primary;
+            return InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onFocusChange: (_) => setBtn(() {}),
+              onTap: () => setState(() => _showTvPad = !_showTvPad),
+              child: Builder(builder: (inner) {
+                final foc = Focus.of(inner).hasFocus;
+                return Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  decoration: BoxDecoration(
+                    color: foc ? Colors.white : (_showTvPad ? accent.withValues(alpha: 0.24) : kSurface2),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(color: foc ? accent : (_showTvPad ? accent : kBorder), width: foc ? 2.2 : 1),
+                  ),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.keyboard_alt_outlined, size: 18, color: foc ? const Color(0xFF0A0F1D) : Colors.white),
+                    const SizedBox(width: 8),
+                    Text(
+                      _showTvPad ? 'Tuş Takımını Gizle' : 'Kumanda Klavyesi',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: foc ? const Color(0xFF0A0F1D) : Colors.white,
+                      ),
+                    ),
+                  ]),
+                );
+              }),
+            );
+          }),
+        ]),
       ),
+      if (_showTvPad)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          child: TvSearchPad(
+            controller: _ctrl,
+            onChanged: (v) {
+              setState(() {});
+              _deb?.cancel();
+              _deb = Timer(const Duration(milliseconds: 220), () => _search(v));
+            },
+            onSubmit: () => setState(() => _showTvPad = false),
+          ),
+        ),
       if (_busy) const LinearProgressIndicator(minHeight: 2, color: kCyan),
       if (!empty) ...[
         if (hero != null)

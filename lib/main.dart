@@ -56,10 +56,10 @@ void main() async {
           );
         },
         // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
+        // Not: LogicalKeyboardKey.enter burada ezilmez; aksi halde TextField ve ekran klavyesi girişini bozar.
         shortcuts: <ShortcutActivator, Intent>{
           ...WidgetsApp.defaultShortcuts,
           const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
-          const SingleActivator(LogicalKeyboardKey.enter): const ActivateIntent(),
           const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
         },
         home: HomeScreen(state),

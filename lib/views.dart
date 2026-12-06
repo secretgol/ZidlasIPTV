@@ -245,23 +245,50 @@ class _CategorySidebarState extends State<_CategorySidebar> {
           ),
           Padding(
             padding: const EdgeInsets.fromLTRB(10, 0, 10, 8),
-            child: SizedBox(
-              height: 34,
-              child: TextField(
-                style: const TextStyle(fontSize: 12.5),
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.filter_list_rounded, size: 16, color: kTextMuted),
-                  hintText: 'Kategori filtrele…',
-                  hintStyle: const TextStyle(fontSize: 12, color: kTextMuted),
-                  contentPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 0),
-                  filled: true,
-                  fillColor: kSurface2,
-                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kBorderSoft)),
-                  enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kBorderSoft)),
-                  focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(10), borderSide: const BorderSide(color: kCyan)),
-                ),
-                onChanged: (v) => setState(() => _filter = v),
-              ),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(10),
+              onTap: () async {
+                final res = await showTvSearchDialog(
+                  context,
+                  title: 'Kategori Filtrele',
+                  initialQuery: _filter,
+                  hint: 'Kategori adı…',
+                );
+                if (res != null && mounted) setState(() => _filter = res);
+              },
+              child: Builder(builder: (innerCtx) {
+                final focused = Focus.of(innerCtx).hasFocus;
+                return Container(
+                  height: 34,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  decoration: BoxDecoration(
+                    color: focused ? Colors.white : kSurface2,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: focused ? accent : kBorderSoft, width: focused ? 2 : 1),
+                  ),
+                  child: Row(children: [
+                    Icon(Icons.filter_list_rounded, size: 16, color: focused ? const Color(0xFF0A0F1D) : kTextMuted),
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        _filter.isEmpty ? 'Kategori filtrele…' : _filter,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: focused ? FontWeight.w700 : FontWeight.w500,
+                          color: focused ? const Color(0xFF0A0F1D) : (_filter.isEmpty ? kTextMuted : kText),
+                        ),
+                      ),
+                    ),
+                    if (_filter.isNotEmpty)
+                      GestureDetector(
+                        onTap: () => setState(() => _filter = ''),
+                        child: Icon(Icons.close_rounded, size: 15, color: focused ? const Color(0xFF0A0F1D) : kTextMuted),
+                      ),
+                  ]),
+                );
+              }),
             ),
           ),
           const Divider(height: 1),
@@ -353,6 +380,216 @@ class _CategorySidebarState extends State<_CategorySidebar> {
   }
 }
 
+/// TV kumandası (D-pad) ile ekran klavyesine ihtiyaç duymadan harf/rakam yazmayı sağlayan
+/// yüksek kontrastlı yerleşik mini klavye şeridi.
+class TvSearchPad extends StatelessWidget {
+  final TextEditingController controller;
+  final ValueChanged<String> onChanged;
+  final VoidCallback? onSubmit;
+
+  const TvSearchPad({
+    required this.controller,
+    required this.onChanged,
+    this.onSubmit,
+    super.key,
+  });
+
+  static const _rows = <List<String>>[
+    ['A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'Ğ', 'H', 'I', 'İ'],
+    ['J', 'K', 'L', 'M', 'N', 'O', 'Ö', 'P', 'Q', 'R', 'S', 'Ş'],
+    ['T', 'U', 'Ü', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3'],
+    ['4', '5', '6', '7', '8', '9', 'BOŞLUK', '⌫', 'TEMİZLE'],
+  ];
+
+  void _tapKey(String k) {
+    final cur = controller.text;
+    String next = cur;
+    if (k == '⌫') {
+      if (cur.isNotEmpty) next = cur.substring(0, cur.length - 1);
+    } else if (k == 'TEMİZLE') {
+      next = '';
+    } else if (k == 'BOŞLUK') {
+      next = '$cur ';
+    } else {
+      next = '$cur${k.toLowerCase()}';
+    }
+    controller.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    onChanged(next);
+  }
+
+  Widget _keyBtn(BuildContext context, String label, {bool autofocus = false}) {
+    final accent = Theme.of(context).colorScheme.primary;
+    final wide = label.length > 1;
+    return StatefulBuilder(builder: (ctx, setLocal) {
+      return InkWell(
+        autofocus: autofocus,
+        borderRadius: BorderRadius.circular(8),
+        onFocusChange: (_) => setLocal(() {}),
+        onTap: () => _tapKey(label),
+        child: Builder(builder: (innerCtx) {
+          final focused = Focus.of(innerCtx).hasFocus;
+          return AnimatedScale(
+            duration: const Duration(milliseconds: 90),
+            scale: focused ? 1.08 : 1.0,
+            child: Container(
+              constraints: BoxConstraints(minWidth: wide ? 64 : 34, minHeight: 34),
+              padding: EdgeInsets.symmetric(horizontal: wide ? 10 : 6, vertical: 6),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: focused ? Colors.white : kSurface2,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: focused ? accent : Colors.white12,
+                  width: focused ? 2.2 : 1,
+                ),
+                boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 8)] : null,
+              ),
+              child: Text(
+                label,
+                style: TextStyle(
+                  fontSize: wide ? 11.5 : 13,
+                  fontWeight: FontWeight.w800,
+                  color: focused ? const Color(0xFF0A0F1D) : Colors.white,
+                ),
+              ),
+            ),
+          );
+        }),
+      );
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusTraversalGroup(
+      policy: ReadingOrderTraversalPolicy(),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        for (var r = 0; r < _rows.length; r++)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 5),
+            child: Wrap(
+              spacing: 5,
+              runSpacing: 5,
+              alignment: WrapAlignment.center,
+              children: [
+                for (var c = 0; c < _rows[r].length; c++)
+                  _keyBtn(context, _rows[r][c], autofocus: r == 0 && c == 0),
+                if (r == _rows.length - 1 && onSubmit != null)
+                  StatefulBuilder(builder: (ctx, setLocal) {
+                    final accent = Theme.of(ctx).colorScheme.primary;
+                    return InkWell(
+                      borderRadius: BorderRadius.circular(8),
+                      onFocusChange: (_) => setLocal(() {}),
+                      onTap: onSubmit,
+                      child: Builder(builder: (innerCtx) {
+                        final focused = Focus.of(innerCtx).hasFocus;
+                        return Container(
+                          constraints: const BoxConstraints(minWidth: 74, minHeight: 34),
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: focused ? Colors.white : accent,
+                            borderRadius: BorderRadius.circular(8),
+                            border: Border.all(color: Colors.white, width: focused ? 2.2 : 0),
+                          ),
+                          child: const Text(
+                            'ARA ↵',
+                            style: TextStyle(fontSize: 12, fontWeight: FontWeight.w900, color: Color(0xFF0A0F1D)),
+                          ),
+                        );
+                      }),
+                    );
+                  }),
+              ],
+            ),
+          ),
+      ]),
+    );
+  }
+}
+
+/// Hem TV kumandası (yerleşik harf tuş takımı) hem de fiziksel/dokunmatik klavye ile sorunsuz çalışan arama diyaloğu.
+Future<String?> showTvSearchDialog(
+  BuildContext context, {
+  required String title,
+  required String initialQuery,
+  required String hint,
+}) async {
+  final ctrl = TextEditingController(text: initialQuery);
+  final res = await showDialog<String>(
+    context: context,
+    builder: (ctx) => StatefulBuilder(
+      builder: (ctx, setLocal) {
+        final accent = Theme.of(ctx).colorScheme.primary;
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+          backgroundColor: kPanel,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20), side: const BorderSide(color: kBorder)),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 560),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 14),
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+                Row(children: [
+                  Icon(Icons.search_rounded, color: accent),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                ]),
+                const SizedBox(height: 8),
+                // Fiziksel klavye veya telefon/tablet dokunmatik klavyesi için metin alanı (otomatik odak çalmaz!)
+                TextField(
+                  controller: ctrl,
+                  autofocus: false,
+                  decoration: searchDecoration(hint).copyWith(
+                    suffixIcon: ctrl.text.isNotEmpty
+                        ? IconButton(
+                            icon: const Icon(Icons.clear_rounded, size: 18),
+                            onPressed: () {
+                              ctrl.clear();
+                              setLocal(() {});
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (_) => setLocal(() {}),
+                  onSubmitted: (v) => Navigator.pop(ctx, v.trim()),
+                ),
+                const SizedBox(height: 12),
+                // TV Kumandası (D-pad) için doğrudan çalışan harf/rakam tuş takımı
+                TvSearchPad(
+                  controller: ctrl,
+                  onChanged: (_) => setLocal(() {}),
+                  onSubmit: () => Navigator.pop(ctx, ctrl.text.trim()),
+                ),
+                const SizedBox(height: 8),
+                Row(mainAxisAlignment: MainAxisAlignment.end, children: [
+                  if (initialQuery.isNotEmpty || ctrl.text.isNotEmpty)
+                    TextButton(
+                      onPressed: () => Navigator.pop(ctx, ''),
+                      child: const Text('Filtreyi Temizle'),
+                    ),
+                  const SizedBox(width: 8),
+                  FilledButton.icon(
+                    onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
+                    icon: const Icon(Icons.check_rounded, size: 18),
+                    label: const Text('Uygula'),
+                  ),
+                ]),
+              ]),
+            ),
+          ),
+        );
+      },
+    ),
+  );
+  ctrl.dispose();
+  return res;
+}
+
 Future<String?> _showCategoryPickerDialog(
   BuildContext context, {
   required String title,
@@ -360,85 +597,201 @@ Future<String?> _showCategoryPickerDialog(
   required String selected,
   VoidCallback? onManageHidden,
 }) async {
-  String q = '';
-  return showDialog<String>(
+  final ctrl = TextEditingController();
+  var showPad = false;
+  final res = await showDialog<String>(
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocal) {
-        final filtered = q.trim().isEmpty
+        final q = ctrl.text.trim().toLowerCase();
+        final filtered = q.isEmpty
             ? cats
-            : [for (final c in cats) if (c.toLowerCase().contains(q.trim().toLowerCase())) c];
+            : [for (final c in cats) if (c.toLowerCase().contains(q)) c];
         final accent = Theme.of(ctx).colorScheme.primary;
-        return AlertDialog(
-          title: Row(children: [
-            Icon(Icons.category_rounded, color: accent),
-            const SizedBox(width: 10),
-            Expanded(child: Text('$title (${cats.length})')),
-            if (onManageHidden != null)
-              IconButton(
-                tooltip: 'Kategorileri Gizle / Göster',
-                icon: const Icon(Icons.visibility_off_outlined, size: 20, color: kTextMuted),
-                onPressed: () {
-                  Navigator.pop(ctx);
-                  onManageHidden();
-                },
-              ),
-          ]),
-          content: SizedBox(
-            width: 560,
-            height: 420,
-            child: Column(children: [
-              TextField(
-                decoration: searchDecoration('Kategori ara…'),
-                onChanged: (v) => setLocal(() => q = v),
-              ),
-              const SizedBox(height: 12),
-              Expanded(
-                child: GridView.builder(
-                  gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 190,
-                    childAspectRatio: 3.1,
-                    crossAxisSpacing: 8,
-                    mainAxisSpacing: 8,
-                  ),
-                  itemCount: filtered.length + 1,
-                  itemBuilder: (_, i) {
-                    final id = i == 0 ? '' : filtered[i - 1];
-                    final label = i == 0 ? 'Tümü' : id;
-                    final sel = id == selected;
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(10),
-                      onTap: () => Navigator.pop(ctx, id),
-                      child: Container(
-                        alignment: Alignment.centerLeft,
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        decoration: BoxDecoration(
-                          color: sel ? accent.withValues(alpha: 0.22) : kSurface2,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: sel ? accent : kBorderSoft, width: sel ? 1.8 : 1),
-                        ),
-                        child: Text(
-                          label,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                            color: sel ? kText : kTextSoft,
-                          ),
-                        ),
+        final mq = MediaQuery.of(ctx);
+        final availH = (mq.size.height - mq.viewInsets.bottom - 48).clamp(240.0, 560.0);
+
+        return Dialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
+          backgroundColor: kPanel,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(22), side: const BorderSide(color: kBorder)),
+          child: SizedBox(
+            width: 660,
+            height: availH,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 12),
+              child: FocusTraversalGroup(
+                policy: ReadingOrderTraversalPolicy(),
+                child: Column(children: [
+                  // Üst Başlık + Kumanda Dostu Arama Aç/Kapat + Gizle/Göster
+                  Row(children: [
+                    Icon(Icons.category_rounded, color: accent),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Text(
+                        '$title (${cats.length})',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                       ),
-                    );
-                  },
-                ),
+                    ),
+                    // Kumanda ile odaklanılabilir "Kategori Ara" butonu (ham TextField tuzağı yok!)
+                    StatefulBuilder(builder: (bCtx, setBtn) {
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(18),
+                        onFocusChange: (_) => setBtn(() {}),
+                        onTap: () => setLocal(() => showPad = !showPad),
+                        child: Builder(builder: (inner) {
+                          final foc = Focus.of(inner).hasFocus;
+                          return Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                            decoration: BoxDecoration(
+                              color: foc ? Colors.white : (showPad || q.isNotEmpty ? accent.withValues(alpha: 0.22) : kSurface2),
+                              borderRadius: BorderRadius.circular(18),
+                              border: Border.all(color: foc ? accent : (showPad ? accent : kBorderSoft), width: foc ? 2.2 : 1),
+                            ),
+                            child: Row(mainAxisSize: MainAxisSize.min, children: [
+                              Icon(Icons.search_rounded, size: 16, color: foc ? const Color(0xFF0A0F1D) : Colors.white),
+                              const SizedBox(width: 6),
+                              Text(
+                                q.isEmpty ? (showPad ? 'Klavyeyi Gizle' : 'Kategori Ara') : 'Filtre: "${ctrl.text}"',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w700,
+                                  color: foc ? const Color(0xFF0A0F1D) : Colors.white,
+                                ),
+                              ),
+                            ]),
+                          );
+                        }),
+                      );
+                    }),
+                    if (q.isNotEmpty) ...[
+                      const SizedBox(width: 6),
+                      IconButton(
+                        tooltip: 'Aramayı temizle',
+                        icon: const Icon(Icons.clear_rounded, size: 20, color: kLive),
+                        onPressed: () {
+                          ctrl.clear();
+                          setLocal(() {});
+                        },
+                      ),
+                    ],
+                    if (onManageHidden != null) ...[
+                      const SizedBox(width: 4),
+                      IconButton(
+                        tooltip: 'Kategorileri Gizle / Göster',
+                        icon: const Icon(Icons.visibility_off_outlined, size: 20, color: kTextMuted),
+                        onPressed: () {
+                          Navigator.pop(ctx);
+                          onManageHidden();
+                        },
+                      ),
+                    ],
+                  ]),
+                  if (showPad) ...[
+                    const SizedBox(height: 10),
+                    TvSearchPad(
+                      controller: ctrl,
+                      onChanged: (_) => setLocal(() {}),
+                      onSubmit: () => setLocal(() => showPad = false),
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  // Kategori Izgarası: Net Beyaz Odak Çerçevesi + Seçili Öğeye Otomatik Odak
+                  Expanded(
+                    child: GridView.builder(
+                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 3,
+                        mainAxisExtent: 48,
+                        crossAxisSpacing: 10,
+                        mainAxisSpacing: 10,
+                      ),
+                      itemCount: filtered.length + 1,
+                      itemBuilder: (_, i) {
+                        final id = i == 0 ? '' : filtered[i - 1];
+                        final label = i == 0 ? 'Tümü' : id;
+                        final sel = id == selected;
+                        final shouldAutoFocus = !showPad && (sel || (selected.isEmpty && i == 0));
+                        return StatefulBuilder(builder: (itemCtx, setItem) {
+                          return InkWell(
+                            autofocus: shouldAutoFocus,
+                            borderRadius: BorderRadius.circular(12),
+                            onFocusChange: (_) => setItem(() {}),
+                            onTap: () => Navigator.pop(ctx, id),
+                            child: Builder(builder: (innerCtx) {
+                              final focused = Focus.of(innerCtx).hasFocus;
+                              return AnimatedScale(
+                                duration: const Duration(milliseconds: 100),
+                                scale: focused ? 1.03 : 1.0,
+                                child: Container(
+                                  alignment: Alignment.centerLeft,
+                                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                                  decoration: BoxDecoration(
+                                    color: focused
+                                        ? Colors.white
+                                        : sel
+                                            ? accent.withValues(alpha: 0.25)
+                                            : kSurface2,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: focused ? accent : (sel ? accent : kBorderSoft),
+                                      width: focused ? 2.5 : (sel ? 1.8 : 1),
+                                    ),
+                                    boxShadow: focused
+                                        ? [BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 12)]
+                                        : null,
+                                  ),
+                                  child: Row(children: [
+                                    if (sel) ...[
+                                      Icon(
+                                        Icons.check_circle_rounded,
+                                        size: 15,
+                                        color: focused ? const Color(0xFF0A0F1D) : accent,
+                                      ),
+                                      const SizedBox(width: 6),
+                                    ],
+                                    Expanded(
+                                      child: Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: (focused || sel) ? FontWeight.w800 : FontWeight.w600,
+                                          color: focused
+                                              ? const Color(0xFF0A0F1D)
+                                              : (sel ? Colors.white : kTextSoft),
+                                        ),
+                                      ),
+                                    ),
+                                  ]),
+                                ),
+                              );
+                            }),
+                          );
+                        });
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: TextButton(
+                      onPressed: () => Navigator.pop(ctx),
+                      child: const Text('Kapat'),
+                    ),
+                  ),
+                ]),
               ),
-            ]),
+            ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
         );
       },
     ),
   );
+  ctrl.dispose();
+  return res;
 }
 
 Future<void> _showCategoryManagerDialog(BuildContext context, AppState s, String prefix, List<String> allCats) async {
@@ -1333,29 +1686,12 @@ class _ChannelsViewState extends State<ChannelsView> {
   }
 
   Future<void> _showChannelSearchDialog() async {
-    final ctrl = TextEditingController(text: query);
-    final res = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Kanal Ara'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: const InputDecoration(
-            prefixIcon: Icon(Icons.search_rounded),
-            hintText: 'Kanal adı yazın…',
-          ),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          if (query.isNotEmpty)
-            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Temizle')),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Ara')),
-        ],
-      ),
+    final res = await showTvSearchDialog(
+      context,
+      title: 'Kanal Ara',
+      initialQuery: query,
+      hint: 'Kanal adı yazın…',
     );
-    ctrl.dispose();
     if (res != null && mounted) {
       _showStartCards = false;
       query = res.trim();
@@ -2001,26 +2337,12 @@ class _VodViewState extends State<VodView> {
   }
 
   Future<void> _showSearchDialog() async {
-    final ctrl = TextEditingController(text: query);
-    final res = await showDialog<String>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(widget.kind == 'series' ? 'Dizi Ara' : 'Film Ara'),
-        content: TextField(
-          controller: ctrl,
-          autofocus: true,
-          decoration: searchDecoration(widget.kind == 'series' ? 'Dizi adı yazın…' : 'Film adı yazın…'),
-          onSubmitted: (v) => Navigator.pop(ctx, v),
-        ),
-        actions: [
-          if (query.isNotEmpty)
-            TextButton(onPressed: () => Navigator.pop(ctx, ''), child: const Text('Temizle')),
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Ara')),
-        ],
-      ),
+    final res = await showTvSearchDialog(
+      context,
+      title: widget.kind == 'series' ? 'Dizi Ara' : 'Film Ara',
+      initialQuery: query,
+      hint: widget.kind == 'series' ? 'Dizi adı yazın…' : 'Film adı yazın…',
     );
-    ctrl.dispose();
     if (res != null && mounted) {
       query = res.trim();
       _filterChanged();

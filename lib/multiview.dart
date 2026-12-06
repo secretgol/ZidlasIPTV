@@ -53,24 +53,67 @@ class _PickerState extends State<_Picker> {
           height: MediaQuery.of(context).size.height * 0.72,
           child: Column(children: [
             Padding(
-              padding: const EdgeInsets.all(14),
-              child: TextField(
-                autofocus: true,
-                decoration: const InputDecoration(prefixIcon: Icon(Icons.search, color: kCyan), hintText: 'Kanal ara'),
-                onChanged: (v) {
-                  deb?.cancel();
-                  deb = Timer(const Duration(milliseconds: 250), () => _load(v));
-                },
-              ),
+              padding: const EdgeInsets.fromLTRB(14, 12, 14, 8),
+              child: Row(children: [
+                const Icon(Icons.live_tv_rounded, color: kCyan, size: 20),
+                const SizedBox(width: 8),
+                const Expanded(child: Text('Çoklu İzleme Kanal Seç', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                OutlinedButton.icon(
+                  onPressed: () async {
+                    final q = await showTvSearchDialog(
+                      context,
+                      title: 'Kanal Ara',
+                      initialQuery: '',
+                      hint: 'Kanal adı…',
+                    );
+                    if (q != null) _load(q);
+                  },
+                  icon: const Icon(Icons.search_rounded, size: 16),
+                  label: const Text('Kanal Ara'),
+                ),
+              ]),
             ),
             Expanded(
               child: ListView.builder(
                 itemCount: list.length,
-                itemBuilder: (ctx, i) => ListTile(
-                  leading: ChannelLogo(list[i].logo),
-                  title: Text(list[i].displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  subtitle: Text(list[i].group, maxLines: 1, overflow: TextOverflow.ellipsis),
-                  onTap: () => Navigator.pop(ctx, list[i]),
+                itemBuilder: (ctx, i) => StatefulBuilder(
+                  builder: (itemCtx, setItem) => InkWell(
+                    autofocus: i == 0,
+                    onFocusChange: (_) => setItem(() {}),
+                    onTap: () => Navigator.pop(ctx, list[i]),
+                    child: Builder(builder: (inner) {
+                      final foc = Focus.of(inner).hasFocus;
+                      return Container(
+                        margin: const EdgeInsets.symmetric(horizontal: 10, vertical: 2),
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                        decoration: BoxDecoration(
+                          color: foc ? Colors.white : Colors.transparent,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: foc ? kCyan : Colors.transparent, width: foc ? 2 : 0),
+                        ),
+                        child: Row(children: [
+                          ChannelLogo(list[i].logo, name: list[i].displayName),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                              Text(
+                                list[i].displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontWeight: FontWeight.w700, color: foc ? const Color(0xFF0A0F1D) : kText),
+                              ),
+                              Text(
+                                list[i].group,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(fontSize: 11.5, color: foc ? const Color(0xFF334155) : kTextMuted),
+                              ),
+                            ]),
+                          ),
+                        ]),
+                      );
+                    }),
+                  ),
                 ),
               ),
             ),

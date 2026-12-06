@@ -1,5 +1,12 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.4
+### TV Kumanda (D-Pad) & Oynatıcı Kontrolleri Büyük Düzeltme Paketi
+- **Dizi / Film Kategori Seçici Odak Düzeltmesi:** Kategori ızgarasındaki tüm kutulara parlak beyaz TV odak çerçevesi ve seçili kategoriye otomatik odak eklendi (`Tümü`'nde takılı kalma sorunu giderildi).
+- **Yerleşik TV Kumanda Klavyesi (`TvSearchPad`):** Kategori arama, Film/Dizi arama, Kanal arama, Çoklu İzleme ve Birleşik Arama ekranlarına ekran klavyesine ihtiyaç duymadan doğrudan kumandayla harf/rakam yazabilen yerleşik tuş takımı eklendi; `Enter` kısayol çakışması ve klavye açılınca pencerenin ezilmesi giderildi.
+- **Oynatıcı Alt Barı Kesintisiz Kumanda Geçişi:** Ses ve zaman `Slider` bileşenlerindeki Sol/Sağ kumanda kilidi (`ExcludeFocus`) kaldırıldı; artık `Oynat/Durdur`, `±10 sn`, `±1 dk`, `Sessiz`, `Ses -/+`, **`Ses / Dil`**, **`Altyazı`**, **`Oynatma Hızı (0.5x–2.0x)`**, `En-Boy` ve `Ayarlar` arasında takılmadan geçiş yapılır.
+- **Film & Dizilerde Doğrudan Çoklu Ses Dili, Altyazı ve Hız:** Film ve diziler Android'de doğrudan çoklu ses parçası, gömülü/çevrimiçi altyazı, altyazı boyutu/senkronu ve hız destekli `libmpv` motoruyla açılır; tüm seçim pencereleri kumanda dostu yüksek kontrastlı diyaloglara dönüştürüldü.
+
 ## v1.6.3
 ### 10 Küresel Dil Desteği, Net Stalker/Playlist Profil Seçici & Google Play Protect Uyumu
 - **10 Küresel Dil Desteği (TR, EN, DE, ES, PT, FR, IT, NL, RU, AR):** Ayarlar, Kaynak/Stalker profilleri, Tema, Oynatıcı, EPG, MAC ve Profil diyaloglarının tamamı çoklu dile bağlandı; Türkçe dışı dillerde eksik anahtarlar otomatik olarak İngilizceye düşer.

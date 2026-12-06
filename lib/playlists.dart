@@ -316,16 +316,22 @@ class SettingsView extends StatelessWidget {
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
-                  Text('EPG Saat Kayması: ${epgOff >= 0 ? '+$epgOff' : '$epgOff'} dk', style: const TextStyle(color: kTextSoft, fontSize: 12.5)),
                   Expanded(
-                    child: Slider(
-                      value: epgOff.toDouble(),
-                      min: -180,
-                      max: 180,
-                      divisions: 12,
-                      activeColor: kCyan,
-                      onChanged: (v) => set(() => epgOff = v.round()),
-                    ),
+                    child: Text('EPG Offset: ${epgOff >= 0 ? '+$epgOff' : '$epgOff'} min', style: const TextStyle(color: kTextSoft, fontSize: 12.5)),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.remove_circle_outline, size: 18, color: kCyan),
+                    onPressed: () => set(() => epgOff = (epgOff - 30).clamp(-180, 180)),
+                  ),
+                  TextButton(
+                    onPressed: () => set(() => epgOff = 0),
+                    child: const Text('0'),
+                  ),
+                  IconButton(
+                    visualDensity: VisualDensity.compact,
+                    icon: const Icon(Icons.add_circle_outline, size: 18, color: kCyan),
+                    onPressed: () => set(() => epgOff = (epgOff + 30).clamp(-180, 180)),
                   ),
                 ]),
               ]),
@@ -1045,17 +1051,14 @@ class SettingsView extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 6),
-                Row(children: [
-                  Text('${_t('scale_label')}: ${(s.textScale * 100).round()}%', style: const TextStyle(fontSize: 12.5, color: kTextSoft)),
-                  Expanded(
-                    child: Slider(
-                      value: s.textScale,
-                      min: 0.9,
-                      max: 1.25,
-                      divisions: 7,
-                      onChanged: s.setTextScale,
+                Wrap(spacing: 8, runSpacing: 8, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text('${_t('scale_label')}:', style: const TextStyle(fontSize: 12.5, color: kTextSoft)),
+                  for (final sc in [0.9, 1.0, 1.1, 1.25])
+                    ChoiceChip(
+                      label: Text('${(sc * 100).round()}%'),
+                      selected: (s.textScale - sc).abs() < 0.03,
+                      onSelected: (_) => s.setTextScale(sc),
                     ),
-                  ),
                 ]),
                 SwitchListTile(
                   contentPadding: EdgeInsets.zero,

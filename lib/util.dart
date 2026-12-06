@@ -1,6 +1,6 @@
 import 'dart:math';
 
-const kAppVersion = '1.6.3';
+const kAppVersion = '1.6.4';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
 const kDefaultMacPanelUrl = String.fromEnvironment('MAC_PANEL_URL', defaultValue: '');
 const kIsPlayStore = bool.fromEnvironment('PLAY_STORE', defaultValue: false);
