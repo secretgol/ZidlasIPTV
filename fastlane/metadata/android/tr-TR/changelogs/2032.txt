@@ -1,0 +1,6 @@
+v1.6.5:
+• Çift motor kararlılığı: ExoPlayer/libmpv başlangıç ses senkronu ve Timeshift düzeltmesi
+• SubDL .zip altyazı arşivlerini otomatik açma (.srt/.vtt/.ass)
+• Stalker use_http_tmp_link çözümleme & HLS (.m3u8) Canlı DVR kaydı
+• Yedekleme v2 (tüm ayarlar + SQLite favori/liste/geçmiş/düzenler) & WebDAV
+• TV Rehberi (EPG), Çoklu İzleme, Ana Sayfa ve Kitaplık için D-pad odak ve kaydırma iyileştirmeleri

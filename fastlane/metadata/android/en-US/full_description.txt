@@ -1,0 +1,12 @@
+Zıdlas IPTV is a free, ad-free, open-source (GNU GPLv3) media player for Android phones, Android TV, Google TV, and Amazon Fire TV.
+
+DISCLAIMER: Zıdlas IPTV does NOT host, provide, or sell any TV channels, movies, or streams. Users must supply their own legal M3U, Xtream Codes, Stalker/MAG, or Jellyfin/Emby sources.
+
+KEY FEATURES
+• tvOS Glass Theme & TV D-Pad Control: Floating frosted top bar, bright TV focus rings, built-in TvSearchPad remote keyboard, 5 visual themes, 3 font styles, text scaling (90%–125%), Simple Mode, and Low-RAM 60 FPS optimization for budget TV boxes.
+• Dual Player Engine: Google Media3/ExoPlayer for fast Live TV zapping + automatic libmpv engine for multi-audio/multi-subtitle VOD and fallback codecs, plus optional external VLC.
+• Streams & Bluetooth Audio: Supports HLS (.m3u8), MPEG-DASH (.mpd), MPEG-TS (.ts), HTTP/HTTPS MP4/MKV, AC3/E-AC3/DTS Bluetooth Stereo Downmix, and ±1000 ms audio-delay sync.
+• Player Pro Controls: Configurable Timeshift buffer (256 MB–2 GB), Auto Next Episode, Skip Intro (+85 s), per-title audio/subtitle memory, SubDL (.zip extraction supported) & OpenSubtitles search, Live TV PiP, and Quick Recent 10 Channels strip.
+• 14-Day EPG, DVR & Multiview: Split TV Guide with Catch-up & reminders, offline VOD downloads, Live TV recording (including HLS), and 2/4/1+3/6/9 Multiview.
+• Sources & Cloud Sync: M3U/M3U8, Xtream Codes API, Stalker/MAG Portal, local Wi-Fi 4-digit PIN QR pairing, optional personal WebDAV sync, and 10 global languages (EN, TR, DE, ES, PT, FR, IT, NL, RU, AR).
+• Privacy First: Zero analytics, zero tracking, zero ads, and no proprietary Google Play Services dependencies.

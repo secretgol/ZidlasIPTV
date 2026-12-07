@@ -1,0 +1,11 @@
+Zıdlas IPTV; Android telefon, Android TV, Google TV ve Amazon Fire TV için geliştirilmiş tamamen ücretsiz, reklamsız ve açık kaynaklı (GNU GPLv3) medya oynatıcıdır.
+
+SORUMLULUK REDDİ: Zıdlas IPTV hiçbir TV kanalı, film, dizi veya medya akışı barındırmaz ve sağlamaz. Kullanıcılar yalnızca kendi yasal M3U, Xtream Codes, Stalker/MAG veya Jellyfin/Emby kaynaklarını ekler.
+
+ÖNE ÇIKAN ÖZELLİKLER
+• tvOS Cam Tema & TV Kumanda (D-Pad) Uyumu: Yüzen buzlu cam üst menü, parlak beyaz TV odak çerçeveleri, yerleşik TvSearchPad kumanda klavyesi, 5 tema, 3 yazı tipi, metin ölçekleme (%90–%125), Basit Mod ve Düşük RAM 60 FPS akıcılık modu.
+• Çift Oynatıcı Motoru: Canlı yayında hızlı zap için ExoPlayer, film ve dizilerde çoklu ses/altyazı/hız için libmpv motoru ve isteğe bağlı harici VLC desteği.
+• Kodek & Bluetooth Ses: HLS (.m3u8), MPEG-DASH (.mpd), MPEG-TS (.ts), AC3/E-AC3/DTS Bluetooth Stereo Downmix ve ±1000 ms ses gecikme senkronu.
+• Oynatıcı Pro & Altyazı: Timeshift tamponu (256 MB–2 GB), Otomatik Sonraki Bölüm, Intro Atla (+85 sn), SubDL (.zip otomatik açma) ve OpenSubtitles arama, Canlı TV PiP ve Son 10 Kanal şeridi.
+• 14 Günlük TV Rehberi (EPG), DVR & Çoklu İzleme: Catch-up, hatırlatıcılar, çevrimdışı indirme, HLS destekli Canlı DVR kaydı ve 2/4/1+3/6/9 Çoklu İzleme.
+• Gizlilik & 10 Dil: Sıfır reklam, sıfır analitik/izleme, yerel Wi-Fi PIN'li QR eşleştirme, kişisel WebDAV senkronizasyonu ve 10 küresel dil (TR, EN, DE, ES, PT, FR, IT, NL, RU, AR).

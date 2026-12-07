@@ -1,0 +1,6 @@
+v1.6.5:
+• Dual-engine stability: ExoPlayer listener timing & initial volume/mute sync on ExoPlayer/libmpv
+• SubDL .zip subtitle auto-extraction (.srt/.vtt/.ass)
+• Stalker use_http_tmp_link resolution & HLS (.m3u8) Live DVR recording
+• Backup v2 (all settings + SQLite favorites/watchlist/history/layouts) & WebDAV opt-in secrets
+• TV D-pad focus rings across EPG, Multiview, Home & Library tabs, plus synced EPG vertical scroll

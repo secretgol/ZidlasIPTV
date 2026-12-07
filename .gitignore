@@ -1,11 +1,11 @@
 build/
 .dart_tool/
 .flutter-plugins*
-android/
-ios/
+/android/
+/ios/
 *.iml
 .idea/
-windows/
+/windows/
 mac_admin_panel/mac_panel.db
 mac_admin_panel/__pycache__/
 cloudflare_mac_panel/node_modules/
