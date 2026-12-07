@@ -246,6 +246,18 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     setState(() {});
   }
 
+  void _setPreset(String p) {
+    setState(() => _preset = p);
+    final maxCells = _cellCount;
+    for (var i = maxCells; i < 9; i++) {
+      if (players[i] != null) _clear(i);
+    }
+    if (audio >= maxCells) {
+      audio = 0;
+      _applyVolumes();
+    }
+  }
+
   void _expandCell(int i) {
     if (urls[i].isEmpty) return;
     Navigator.push(
@@ -306,86 +318,103 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   Widget _cell(int i) {
     final vc = ctrls[i];
     final isAudio = !_mutedAll && audio == i && vc != null;
+    final compact = _cellCount >= 6;
     return Expanded(
-      child: GestureDetector(
-        onTap: vc != null ? () => _setAudio(i) : () => _pick(i),
-        onDoubleTap: vc != null ? () => _expandCell(i) : null,
-        child: Container(
-          margin: const EdgeInsets.all(4),
-          decoration: BoxDecoration(
-            color: kPanel,
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(
-              color: isAudio ? kCyan : kBorder,
-              width: isAudio ? 2 : 1,
-            ),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: vc == null
-              ? Center(
-                  child: Column(mainAxisSize: MainAxisSize.min, children: [
-                    IconButton(icon: const Icon(Icons.add_circle_outline, size: 36, color: kCyan), onPressed: () => _pick(i)),
-                    Text('Kanal ${i + 1}', style: const TextStyle(color: kTextMuted, fontSize: 12)),
-                  ]),
-                )
-              : Stack(fit: StackFit.expand, children: [
-                  Video(controller: vc, controls: NoVideoControls, fit: BoxFit.cover),
-                  const Positioned(left: 8, top: 8, child: LiveBadge()),
-                  if (isAudio)
-                    const Positioned(
-                      right: 8,
-                      top: 8,
-                      child: TagPill('SES', color: Color(0xCC041418), textColor: kCyan),
-                    ),
-                  Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 0,
-                    child: Container(
-                      padding: const EdgeInsets.fromLTRB(10, 14, 4, 4),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [Colors.transparent, Color(0xCC05060B)],
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
+      child: StatefulBuilder(builder: (ctx, setLocal) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(12),
+          onFocusChange: (_) => setLocal(() {}),
+          onTap: vc != null ? () => _setAudio(i) : () => _pick(i),
+          onDoubleTap: vc != null ? () => _expandCell(i) : null,
+          child: Builder(builder: (innerCtx) {
+            final focused = Focus.of(innerCtx).hasFocus;
+            return Container(
+              margin: const EdgeInsets.all(4),
+              decoration: BoxDecoration(
+                color: kPanel,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(
+                  color: focused ? Colors.white : (isAudio ? kCyan : kBorder),
+                  width: focused ? 2.5 : (isAudio ? 2 : 1),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: vc == null
+                  ? Center(
+                      child: Column(mainAxisSize: MainAxisSize.min, children: [
+                        IconButton(icon: const Icon(Icons.add_circle_outline, size: 36, color: kCyan), onPressed: () => _pick(i)),
+                        Text('Kanal ${i + 1}', style: const TextStyle(color: kTextMuted, fontSize: 12)),
+                      ]),
+                    )
+                  : Stack(fit: StackFit.expand, children: [
+                      Video(controller: vc, controls: NoVideoControls, fit: BoxFit.cover),
+                      const Positioned(left: 8, top: 8, child: LiveBadge()),
+                      if (isAudio)
+                        const Positioned(
+                          right: 8,
+                          top: 8,
+                          child: TagPill('SES', color: Color(0xCC041418), textColor: kCyan),
+                        ),
+                      Positioned(
+                        left: 0,
+                        right: 0,
+                        bottom: 0,
+                        child: Container(
+                          padding: const EdgeInsets.fromLTRB(10, 14, 4, 4),
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [Colors.transparent, Color(0xCC05060B)],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
+                          ),
+                          child: Row(children: [
+                            Expanded(
+                              child: Text(
+                                names[i],
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                              padding: EdgeInsets.zero,
+                              icon: Icon(isAudio ? Icons.volume_up_rounded : Icons.volume_off_rounded, size: 17, color: isAudio ? kCyan : kTextSoft),
+                              onPressed: () => _setAudio(i),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(Icons.open_in_full_rounded, size: 16),
+                              tooltip: 'Tam ekran',
+                              onPressed: () => _expandCell(i),
+                            ),
+                            if (!compact)
+                              IconButton(
+                                visualDensity: VisualDensity.compact,
+                                constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                                padding: EdgeInsets.zero,
+                                icon: const Icon(Icons.swap_horiz_rounded, size: 17),
+                                onPressed: () => _pick(i),
+                              ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                              padding: EdgeInsets.zero,
+                              icon: const Icon(Icons.close_rounded, size: 17),
+                              onPressed: () => _clear(i),
+                            ),
+                          ]),
                         ),
                       ),
-                      child: Row(children: [
-                        Expanded(
-                          child: Text(
-                            names[i],
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12.5),
-                          ),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: Icon(isAudio ? Icons.volume_up_rounded : Icons.volume_off_rounded, size: 18, color: isAudio ? kCyan : kTextSoft),
-                          onPressed: () => _setAudio(i),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.open_in_full_rounded, size: 17),
-                          tooltip: 'Tam ekran',
-                          onPressed: () => _expandCell(i),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.swap_horiz_rounded, size: 18),
-                          onPressed: () => _pick(i),
-                        ),
-                        IconButton(
-                          visualDensity: VisualDensity.compact,
-                          icon: const Icon(Icons.close_rounded, size: 18),
-                          onPressed: () => _clear(i),
-                        ),
-                      ]),
-                    ),
-                  ),
-                ]),
-        ),
-      ),
+                    ]),
+            );
+          }),
+        );
+      }),
     );
   }
 
@@ -425,7 +454,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
               ChoiceChip(
                 label: Text(p),
                 selected: _preset == p,
-                onSelected: (_) => setState(() => _preset = p),
+                onSelected: (_) => _setPreset(p),
               ),
           ]),
           const Divider(height: 28),
@@ -483,7 +512,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                 child: ChoiceChip(
                   label: Text(p),
                   selected: _preset == p,
-                  onSelected: (_) => setState(() => _preset = p),
+                  onSelected: (_) => _setPreset(p),
                 ),
               ),
             IconButton(icon: Icon(_mutedAll ? Icons.volume_off : Icons.volume_up), onPressed: _toggleMuteAll),

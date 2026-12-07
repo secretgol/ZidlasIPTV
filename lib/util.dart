@@ -1,6 +1,9 @@
+import 'dart:convert';
+import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 
-const kAppVersion = '1.6.4';
+const kAppVersion = '1.6.5';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
 const kDefaultMacPanelUrl = String.fromEnvironment('MAC_PANEL_URL', defaultValue: '');
 const kIsPlayStore = bool.fromEnvironment('PLAY_STORE', defaultValue: false);
@@ -308,4 +311,85 @@ bool verifyPin(String input, String stored) {
     diff |= calc.codeUnitAt(i) ^ stored.codeUnitAt(i);
   }
   return diff == 0;
+}
+
+/// SubDL gibi servislerden dönen `.zip` arşivinden ilk `.srt/.vtt/.ass/.ssa` altyazıyı çıkarır.
+({String ext, Uint8List bytes})? extractFirstSubtitleFromZip(Uint8List data) {
+  if (data.length < 22 || data[0] != 0x50 || data[1] != 0x4B) return null;
+  final bd = ByteData.sublistView(data);
+
+  String? subExt(String name) {
+    final low = name.toLowerCase();
+    for (final ext in const ['.srt', '.vtt', '.ass', '.ssa']) {
+      if (low.endsWith(ext) && !low.startsWith('__macosx/')) return ext;
+    }
+    return null;
+  }
+
+  Uint8List? decodeEntry(int method, int lfhOffset, int compSize) {
+    if (lfhOffset < 0 || lfhOffset + 30 > data.length) return null;
+    if (bd.getUint32(lfhOffset, Endian.little) != 0x04034b50) return null;
+    final fnLen = bd.getUint16(lfhOffset + 26, Endian.little);
+    final exLen = bd.getUint16(lfhOffset + 28, Endian.little);
+    final start = lfhOffset + 30 + fnLen + exLen;
+    if (compSize < 0 || start + compSize > data.length) return null;
+    final slice = Uint8List.sublistView(data, start, start + compSize);
+    if (method == 0) return Uint8List.fromList(slice);
+    if (method == 8) {
+      try {
+        return Uint8List.fromList(ZLibCodec(raw: true).decode(slice));
+      } catch (_) {
+        return null;
+      }
+    }
+    return null;
+  }
+
+  // Central Directory (EOCD) üzerinden oku (data descriptor kullanılan ZIP'lerde de güvenlidir)
+  final minEocd = data.length - 65557 < 0 ? 0 : data.length - 65557;
+  for (var i = data.length - 22; i >= minEocd; i--) {
+    if (bd.getUint32(i, Endian.little) == 0x06054b50) {
+      final cdOffset = bd.getUint32(i + 16, Endian.little);
+      final entries = bd.getUint16(i + 10, Endian.little);
+      var off = cdOffset;
+      for (var e = 0; e < entries && off + 46 <= data.length; e++) {
+        if (bd.getUint32(off, Endian.little) != 0x02014b50) break;
+        final method = bd.getUint16(off + 10, Endian.little);
+        final compSize = bd.getUint32(off + 20, Endian.little);
+        final fnLen = bd.getUint16(off + 28, Endian.little);
+        final exLen = bd.getUint16(off + 30, Endian.little);
+        final cmtLen = bd.getUint16(off + 32, Endian.little);
+        final lfhOffset = bd.getUint32(off + 42, Endian.little);
+        if (off + 46 + fnLen > data.length) break;
+        final name = utf8.decode(Uint8List.sublistView(data, off + 46, off + 46 + fnLen), allowMalformed: true);
+        final ext = subExt(name);
+        if (ext != null) {
+          final bytes = decodeEntry(method, lfhOffset, compSize);
+          if (bytes != null && bytes.isNotEmpty) return (ext: ext, bytes: bytes);
+        }
+        off += 46 + fnLen + exLen + cmtLen;
+      }
+      break;
+    }
+  }
+
+  // Yedek olarak Local File Header dizisini tara
+  var off = 0;
+  while (off + 30 <= data.length) {
+    if (bd.getUint32(off, Endian.little) != 0x04034b50) break;
+    final method = bd.getUint16(off + 8, Endian.little);
+    final compSize = bd.getUint32(off + 18, Endian.little);
+    final fnLen = bd.getUint16(off + 26, Endian.little);
+    final exLen = bd.getUint16(off + 28, Endian.little);
+    if (off + 30 + fnLen > data.length) break;
+    final name = utf8.decode(Uint8List.sublistView(data, off + 30, off + 30 + fnLen), allowMalformed: true);
+    final ext = subExt(name);
+    if (ext != null && compSize > 0) {
+      final bytes = decodeEntry(method, off, compSize);
+      if (bytes != null && bytes.isNotEmpty) return (ext: ext, bytes: bytes);
+    }
+    if (compSize == 0) break;
+    off += 30 + fnLen + exLen + compSize;
+  }
+  return null;
 }

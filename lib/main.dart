@@ -36,36 +36,88 @@ void main() async {
     PaintingBinding.instance.imageCache.maximumSize = 160;
     PaintingBinding.instance.imageCache.maximumSizeBytes = 72 << 20;
   }
-  runApp(ListenableBuilder(
-    listenable: state,
-    builder: (_, __) {
-      final wantMax = state.lowRamMode ? 90 : 160;
-      if (PaintingBinding.instance.imageCache.maximumSize != wantMax) {
-        PaintingBinding.instance.imageCache.maximumSize = wantMax;
-        PaintingBinding.instance.imageCache.maximumSizeBytes = (state.lowRamMode ? 32 : 72) << 20;
-      }
-      return MaterialApp(
-        title: 'Zıdlas IPTV',
-        debugShowCheckedModeBanner: false,
-        theme: buildTheme(state.themeId, state.customAccentHex, state.fontStyle),
-        builder: (context, child) {
-          final mq = MediaQuery.of(context);
-          return MediaQuery(
-            data: mq.copyWith(textScaler: TextScaler.linear(state.textScale)),
-            child: child ?? const SizedBox.shrink(),
-          );
-        },
-        // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
-        // Not: LogicalKeyboardKey.enter burada ezilmez; aksi halde TextField ve ekran klavyesi girişini bozar.
-        shortcuts: <ShortcutActivator, Intent>{
-          ...WidgetsApp.defaultShortcuts,
-          const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
-          const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
-        },
-        home: HomeScreen(state),
-      );
-    },
-  ));
+  runApp(_ZidlasRootApp(state));
+}
+
+class _ZidlasRootApp extends StatefulWidget {
+  final AppState state;
+  const _ZidlasRootApp(this.state);
+  @override
+  State<_ZidlasRootApp> createState() => _ZidlasRootAppState();
+}
+
+class _ZidlasRootAppState extends State<_ZidlasRootApp> {
+  late String _themeId, _fontStyle, _appLang;
+  late int _customAccentHex;
+  late double _textScale;
+  late bool _lowRamMode;
+
+  void _syncSnapshot() {
+    final s = widget.state;
+    _themeId = s.themeId;
+    _customAccentHex = s.customAccentHex;
+    _fontStyle = s.fontStyle;
+    _textScale = s.textScale;
+    _lowRamMode = s.lowRamMode;
+    _appLang = s.appLang;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _syncSnapshot();
+    widget.state.addListener(_onStateChanged);
+  }
+
+  @override
+  void dispose() {
+    widget.state.removeListener(_onStateChanged);
+    super.dispose();
+  }
+
+  void _onStateChanged() {
+    final s = widget.state;
+    if (s.themeId == _themeId &&
+        s.customAccentHex == _customAccentHex &&
+        s.fontStyle == _fontStyle &&
+        s.textScale == _textScale &&
+        s.lowRamMode == _lowRamMode &&
+        s.appLang == _appLang) {
+      return;
+    }
+    _syncSnapshot();
+    final wantMax = _lowRamMode ? 90 : 160;
+    if (PaintingBinding.instance.imageCache.maximumSize != wantMax) {
+      PaintingBinding.instance.imageCache.maximumSize = wantMax;
+      PaintingBinding.instance.imageCache.maximumSizeBytes = (_lowRamMode ? 32 : 72) << 20;
+    }
+    if (mounted) setState(() {});
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.state;
+    return MaterialApp(
+      title: 'Zıdlas IPTV',
+      debugShowCheckedModeBanner: false,
+      theme: buildTheme(s.themeId, s.customAccentHex, s.fontStyle),
+      builder: (context, child) {
+        final mq = MediaQuery.of(context);
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
+          child: child ?? const SizedBox.shrink(),
+        );
+      },
+      // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
+      // Not: LogicalKeyboardKey.enter burada ezilmez; aksi halde TextField ve ekran klavyesi girişini bozar.
+      shortcuts: <ShortcutActivator, Intent>{
+        ...WidgetsApp.defaultShortcuts,
+        const SingleActivator(LogicalKeyboardKey.select): const ActivateIntent(),
+        const SingleActivator(LogicalKeyboardKey.gameButtonA): const ActivateIntent(),
+      },
+      home: HomeScreen(s),
+    );
+  }
 }
 
 class HomeScreen extends StatefulWidget {
@@ -136,11 +188,13 @@ class _HomeScreenState extends State<HomeScreen> {
   static const _topBarNav = [
     (Icons.home_rounded, 'home', 0),
     (Icons.live_tv_rounded, 'live', 2),
+    (Icons.calendar_view_day_rounded, 'guide', 3),
     (Icons.movie_outlined, 'movies', 4),
     (Icons.tv_outlined, 'series', 5),
     (Icons.sports_soccer_rounded, 'sports', 8),
     (Icons.search_rounded, 'search', 1),
     (Icons.favorite_rounded, 'favorites', 9),
+    (Icons.video_library_outlined, 'library', 6),
     (Icons.settings_outlined, 'settings', 7),
   ];
 
@@ -186,25 +240,29 @@ class _HomeScreenState extends State<HomeScreen> {
             const Text('Zıdlas IPTV', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, letterSpacing: -0.2)),
           ]),
         ),
-        const Spacer(),
+        const SizedBox(width: 10),
         // Orta: tvOS Yüzen Buzlu Cam Hap Menü
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-          decoration: BoxDecoration(
-            color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-            borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
-            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
-          ),
-          child: SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              for (var i = 0; i < _topBarNav.length; i++)
-                _topNavPill(_topBarNav[i].$3, _topBarNav[i].$1, AppL10n.t(s.appLang, _topBarNav[i].$2), order: i),
-            ]),
+        Expanded(
+          child: Center(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              decoration: BoxDecoration(
+                color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+                borderRadius: BorderRadius.circular(28),
+                border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
+                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+              ),
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  for (var i = 0; i < _topBarNav.length; i++)
+                    _topNavPill(_topBarNav[i].$3, _topBarNav[i].$1, AppL10n.t(s.appLang, _topBarNav[i].$2), order: i),
+                ]),
+              ),
+            ),
           ),
         ),
-        const Spacer(),
+        const SizedBox(width: 10),
         // Sağ: Çoklu Görünüm + Saat
         Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
@@ -468,7 +526,7 @@ class _HomeScreenState extends State<HomeScreen> {
       HomeDashboardView(s, onNavigateTab: (i) => setState(() => tab = i)),
       GlobalSearchView(s),
       ChannelsView(s, mode: ViewMode.live, onNavigateTab: (i) => setState(() => tab = i)),
-      EpgGridView(s),
+      EpgGridView(s, active: tab == 3),
       VodView(s, kind: 'movie'),
       VodView(s, kind: 'series'),
       LibraryView(s),

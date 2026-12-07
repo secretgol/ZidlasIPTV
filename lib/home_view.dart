@@ -121,30 +121,38 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         Expanded(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 380),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(24),
-              onTap: () => widget.onNavigateTab(1),
-              child: Container(
-                height: 42,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFECEFF4),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: const Row(children: [
-                  Icon(Icons.search_rounded, color: Color(0xFF1F2430), size: 20),
-                  SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      'Kanal, film, dizi ara …',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: Color(0xFF4B5563), fontSize: 13.5, fontWeight: FontWeight.w500),
+            child: StatefulBuilder(builder: (ctx, setLocal) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(24),
+                onFocusChange: (_) => setLocal(() {}),
+                onTap: () => widget.onNavigateTab(1),
+                child: Builder(builder: (innerCtx) {
+                  final focused = Focus.of(innerCtx).hasFocus;
+                  return Container(
+                    height: 42,
+                    padding: const EdgeInsets.symmetric(horizontal: 16),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECEFF4),
+                      borderRadius: BorderRadius.circular(24),
+                      border: focused ? Border.all(color: Colors.white, width: 2.5) : null,
+                      boxShadow: focused ? [BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 12)] : null,
                     ),
-                  ),
-                ]),
-              ),
-            ),
+                    child: const Row(children: [
+                      Icon(Icons.search_rounded, color: Color(0xFF1F2430), size: 20),
+                      SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          'Kanal, film, dizi ara …',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(color: Color(0xFF4B5563), fontSize: 13.5, fontWeight: FontWeight.w500),
+                        ),
+                      ),
+                    ]),
+                  );
+                }),
+              );
+            }),
           ),
         ),
         const SizedBox(width: 14),
@@ -161,7 +169,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       (Icons.live_tv_rounded, 'Canlı TV', '$_chanCount kanal', const Color(0xFF9A5B13), const Color(0xFF281909), 2),
       (Icons.movie_outlined, 'Filmler', '$_movieCount film', const Color(0xFF1D4ED8), const Color(0xFF0E1B3B), 4),
       (Icons.video_library_outlined, 'Diziler', '$_seriesCount dizi', const Color(0xFF6D28D9), const Color(0xFF20103D), 5),
-      (Icons.favorite_border_rounded, 'Favoriler', 'Senin seçimin', const Color(0xFFBE123C), const Color(0xFF330C17), 6),
+      (Icons.favorite_border_rounded, 'Favoriler', 'Senin seçimin', const Color(0xFFBE123C), const Color(0xFF330C17), 9),
       (Icons.bookmark_border_rounded, 'Listem', '$_watchCount yapım', const Color(0xFF047857), const Color(0xFF082720), 6),
     ];
     return SizedBox(
@@ -211,6 +219,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         },
       ),
     );
+    });
   }
 
   void _playChannel(Channel c, List<Channel> list, int idx) {
@@ -436,16 +445,20 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       (Icons.calendar_view_day_rounded, 'TV Rehberi', 'Yayın akışı (EPG)', const Color(0xFF14B8A6), 3),
       (Icons.settings_rounded, 'Ayarlar', 'Tema & playlist', const Color(0xFF64748B), 7),
     ];
-    return Padding(
-      padding: const EdgeInsets.all(24),
-      child: GridView.builder(
-        itemCount: items.length,
-        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-          crossAxisCount: 4,
-          childAspectRatio: 1.35,
-          crossAxisSpacing: 18,
-          mainAxisSpacing: 18,
-        ),
+    return LayoutBuilder(builder: (_, constraints) {
+      final w = constraints.maxWidth;
+      final cols = w >= 900 ? 4 : (w >= 560 ? 3 : 2);
+      final ratio = w >= 900 ? 1.35 : 1.12;
+      return Padding(
+        padding: EdgeInsets.all(w >= 600 ? 24 : 12),
+        child: GridView.builder(
+          itemCount: items.length,
+          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: cols,
+            childAspectRatio: ratio,
+            crossAxisSpacing: w >= 600 ? 18 : 10,
+            mainAxisSpacing: w >= 600 ? 18 : 10,
+          ),
         itemBuilder: (_, i) {
           final it = items[i];
           return StatefulBuilder(builder: (ctx, setLocal) {
@@ -489,6 +502,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         },
       ),
     );
+    });
   }
 
   Widget _sectionHeader(String title, {VoidCallback? onMore}) => Padding(
@@ -601,43 +615,53 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               itemBuilder: (_, i) {
                 final list = favs.isNotEmpty ? favs : liveSample;
                 final c = list[i];
-                return InkWell(
-                  borderRadius: BorderRadius.circular(14),
-                  onTap: () => _playChannel(c, list, i),
-                  child: Container(
-                    width: 188,
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: kPanel,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: kBorder),
-                    ),
-                    child: Row(children: [
-                      ChannelLogo(c.logo, name: c.displayName),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(c.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                            const SizedBox(height: 3),
-                            Text(
-                              c.nowTitle.isNotEmpty ? c.nowTitle : c.group,
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(color: kTextMuted, fontSize: 11.5),
-                            ),
-                            if (c.qualityTag.isNotEmpty) ...[
-                              const SizedBox(height: 4),
-                              TagPill(c.qualityTag),
-                            ],
-                          ],
+                return StatefulBuilder(builder: (ctx, setLocal) {
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(14),
+                    onFocusChange: (_) => setLocal(() {}),
+                    onTap: () => _playChannel(c, list, i),
+                    child: Builder(builder: (innerCtx) {
+                      final focused = Focus.of(innerCtx).hasFocus;
+                      return Container(
+                        width: 188,
+                        padding: const EdgeInsets.all(10),
+                        decoration: BoxDecoration(
+                          color: kPanel,
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: focused ? Colors.white : kBorder,
+                            width: focused ? 2.5 : 1,
+                          ),
+                          boxShadow: focused ? [BoxShadow(color: Colors.white.withValues(alpha: 0.28), blurRadius: 12)] : null,
                         ),
-                      ),
-                    ]),
-                  ),
-                );
+                        child: Row(children: [
+                          ChannelLogo(c.logo, name: c.displayName),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(c.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                const SizedBox(height: 3),
+                                Text(
+                                  c.nowTitle.isNotEmpty ? c.nowTitle : c.group,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(color: kTextMuted, fontSize: 11.5),
+                                ),
+                                if (c.qualityTag.isNotEmpty) ...[
+                                  const SizedBox(height: 4),
+                                  TagPill(c.qualityTag),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ]),
+                      );
+                    }),
+                  );
+                });
               },
             ),
           ),

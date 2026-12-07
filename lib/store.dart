@@ -82,6 +82,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    media.urlResolver = resolvePlayUrl;
     media.addListener(_onMediaChanged);
 
     try {
@@ -255,7 +256,7 @@ class AppState extends ChangeNotifier {
     if (webdavUrl.isEmpty) return 'Önce WebDAV sunucu adresini girin.';
     try {
       final target = Uri.parse('$webdavUrl/zidlas_sync.json');
-      final body = exportBackupJson(includeSecrets: includeSecrets);
+      final body = await exportBackupJsonV2(includeSecrets: includeSecrets);
       final r = await http.put(target, headers: _webDavHeaders(), body: body).timeout(const Duration(seconds: 20));
       if (r.statusCode >= 200 && r.statusCode < 300) {
         return 'Kişisel bulutunuza (WebDAV) başarıyla yedeklendi.';
@@ -1074,9 +1075,10 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  // ---------- Yedekleme & Geri Yükleme (Windows <-> iOS aktarım) ----------
-  String exportBackupJson({bool includeSecrets = false}) => const JsonEncoder.withIndent('  ').convert({
-        'version': 1,
+  // ---------- Yedekleme & Geri Yükleme (Windows <-> iOS <-> TV aktarım) ----------
+  String exportBackupJson({bool includeSecrets = false, Map<String, dynamic>? dbData}) =>
+      const JsonEncoder.withIndent('  ').convert({
+        'version': 2,
         'exportedAt': DateTime.now().toIso8601String(),
         // MAC panelinden gönderilen yönetimli yayınlar güvenlik için yedeğe dahil edilmez
         'sources': [
@@ -1091,15 +1093,50 @@ class AppState extends ChangeNotifier {
         ],
         'profiles': [for (final x in profiles) x.toJson()],
         'groupVariants': groupVariants,
+        'mergeVodSources': mergeVodSources,
+        'showSportsOverlay': showSportsOverlay,
+        'autoEpg': autoEpg,
+        'epgRegion': epgRegion,
+        'playerVolume': playerVolume,
+        'themeId': themeId,
+        'customAccentHex': customAccentHex,
+        'cardSize': cardSize,
+        'gridColumns': gridColumns,
+        'sidebarMode': sidebarMode,
+        'sidebarSide': sidebarSide,
+        'fontStyle': fontStyle,
+        'textScale': textScale,
+        'simpleMode': simpleMode,
+        'lowRamMode': lowRamMode,
+        'bluetoothDownmix': bluetoothDownmix,
+        'audioDelayMs': audioDelayMs,
+        'timeshiftBufferMb': timeshiftBufferMb,
+        'autoNextEpisode': autoNextEpisode,
+        'appLang': appLang,
+        'hwdecMode': hwdecMode,
+        'playerEngine': playerEngine,
+        'favoriteTeams': favoriteTeams.toList(),
+        'hiddenHomeRows': hiddenHomeRows.toList(),
+        'hiddenCats': hiddenCats.toList(),
+        'trackPrefs': trackPrefs,
+        'watchedKeys': watchedKeys.toList(),
         if (includeSecrets) 'tmdbApiKey': tmdbApiKey,
+        if (includeSecrets) 'subdlApiKey': subdlApiKey,
+        if (includeSecrets) 'openSubtitlesApiKey': openSubtitlesApiKey,
+        if (dbData != null) 'db': dbData,
       });
 
-  Future<String> saveBackupFile() async {
+  Future<String> exportBackupJsonV2({bool includeSecrets = false}) async {
+    final dbData = await Db.exportUserData();
+    return exportBackupJson(includeSecrets: includeSecrets, dbData: dbData);
+  }
+
+  Future<String> saveBackupFile({bool includeSecrets = false}) async {
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory(p.join(dir.path, 'OpenIPTV'));
     if (!await folder.exists()) await folder.create(recursive: true);
     final file = File(p.join(folder.path, 'open_iptv_backup.json'));
-    await file.writeAsString(exportBackupJson());
+    await file.writeAsString(await exportBackupJsonV2(includeSecrets: includeSecrets));
     return file.path;
   }
 
@@ -1116,7 +1153,72 @@ class AppState extends ChangeNotifier {
       await _prefs.setString('profile', profile.id);
     }
     if (j['groupVariants'] is bool) await setGroupVariants(j['groupVariants'] as bool);
-    if (j['tmdbApiKey'] is String) await setTmdbKey(j['tmdbApiKey'] as String);
+    if (j['mergeVodSources'] is bool) await setMergeVodSources(j['mergeVodSources'] as bool);
+    if (j['showSportsOverlay'] is bool) await setShowSportsOverlay(j['showSportsOverlay'] as bool);
+    if (j['autoEpg'] is bool) await setAutoEpg(j['autoEpg'] as bool);
+    if (j['epgRegion'] is String && (j['epgRegion'] as String).isNotEmpty) {
+      epgRegion = j['epgRegion'] as String;
+      await _prefs.setString('epg_region', epgRegion);
+    }
+    if (j['playerVolume'] is num) await setPlayerVolume((j['playerVolume'] as num).toDouble());
+    if (j['themeId'] is String) await setThemeId(j['themeId'] as String);
+    if (j['customAccentHex'] is int) await setCustomAccentHex(j['customAccentHex'] as int);
+    if (j['cardSize'] is String) await setCardSize(j['cardSize'] as String);
+    if (j['gridColumns'] is int) await setGridColumns(j['gridColumns'] as int);
+    if (j['sidebarMode'] is String) await setSidebarMode(j['sidebarMode'] as String);
+    if (j['sidebarSide'] is String) await setSidebarSide(j['sidebarSide'] as String);
+    if (j['fontStyle'] is String) await setFontStyle(j['fontStyle'] as String);
+    if (j['textScale'] is num) await setTextScale((j['textScale'] as num).toDouble());
+    if (j['simpleMode'] is bool) await setSimpleMode(j['simpleMode'] as bool);
+    if (j['lowRamMode'] is bool) await setLowRamMode(j['lowRamMode'] as bool);
+    if (j['bluetoothDownmix'] is bool) await setBluetoothDownmix(j['bluetoothDownmix'] as bool);
+    if (j['audioDelayMs'] is int) await setAudioDelayMs(j['audioDelayMs'] as int);
+    if (j['timeshiftBufferMb'] is int) await setTimeshiftBufferMb(j['timeshiftBufferMb'] as int);
+    if (j['autoNextEpisode'] is bool) await setAutoNextEpisode(j['autoNextEpisode'] as bool);
+    if (j['appLang'] is String) await setAppLang(j['appLang'] as String);
+    if (j['hwdecMode'] is String) await setHwdecMode(j['hwdecMode'] as String);
+    if (j['playerEngine'] is String) await setPlayerEngine(j['playerEngine'] as String);
+    if (j['favoriteTeams'] is List) {
+      favoriteTeams = {for (final x in j['favoriteTeams']) '$x'};
+      await _prefs.setStringList('favorite_teams', favoriteTeams.toList());
+    }
+    if (j['hiddenHomeRows'] is List) {
+      hiddenHomeRows = {for (final x in j['hiddenHomeRows']) '$x'};
+      await _prefs.setStringList('hidden_home_rows', hiddenHomeRows.toList());
+    }
+    if (j['hiddenCats'] is List) {
+      hiddenCats = {for (final x in j['hiddenCats']) '$x'};
+      await _prefs.setStringList('hidden_cats', hiddenCats.toList());
+    }
+    if (j['trackPrefs'] is Map) {
+      trackPrefs = {
+        for (final e in (j['trackPrefs'] as Map).entries)
+          if (e.value is Map)
+            e.key.toString(): {
+              for (final kv in (e.value as Map).entries) kv.key.toString(): kv.value.toString(),
+            }
+      };
+      await _prefs.setString('media_track_prefs', jsonEncode(trackPrefs));
+    }
+    if (j['watchedKeys'] is List) {
+      watchedKeys = {for (final x in j['watchedKeys']) '$x'};
+      await _prefs.setStringList('watched_keys', watchedKeys.toList());
+    }
+    if (j['tmdbApiKey'] is String && (j['tmdbApiKey'] as String).isNotEmpty) {
+      await setTmdbKey(j['tmdbApiKey'] as String);
+    }
+    if (j['subdlApiKey'] is String && (j['subdlApiKey'] as String).isNotEmpty) {
+      await setSubdlKey(j['subdlApiKey'] as String);
+    }
+    if (j['openSubtitlesApiKey'] is String && (j['openSubtitlesApiKey'] as String).isNotEmpty) {
+      await setOpenSubtitlesKey(j['openSubtitlesApiKey'] as String);
+    }
+    if (j['db'] is Map) {
+      await Db.importUserData(Map<String, dynamic>.from(j['db'] as Map));
+      favVersion++;
+      watchVersion++;
+      histVersion++;
+    }
     active = sources.isEmpty ? null : sources.first;
     await _prefs.setString('active', active?.id ?? '');
     dataVersion++;

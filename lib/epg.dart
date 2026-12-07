@@ -27,11 +27,11 @@ String? _attr(XmlStartElementEvent e, String n) {
 EpgParseResult parseXmltvInput(EpgParseInput input) => parseXmltv(input.bytes, offsetMin: input.offsetMin);
 
 EpgParseResult parseXmltv(Uint8List bytes, {int offsetMin = 0}) {
-  var data = bytes;
-  if (data.length > 2 && data[0] == 0x1f && data[1] == 0x8b) {
-    data = Uint8List.fromList(gzip.decode(data));
-  }
-  final text = utf8.decode(data, allowMalformed: true);
+  List<int>? raw = (bytes.length > 2 && bytes[0] == 0x1f && bytes[1] == 0x8b)
+      ? gzip.decode(bytes)
+      : bytes;
+  final text = utf8.decode(raw, allowMalformed: true);
+  raw = null;
   final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
   final from = now - 7 * 86400;
   final to = now + 7 * 86400;

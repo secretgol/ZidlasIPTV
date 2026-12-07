@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:collection';
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -51,6 +53,7 @@ class ActiveRecording {
 class MediaManager extends ChangeNotifier {
   final Map<String, ActiveDownload> activeDownloads = {};
   final Map<String, ActiveRecording> activeRecordings = {};
+  Future<String> Function(String url)? urlResolver;
   String? lastMessage;
 
   Future<Directory> _mediaDir(String sub) async {
@@ -73,12 +76,16 @@ class MediaManager extends ChangeNotifier {
     IOSink? sink;
     File? file;
     try {
+      var targetUrl = item.url;
+      if ((targetUrl.startsWith('stalker://') || targetUrl.startsWith('stalker_vod://')) && urlResolver != null) {
+        targetUrl = await urlResolver!(targetUrl);
+      }
       final dir = await _mediaDir('Downloads');
-      final ext = p.extension(Uri.parse(item.url).path).replaceAll(RegExp(r'[^A-Za-z0-9.]'), '');
+      final ext = p.extension(Uri.parse(targetUrl).path).replaceAll(RegExp(r'[^A-Za-z0-9.]'), '');
       final finalExt = ext.isEmpty || ext.length > 5 ? '.mp4' : ext;
       file = File(p.join(dir.path, '${_safeFile(item.title)}_${DateTime.now().millisecondsSinceEpoch}$finalExt'));
 
-      final req = http.Request('GET', Uri.parse(item.url));
+      final req = http.Request('GET', Uri.parse(targetUrl));
       req.headers['User-Agent'] = item.userAgent;
       final resp = await client.send(req);
       if (resp.statusCode < 200 || resp.statusCode >= 300) {
@@ -157,26 +164,41 @@ class MediaManager extends ChangeNotifier {
     final file = File(rec.filePath);
     IOSink? sink;
     try {
-      final req = http.Request('GET', Uri.parse(url));
-      req.headers['User-Agent'] = userAgent;
-      final resp = await client.send(req);
-      if (resp.statusCode < 200 || resp.statusCode >= 300) {
-        throw Exception('HTTP ${resp.statusCode}');
+      var targetUrl = url;
+      if ((targetUrl.startsWith('stalker://') || targetUrl.startsWith('stalker_vod://')) && urlResolver != null) {
+        targetUrl = await urlResolver!(targetUrl);
       }
-      sink = file.openWrite();
-      var lastNotify = DateTime.now();
-      await for (final chunk in resp.stream) {
-        if (rec.stopped) break;
-        sink.add(chunk);
-        rec.bytesWritten += chunk.length;
-        final now = DateTime.now();
-        if (now.difference(lastNotify).inMilliseconds > 500) {
-          lastNotify = now;
-          notifyListeners();
+      if (RegExp(r'\.m3u8(\?.*)?$', caseSensitive: false).hasMatch(targetUrl)) {
+        sink = file.openWrite();
+        await _recordHlsLoop(client, rec, targetUrl, userAgent, sink);
+      } else {
+        final req = http.Request('GET', Uri.parse(targetUrl));
+        req.headers['User-Agent'] = userAgent;
+        final resp = await client.send(req);
+        if (resp.statusCode < 200 || resp.statusCode >= 300) {
+          throw Exception('HTTP ${resp.statusCode}');
+        }
+        final ctype = (resp.headers['content-type'] ?? '').toLowerCase();
+        if (ctype.contains('mpegurl')) {
+          sink = file.openWrite();
+          await _recordHlsLoop(client, rec, targetUrl, userAgent, sink);
+        } else {
+          sink = file.openWrite();
+          var lastNotify = DateTime.now();
+          await for (final chunk in resp.stream) {
+            if (rec.stopped) break;
+            sink.add(chunk);
+            rec.bytesWritten += chunk.length;
+            final now = DateTime.now();
+            if (now.difference(lastNotify).inMilliseconds > 500) {
+              lastNotify = now;
+              notifyListeners();
+            }
+          }
         }
       }
-    } catch (_) {
-      // Kullanıcı durdurduğunda client.close() beklenen bir hata fırlatabilir
+    } catch (e) {
+      if (!rec.stopped) lastMessage = 'Kayıt hatası: ${sanitizeError(e)}';
     } finally {
       await sink?.close();
       client.close();
@@ -196,6 +218,83 @@ class MediaManager extends ChangeNotifier {
         await file.delete();
       }
       notifyListeners();
+    }
+  }
+
+  Future<void> _recordHlsLoop(
+    http.Client client,
+    ActiveRecording rec,
+    String initialUrl,
+    String userAgent,
+    IOSink sink,
+  ) async {
+    var mediaUrl = initialUrl;
+    final seen = <String>{};
+    final order = Queue<String>();
+    var lastNotify = DateTime.now();
+
+    while (!rec.stopped) {
+      final r = await client.get(Uri.parse(mediaUrl), headers: {'User-Agent': userAgent}).timeout(const Duration(seconds: 15));
+      if (r.statusCode < 200 || r.statusCode >= 300) {
+        throw Exception('HLS HTTP ${r.statusCode}');
+      }
+      final body = utf8.decode(r.bodyBytes, allowMalformed: true);
+      final lines = body.split(RegExp(r'\r?\n')).map((l) => l.trim()).where((l) => l.isNotEmpty).toList();
+
+      // Master playlist gelirse ilk alt medya akışını seç
+      if (lines.any((l) => l.startsWith('#EXT-X-STREAM-INF'))) {
+        String? child;
+        for (var i = 0; i < lines.length; i++) {
+          if (lines[i].startsWith('#EXT-X-STREAM-INF') && i + 1 < lines.length && !lines[i + 1].startsWith('#')) {
+            child = Uri.parse(mediaUrl).resolve(lines[i + 1]).toString();
+            break;
+          }
+        }
+        if (child != null && child != mediaUrl) {
+          mediaUrl = child;
+          continue;
+        }
+      }
+
+      var targetSec = 3;
+      for (final l in lines) {
+        if (l.startsWith('#EXT-X-TARGETDURATION:')) {
+          targetSec = (int.tryParse(l.split(':').last.trim()) ?? 3).clamp(1, 10);
+          break;
+        }
+      }
+
+      var wroteAny = false;
+      for (final l in lines) {
+        if (rec.stopped) break;
+        if (l.startsWith('#')) continue;
+        final segUrl = Uri.parse(mediaUrl).resolve(l).toString();
+        if (seen.contains(segUrl)) continue;
+        seen.add(segUrl);
+        order.addLast(segUrl);
+        while (order.length > 500) {
+          seen.remove(order.removeFirst());
+        }
+        final segReq = http.Request('GET', Uri.parse(segUrl));
+        segReq.headers['User-Agent'] = userAgent;
+        final segResp = await client.send(segReq).timeout(const Duration(seconds: 15));
+        if (segResp.statusCode >= 200 && segResp.statusCode < 300) {
+          await for (final chunk in segResp.stream) {
+            if (rec.stopped) break;
+            sink.add(chunk);
+            rec.bytesWritten += chunk.length;
+            wroteAny = true;
+            final now = DateTime.now();
+            if (now.difference(lastNotify).inMilliseconds > 500) {
+              lastNotify = now;
+              notifyListeners();
+            }
+          }
+        }
+      }
+
+      if (lines.any((l) => l.startsWith('#EXT-X-ENDLIST')) && !wroteAny) break;
+      await Future.delayed(Duration(seconds: wroteAny ? (targetSec ~/ 2).clamp(1, 4) : 2));
     }
   }
 

@@ -7,6 +7,8 @@ import 'package:flutter/services.dart';
 import 'package:http/http.dart' as http;
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
+import 'package:path/path.dart' as p;
+import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'db.dart';
@@ -56,6 +58,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _mpv = p;
     _mpvCtrl = VideoController(p);
     _errSub = p.stream.error.listen((e) {
+      if (_exo != null) return;
       final low = e.toLowerCase();
       if (e.isEmpty || low.contains('force-seekable') || low.contains('cannot seek')) return;
       if (_cur.isLive && _cur.variants.length > 1 && _variantIdx + 1 < _cur.variants.length && low.contains('failed to open')) {
@@ -85,7 +88,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       }
     });
     _playSub = p.stream.playing.listen((isPlaying) {
-      if (!mounted) return;
+      if (_exo != null || !mounted) return;
       setState(() {
         _playing = isPlaying;
         if (isPlaying) {
@@ -96,20 +99,23 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       });
     });
     _posSub = p.stream.position.listen((d) {
+      if (_exo != null) return;
       if (mounted && _dragPosSec == null) {
         setState(() => _pos = d);
         _checkAutoNext();
       }
     });
     _durSub = p.stream.duration.listen((d) {
+      if (_exo != null) return;
       if (mounted) setState(() => _dur = d);
     });
     _tracksSub = p.stream.tracks.listen((tracks) {
-      if (!mounted) return;
+      if (_exo != null || !mounted) return;
       _restoreSavedTracks(p, tracks);
       setState(() {});
     });
     _trackSub = p.stream.track.listen((_) {
+      if (_exo != null) return;
       if (mounted) setState(() {});
     });
     return p;
@@ -625,12 +631,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             httpHeaders: {'User-Agent': _cur.userAgent},
           );
           _exo = exo;
-          exo.addListener(_onExoTick);
           await exo.initialize().timeout(const Duration(seconds: 10));
           if (!mounted || _exo != exo || myGen != _startGen) {
             await exo.dispose();
             return;
           }
+          exo.addListener(_onExoTick);
+          await exo.setVolume(_muted ? 0.0 : (_volume.clamp(0.0, 100.0) / 100.0));
           if (start != null) await exo.seekTo(start);
           if (_rate != 1.0) await exo.setPlaybackSpeed(_rate);
           await exo.play();
@@ -651,6 +658,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final mpv = _ensureMpv();
     await _configureMpv(mpv);
     await mpv.open(Media(url, start: start));
+    await mpv.setVolume(_muted ? 0.0 : _volume.clamp(0.0, 100.0));
     _saveTimer?.cancel();
     if (!_cur.isLive) {
       _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
@@ -742,12 +750,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   void _seekBy(int sec) {
-    if (_cur.isLive && _dur.inSeconds < 8) return;
+    final liveEdge = _dur > _pos ? _dur : _pos;
+    if (_cur.isLive && liveEdge.inSeconds < 8) return;
     final curPos = (_exo != null && _exo!.value.isInitialized) ? _exo!.value.position : player.state.position;
     final target = curPos + Duration(seconds: sec);
+    final maxBound = _cur.isLive ? liveEdge : _dur;
     final clamped = target.isNegative
         ? Duration.zero
-        : (_dur > Duration.zero && target > _dur ? _dur : target);
+        : (maxBound > Duration.zero && target > maxBound ? maxBound : target);
     _seekTo(clamped);
     _bumpHud();
   }
@@ -841,8 +851,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         ),
       );
       if (picked != null && picked.isNotEmpty) {
-        await player.setSubtitleTrack(SubtitleTrack.uri(picked));
-        await widget.state.saveTrackPref(_cur.key, subUrl: picked);
+        var trackUri = picked;
+        try {
+          final subResp = await http.get(Uri.parse(picked)).timeout(const Duration(seconds: 15));
+          if (subResp.statusCode == 200 && subResp.bodyBytes.length >= 2 && subResp.bodyBytes[0] == 0x50 && subResp.bodyBytes[1] == 0x4B) {
+            final extracted = extractFirstSubtitleFromZip(subResp.bodyBytes);
+            if (extracted != null) {
+              final tmpDir = await getTemporaryDirectory();
+              final f = File(p.join(tmpDir.path, 'subdl_${DateTime.now().millisecondsSinceEpoch}${extracted.ext}'));
+              await f.writeAsBytes(extracted.bytes, flush: true);
+              trackUri = f.path;
+            }
+          }
+        } catch (_) {}
+        await player.setSubtitleTrack(SubtitleTrack.uri(trackUri));
+        await widget.state.saveTrackPref(_cur.key, subUrl: trackUri);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı yüklendi ve kaydedildi.')));
         }

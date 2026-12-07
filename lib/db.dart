@@ -15,7 +15,17 @@ String kidsClause(String col) =>
 class Db {
   static const pageSize = 60;
   static Database? _d;
-  static Future<Database> get db async => _d ??= await _open();
+  static Future<Database>? _opening;
+  static Future<Database> get db {
+    if (_d != null) return Future.value(_d!);
+    return _opening ??= _open().then((d) {
+      _d = d;
+      return d;
+    }).catchError((Object e) {
+      _opening = null;
+      throw e;
+    });
+  }
 
   static Future<Database> _open() async {
     final desktop = Platform.isWindows || Platform.isLinux;
@@ -851,5 +861,95 @@ class Db {
   static Future<void> setChannelEpgId(String src, String url, String epgId) async {
     final d = await db;
     await d.update('channels', {'epg_id': epgId.trim().toLowerCase()}, where: 'source_id = ? AND url = ?', whereArgs: [src, url]);
+  }
+
+  // ---------- Yedekleme v2 Kullanıcı Verileri ----------
+  static Future<Map<String, dynamic>> exportUserData() async {
+    final d = await db;
+    final favs = await d.query('favorites');
+    final watch = await d.query('watchlist');
+    final hist = await d.query('history', orderBy: 'updated DESC', limit: 200);
+    final layouts = await d.query('saved_layouts');
+    return {
+      'favorites': favs,
+      'watchlist': watch,
+      'history': hist,
+      'saved_layouts': layouts,
+    };
+  }
+
+  static Future<void> importUserData(Map<String, dynamic> data) async {
+    final d = await db;
+    final b = d.batch();
+    if (data['favorites'] is List) {
+      for (final raw in data['favorites'] as List) {
+        if (raw is Map) {
+          final prof = '${raw['profile'] ?? ''}'.trim();
+          final url = '${raw['url'] ?? ''}'.trim();
+          if (prof.isNotEmpty && url.isNotEmpty) {
+            b.insert('favorites', {'profile': prof, 'url': url}, conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+        }
+      }
+    }
+    if (data['watchlist'] is List) {
+      for (final raw in data['watchlist'] as List) {
+        if (raw is Map) {
+          final prof = '${raw['profile'] ?? ''}'.trim();
+          final key = '${raw['key'] ?? ''}'.trim();
+          if (prof.isNotEmpty && key.isNotEmpty) {
+            b.insert('watchlist', {'profile': prof, 'key': key}, conflictAlgorithm: ConflictAlgorithm.replace);
+          }
+        }
+      }
+    }
+    if (data['history'] is List) {
+      for (final raw in data['history'] as List) {
+        if (raw is Map) {
+          final prof = '${raw['profile'] ?? ''}'.trim();
+          final key = '${raw['key'] ?? ''}'.trim();
+          if (prof.isNotEmpty && key.isNotEmpty) {
+            b.insert(
+              'history',
+              {
+                'profile': prof,
+                'key': key,
+                'kind': '${raw['kind'] ?? 'movie'}',
+                'title': '${raw['title'] ?? ''}',
+                'url': '${raw['url'] ?? ''}',
+                'poster': '${raw['poster'] ?? ''}',
+                'pos': (raw['pos'] as num?)?.toInt() ?? 0,
+                'dur': (raw['dur'] as num?)?.toInt() ?? 0,
+                'updated': (raw['updated'] as num?)?.toInt() ?? 0,
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        }
+      }
+    }
+    if (data['saved_layouts'] is List) {
+      for (final raw in data['saved_layouts'] as List) {
+        if (raw is Map) {
+          final id = '${raw['id'] ?? ''}'.trim();
+          final prof = '${raw['profile'] ?? ''}'.trim();
+          if (id.isNotEmpty && prof.isNotEmpty) {
+            b.insert(
+              'saved_layouts',
+              {
+                'id': id,
+                'profile': prof,
+                'name': '${raw['name'] ?? ''}',
+                'preset': '${raw['preset'] ?? '4'}',
+                'urls_json': '${raw['urls_json'] ?? '[]'}',
+                'names_json': '${raw['names_json'] ?? '[]'}',
+              },
+              conflictAlgorithm: ConflictAlgorithm.replace,
+            );
+          }
+        }
+      }
+    }
+    await b.commit(noResult: true);
   }
 }

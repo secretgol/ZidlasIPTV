@@ -126,8 +126,9 @@ Future<List<Channel>> loadStalkerChannels(Source s) async {
     final rawCmd = '${item['cmd'] ?? ''}'.trim();
     if (rawCmd.isEmpty) continue;
     final clean = _cleanCmd(rawCmd);
-    // Doğrudan http link değilse ya da create_link gerektiriyorsa stalker:// şemasıyla sakla
-    final url = (clean.startsWith('http://') || clean.startsWith('https://')) && !clean.contains('localhost')
+    // Doğrudan http link değilse ya da use_http_tmp_link / create_link gerektiriyorsa stalker:// şemasıyla sakla
+    final useTmp = '${item['use_http_tmp_link'] ?? ''}' == '1' || item['use_http_tmp_link'] == true;
+    final url = !useTmp && (clean.startsWith('http://') || clean.startsWith('https://')) && !clean.contains('localhost')
         ? clean
         : 'stalker://${s.id}/${Uri.encodeComponent(rawCmd)}';
     out.add(Channel(

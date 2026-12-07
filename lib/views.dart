@@ -868,6 +868,7 @@ class ChannelsView extends StatefulWidget {
 class _ChannelsViewState extends State<ChannelsView> {
   final scroll = ScrollController();
   final List<Channel> items = [];
+  int _rawOffset = 0;
   List<({String name, int count})> groupCounts = [];
   Map<String, int> smartCounts = {};
   List<CustomGroup> customGroups = [];
@@ -918,6 +919,7 @@ class _ChannelsViewState extends State<ChannelsView> {
     favVer = s.favVersion;
     gen++;
     items.clear();
+    _rawOffset = 0;
     more = true;
     busy = false;
     final src = s.active?.id;
@@ -960,11 +962,12 @@ class _ChannelsViewState extends State<ChannelsView> {
       q: query,
       favOnly: favOnly,
       withEpg: widget.mode == ViewMode.guide,
-      offset: items.length,
+      offset: _rawOffset,
     );
     if (myGen != gen) return;
     busy = false;
     if (!mounted) return;
+    _rawOffset += raw.length;
     final processed = s.groupVariants && widget.mode == ViewMode.live ? Db.groupVariants(raw) : raw;
     items.addAll(processed);
     if (_focusedChannel == null && items.isNotEmpty) _focusedChannel = items.first;
@@ -975,6 +978,7 @@ class _ChannelsViewState extends State<ChannelsView> {
   void _filterChanged() {
     gen++;
     items.clear();
+    _rawOffset = 0;
     _focusedChannel = null;
     more = true;
     busy = false;
@@ -1960,6 +1964,7 @@ class VodView extends StatefulWidget {
 class _VodViewState extends State<VodView> {
   final scroll = ScrollController();
   final List<MediaItem> items = [];
+  int _rawOffset = 0;
   List<String> cats = [];
   List<MediaItem> _recentItems = [];
   List<({String title, List<MediaItem> items})> _catRows = [];
@@ -2010,6 +2015,7 @@ class _VodViewState extends State<VodView> {
     wVer = s.watchVersion;
     gen++;
     items.clear();
+    _rawOffset = 0;
     _recentItems = [];
     _catRows = [];
     more = true;
@@ -2111,11 +2117,12 @@ class _VodViewState extends State<VodView> {
       watchOnly: widget.watchOnly,
       kids: s.profile.kids,
       sort: sort,
-      offset: items.length,
+      offset: _rawOffset,
     );
     if (myGen != gen) return;
     busy = false;
     if (!mounted) return;
+    _rawOffset += r.length;
     final filtered = _filterMinRating > 0
         ? r.where((it) => (double.tryParse(it.rating) ?? 0) >= _filterMinRating).toList()
         : r;
@@ -2196,6 +2203,7 @@ class _VodViewState extends State<VodView> {
   void _filterChanged() {
     gen++;
     items.clear();
+    _rawOffset = 0;
     more = true;
     busy = false;
     if (scroll.hasClients) scroll.jumpTo(0);
@@ -3537,6 +3545,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                     Padding(
                       padding: const EdgeInsets.fromLTRB(16, 12, 12, 8),
                       child: FilledButton.icon(
+                        autofocus: true,
                         style: FilledButton.styleFrom(
                           backgroundColor: Colors.white,
                           foregroundColor: const Color(0xFF0A0F1D),
@@ -3562,37 +3571,92 @@ class _SeriesScreenState extends State<SeriesScreen> {
 }
 
 // ===================== Kitaplık (Devam Et, İzleme Listesi, Favoriler, İndirilenler, Kayıtlar) =====================
-class LibraryView extends StatelessWidget {
+class LibraryView extends StatefulWidget {
   final AppState s;
   const LibraryView(this.s, {super.key});
   @override
-  Widget build(BuildContext context) => DefaultTabController(
-        length: 5,
-        child: Column(children: [
-          const TabBar(
-            isScrollable: true,
-            indicatorColor: kCyan,
-            labelColor: kCyan,
-            unselectedLabelColor: kTextMuted,
-            tabs: [
-              Tab(text: 'Devam Et'),
-              Tab(text: 'İzleme Listesi'),
-              Tab(text: 'Favori Kanallar'),
-              Tab(text: 'İndirilenler'),
-              Tab(text: 'Kayıtlarım (DVR)'),
+  State<LibraryView> createState() => _LibraryViewState();
+}
+
+class _LibraryViewState extends State<LibraryView> {
+  int _tab = 0;
+  static const _tabs = [
+    (Icons.play_circle_outline_rounded, 'Devam Et'),
+    (Icons.bookmark_outline_rounded, 'İzleme Listesi'),
+    (Icons.favorite_outline_rounded, 'Favori Kanallar'),
+    (Icons.download_done_rounded, 'İndirilenler'),
+    (Icons.fiber_manual_record_outlined, 'Kayıtlarım (DVR)'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final s = widget.s;
+    return Column(children: [
+      Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (var i = 0; i < _tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              StatefulBuilder(builder: (ctx, setLocal) {
+                return InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onFocusChange: (_) => setLocal(() {}),
+                  onTap: () => setState(() => _tab = i),
+                  child: Builder(builder: (innerCtx) {
+                    final focused = Focus.of(innerCtx).hasFocus;
+                    final sel = _tab == i;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: focused
+                            ? Colors.white
+                            : sel
+                                ? kCyan.withValues(alpha: 0.22)
+                                : Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: focused ? Colors.white : (sel ? kCyan : Colors.white.withValues(alpha: 0.14)),
+                          width: focused ? 2.5 : 1.2,
+                        ),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(
+                          _tabs[i].$1,
+                          size: 16,
+                          color: focused ? const Color(0xFF0B0E17) : (sel ? kCyan : kTextSoft),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          _tabs[i].$2,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: (focused || sel) ? FontWeight.w800 : FontWeight.w600,
+                            color: focused ? const Color(0xFF0B0E17) : (sel ? kCyan : kTextSoft),
+                          ),
+                        ),
+                      ]),
+                    );
+                  }),
+                );
+              }),
             ],
-          ),
-          Expanded(
-            child: TabBarView(children: [
-              _ContinueList(s),
-              VodView(s, watchOnly: true),
-              ChannelsView(s, mode: ViewMode.favorites),
-              _DownloadsTab(s),
-              _RecordingsTab(s),
-            ]),
-          ),
+          ]),
+        ),
+      ),
+      Expanded(
+        child: IndexedStack(index: _tab, children: [
+          _ContinueList(s),
+          VodView(s, watchOnly: true),
+          ChannelsView(s, mode: ViewMode.favorites),
+          _DownloadsTab(s),
+          _RecordingsTab(s),
         ]),
-      );
+      ),
+    ]);
+  }
 }
 
 class _ContinueList extends StatefulWidget {

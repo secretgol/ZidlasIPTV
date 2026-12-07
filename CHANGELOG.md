@@ -1,5 +1,19 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.5
+### Motor Kararlılığı, Stalker/HLS DVR, Yedekleme v2 & TV Odak/Arayüz İyileştirmeleri
+- **Çift Motor & Oynatıcı Kararlılığı:** ExoPlayer listener'ı artık `initialize()` sonrası bağlanır, kayıtlı ses/sessiz durumu oynatma başlangıcında her iki motora (`ExoPlayer` & `libmpv`) uygulanır, `libmpv` dinleyicileri ExoPlayer aktifken hayalet olayları yok sayar ve canlı MPEG-TS Timeshift sarma (`±10 sn` / `±1 dk`) tam çalışır.
+- **SubDL `.zip` Altyazı Açma:** SubDL'den dönen sıkıştırılmış `.zip` altyazı arşivleri uygulama içinde otomatik açılarak `.srt/.vtt/.ass` dosyası doğrudan oynatıcıya yüklenir.
+- **Stalker `use_http_tmp_link` & HLS (`.m3u8`) DVR:** `use_http_tmp_link` portalları artık her akışta `stalker://` çözümlemesinden geçer; çevrimdışı indirme ve Canlı DVR kaydı `stalker://` bağlantılarını çözer, HLS (`.m3u8`) canlı yayınları segment birleştirmeyle kaydedebilir ve hata mesajlarını kullanıcıya iletir.
+- **Yedekleme v2 & WebDAV Senkronizasyonu:** JSON yedekleme ve WebDAV artık tüm `v1.6.x` ayarlarını + SQLite kullanıcı verilerini (favoriler, izleme listesi, geçmiş, çoklu izleme düzenleri) içerir ve isteğe bağlı şifre/API anahtarı dahil etme seçeneği sunar.
+- **SQLite & XMLTV Bellek İyileştirmesi:** Veritabanı açılış yarış durumu (`_opening` kilidi) giderildi; gzip sıkıştırmalı XMLTV rehberlerinde gereksiz TAM boyutlu `Uint8List` kopyası kaldırıldı.
+- **TV Kumanda (D-Pad) & Çoklu Ekran Düzeltmeleri:**
+  - tvOS Üst Menüye **TV Rehberi** & **Kitaplık** eklendi ve orta genişlikte (`800–1100dp` / `%125` ölçek) yatay taşma önlendi.
+  - TV Rehberi (EPG) kanal/program dikey kaydırmaları senkronize edildi, beyaz TV odak halkası eklendi ve sekmeden çıkınca mini-önizleme sesi otomatik duraklatılır.
+  - Çoklu İzleme hücreleri TV kumandasıyla odaklanabilir hale getirildi, küçük düzenlere geçerken gizlenen hücre oynatıcıları bellek/bant genişliği sızıntısını önlemek için temizlenir.
+  - Ana Sayfa `Favoriler` kartı doğru sekmeye yönlendirildi, arama çubuğu ve canlı kanallar şeridine beyaz odak eklendi, Basit Mod mobil uyumlu hale getirildi.
+  - Canlı TV/VOD sayfalama `offset` hatası (`_rawOffset`), Dizi ekranı `autofocus`, Kitaplık TV odak sekmeleri ve Ayar diyaloglarında `SingleChildScrollView` taşma korumaları tamamlandı.
+
 ## v1.6.4
 ### TV Kumanda (D-Pad) & Oynatıcı Kontrolleri Büyük Düzeltme Paketi
 - **Dizi / Film Kategori Seçici Odak Düzeltmesi:** Kategori ızgarasındaki tüm kutulara parlak beyaz TV odak çerçevesi ve seçili kategoriye otomatik odak eklendi (`Tümü`'nde takılı kalma sorunu giderildi).

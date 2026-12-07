@@ -1142,7 +1142,8 @@ class SettingsView extends StatelessWidget {
           title: Text(_t('epg_dialog')),
           content: SizedBox(
             width: 440,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               SwitchListTile(
                 contentPadding: EdgeInsets.zero,
                 title: Text(_t('epg_auto_backup')),
@@ -1176,6 +1177,7 @@ class SettingsView extends StatelessWidget {
                 label: Text(_t('epg_update_now')),
               ),
             ]),
+            ),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
         ),
@@ -1192,7 +1194,8 @@ class SettingsView extends StatelessWidget {
           title: Text(_t('player_dialog')),
           content: SizedBox(
             width: 440,
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
               if (Platform.isAndroid) ...[
                 Text(_t('player_engine_android'), style: const TextStyle(fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
@@ -1239,6 +1242,7 @@ class SettingsView extends StatelessWidget {
                 onChanged: s.setAutoNextEpisode,
               ),
             ]),
+            ),
           ),
           actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('ok')))],
         ),
@@ -1250,58 +1254,69 @@ class SettingsView extends StatelessWidget {
     final urlCtrl = TextEditingController(text: s.webdavUrl);
     final userCtrl = TextEditingController(text: s.webdavUser);
     final passCtrl = TextEditingController(text: s.webdavPass);
+    var includeSecrets = false;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Kişisel Bulut (WebDAV) Senkronizasyonu'),
-        content: SizedBox(
-          width: 440,
-          child: SingleChildScrollView(
-            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text(
-                'Nextcloud, Yandex Disk, Koofr veya kendi NAS WebDAV hesabınızı bağlayarak cihazlarınız arasında (PC / TV / Telefon) kendi bulutunuzda eşitleme yapın.',
-                style: TextStyle(fontSize: 12, color: kTextSoft),
-              ),
-              const SizedBox(height: 10),
-              TextField(controller: urlCtrl, decoration: const InputDecoration(labelText: 'WebDAV Klasör URL (https://...)')),
-              const SizedBox(height: 8),
-              TextField(controller: userCtrl, decoration: const InputDecoration(labelText: 'Kullanıcı Adı')),
-              const SizedBox(height: 8),
-              TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Uygulama Şifresi')),
-              const SizedBox(height: 14),
-              Wrap(spacing: 8, runSpacing: 8, children: [
-                FilledButton.icon(
-                  onPressed: () async {
-                    await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
-                    final msg = await s.pushWebDavSync();
-                    if (context.mounted) _snack(context, msg);
-                  },
-                  icon: const Icon(Icons.cloud_upload_rounded, size: 17),
-                  label: const Text('Buluta Gönder'),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Kişisel Bulut (WebDAV) Senkronizasyonu'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text(
+                  'Nextcloud, Yandex Disk, Koofr veya kendi NAS WebDAV hesabınızı bağlayarak cihazlarınız arasında (PC / TV / Telefon) kendi bulutunuzda eşitleme yapın.',
+                  style: TextStyle(fontSize: 12, color: kTextSoft),
                 ),
-                OutlinedButton.icon(
-                  onPressed: () async {
-                    await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
-                    final msg = await s.pullWebDavSync();
-                    if (context.mounted) _snack(context, msg);
-                  },
-                  icon: const Icon(Icons.cloud_download_rounded, size: 17),
-                  label: const Text('Buluttan Çek'),
+                const SizedBox(height: 10),
+                TextField(controller: urlCtrl, decoration: const InputDecoration(labelText: 'WebDAV Klasör URL (https://...)')),
+                const SizedBox(height: 8),
+                TextField(controller: userCtrl, decoration: const InputDecoration(labelText: 'Kullanıcı Adı')),
+                const SizedBox(height: 8),
+                TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Uygulama Şifresi')),
+                const SizedBox(height: 6),
+                CheckboxListTile(
+                  contentPadding: EdgeInsets.zero,
+                  dense: true,
+                  value: includeSecrets,
+                  onChanged: (v) => setLocal(() => includeSecrets = v ?? false),
+                  title: const Text('Playlist şifrelerini ve API anahtarlarını dahil et', style: TextStyle(fontSize: 12)),
                 ),
+                const SizedBox(height: 10),
+                Wrap(spacing: 8, runSpacing: 8, children: [
+                  FilledButton.icon(
+                    onPressed: () async {
+                      await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
+                      final msg = await s.pushWebDavSync(includeSecrets: includeSecrets);
+                      if (context.mounted) _snack(context, msg);
+                    },
+                    icon: const Icon(Icons.cloud_upload_rounded, size: 17),
+                    label: const Text('Buluta Gönder'),
+                  ),
+                  OutlinedButton.icon(
+                    onPressed: () async {
+                      await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
+                      final msg = await s.pullWebDavSync();
+                      if (context.mounted) _snack(context, msg);
+                    },
+                    icon: const Icon(Icons.cloud_download_rounded, size: 17),
+                    label: const Text('Buluttan Çek'),
+                  ),
+                ]),
               ]),
-            ]),
+            ),
           ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+            FilledButton(
+              onPressed: () async {
+                await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
+                if (ctx.mounted) Navigator.pop(ctx);
+              },
+              child: const Text('Kaydet'),
+            ),
+          ],
         ),
-        actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
-          FilledButton(
-            onPressed: () async {
-              await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
-              if (ctx.mounted) Navigator.pop(ctx);
-            },
-            child: const Text('Kaydet'),
-          ),
-        ],
       ),
     );
     urlCtrl.dispose();
@@ -1310,81 +1325,94 @@ class SettingsView extends StatelessWidget {
   }
 
   void _showBackupAndImportDialog(BuildContext context) {
+    var includeSecrets = false;
     showDialog<void>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Yedekleme & Liste İçe Aktarma'),
-        content: SizedBox(
-          width: 440,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.cloud_sync_rounded, color: kCyan),
-              title: const Text('Kişisel Bulut Senkronizasyonu (WebDAV)'),
-              subtitle: Text(s.webdavUrl.isEmpty ? 'Nextcloud / Yandex / Koofr / NAS bağla' : s.webdavUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
-              onTap: () {
-                Navigator.pop(ctx);
-                _showWebDavDialog(context);
-              },
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setLocal) => AlertDialog(
+          title: const Text('Yedekleme & Liste İçe Aktarma'),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.cloud_sync_rounded, color: kCyan),
+                  title: const Text('Kişisel Bulut Senkronizasyonu (WebDAV)'),
+                  subtitle: Text(s.webdavUrl.isEmpty ? 'Nextcloud / Yandex / Koofr / NAS bağla' : s.webdavUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _showWebDavDialog(context);
+                  },
+                ),
+                const Divider(height: 1),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.playlist_add_check_rounded, color: kGold),
+                  title: const Text('Trakt / Letterboxd / MyAnimeList İçe Aktar'),
+                  subtitle: const Text('JSON, CSV veya XML izleme listenizi arşivle eşleştirir'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _importWatchlistFile(context);
+                  },
+                ),
+                const Divider(height: 1),
+                CheckboxListTile(
+                  contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+                  dense: true,
+                  value: includeSecrets,
+                  onChanged: (v) => setLocal(() => includeSecrets = v ?? false),
+                  title: const Text('Playlist şifrelerini ve API anahtarlarını dahil et', style: TextStyle(fontSize: 12)),
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.copy_all_rounded, color: kCyan),
+                  title: const Text('Yedeği panoya kopyala (JSON v2)'),
+                  onTap: () async {
+                    final txt = await s.exportBackupJsonV2(includeSecrets: includeSecrets);
+                    await Clipboard.setData(ClipboardData(text: txt));
+                    if (context.mounted) _snack(context, 'Yedek JSON panoya kopyalandı.');
+                  },
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.save_alt_rounded, color: kGold),
+                  title: const Text('Yedeği dosyaya kaydet'),
+                  onTap: () async {
+                    final path = await s.saveBackupFile(includeSecrets: includeSecrets);
+                    if (context.mounted) _snack(context, 'Kaydedildi: $path');
+                  },
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.folder_open_rounded, color: kOk),
+                  title: const Text('Yedek dosyasından içe aktar (.json)'),
+                  onTap: () async {
+                    const tg = XTypeGroup(label: 'JSON Yedek', extensions: ['json']);
+                    final f = await openFile(acceptedTypeGroups: const [tg]);
+                    if (f == null) return;
+                    try {
+                      await s.importBackupJson(await f.readAsString());
+                      if (context.mounted) _snack(context, 'Yedek başarıyla yüklendi.');
+                    } catch (e) {
+                      if (context.mounted) _snack(context, 'Geçersiz yedek dosyası: $e');
+                    }
+                  },
+                ),
+                ListTile(
+                  dense: true,
+                  leading: const Icon(Icons.upload_rounded, color: kOk),
+                  title: const Text('Yedek içe aktar (JSON yapıştır)'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _importBackup(context);
+                  },
+                ),
+              ]),
             ),
-            const Divider(height: 1),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.playlist_add_check_rounded, color: kGold),
-              title: const Text('Trakt / Letterboxd / MyAnimeList İçe Aktar'),
-              subtitle: const Text('JSON, CSV veya XML izleme listenizi arşivle eşleştirir'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _importWatchlistFile(context);
-              },
-            ),
-            const Divider(height: 1),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.copy_all_rounded, color: kCyan),
-              title: const Text('Yedeği panoya kopyala (JSON)'),
-              onTap: () async {
-                await Clipboard.setData(ClipboardData(text: s.exportBackupJson()));
-                if (context.mounted) _snack(context, 'Yedek JSON panoya kopyalandı.');
-              },
-            ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.save_alt_rounded, color: kGold),
-              title: const Text('Yedeği dosyaya kaydet'),
-              onTap: () async {
-                final path = await s.saveBackupFile();
-                if (context.mounted) _snack(context, 'Kaydedildi: $path');
-              },
-            ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.folder_open_rounded, color: kOk),
-              title: const Text('Yedek dosyasından içe aktar (.json)'),
-              onTap: () async {
-                const tg = XTypeGroup(label: 'JSON Yedek', extensions: ['json']);
-                final f = await openFile(acceptedTypeGroups: const [tg]);
-                if (f == null) return;
-                try {
-                  await s.importBackupJson(await f.readAsString());
-                  if (context.mounted) _snack(context, 'Yedek başarıyla yüklendi.');
-                } catch (e) {
-                  if (context.mounted) _snack(context, 'Geçersiz yedek dosyası: $e');
-                }
-              },
-            ),
-            ListTile(
-              dense: true,
-              leading: const Icon(Icons.upload_rounded, color: kOk),
-              title: const Text('Yedek içe aktar (JSON yapıştır)'),
-              onTap: () {
-                Navigator.pop(ctx);
-                _importBackup(context);
-              },
-            ),
-          ]),
+          ),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
       ),
     );
   }
@@ -1396,7 +1424,8 @@ class SettingsView extends StatelessWidget {
         title: const Text('Zıdlas IPTV · v$kAppVersion'),
         content: SizedBox(
           width: 440,
-          child: Column(mainAxisSize: MainAxisSize.min, children: [
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
             if (!kIsPlayStore) ...[
               ListTile(
                 dense: true,
@@ -1406,11 +1435,10 @@ class SettingsView extends StatelessWidget {
                 trailing: FilledButton(
                   onPressed: () async {
                     final info = await s.checkUpdateSilent();
-                    if (!context.mounted) return;
                     if (info != null) {
-                      Navigator.pop(ctx);
-                      await showUpdateDialog(context, info);
-                    } else {
+                      if (ctx.mounted) Navigator.pop(ctx);
+                      if (context.mounted) await showUpdateDialog(context, info);
+                    } else if (context.mounted) {
                       _snack(context, 'Zıdlas IPTV güncel (v$kAppVersion).');
                     }
                   },
@@ -1457,6 +1485,7 @@ class SettingsView extends StatelessWidget {
               ),
             ),
           ]),
+          ),
         ),
         actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
       ),

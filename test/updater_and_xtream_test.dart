@@ -1,10 +1,70 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:open_iptv/epg.dart';
 import 'package:open_iptv/l10n.dart';
 import 'package:open_iptv/updater.dart';
 import 'package:open_iptv/util.dart';
 import 'package:open_iptv/views.dart';
+
+Uint8List _buildSingleEntryZip(String fileName, List<int> contentBytes, {required bool deflate}) {
+  final nameBytes = utf8.encode(fileName);
+  final comp = deflate ? ZLibCodec(raw: true).encode(contentBytes) : contentBytes;
+  final method = deflate ? 8 : 0;
+
+  void writeU16(BytesBuilder b, int v) => b.add([v & 0xFF, (v >> 8) & 0xFF]);
+  void writeU32(BytesBuilder b, int v) => b.add([v & 0xFF, (v >> 8) & 0xFF, (v >> 16) & 0xFF, (v >> 24) & 0xFF]);
+
+  final lfh = BytesBuilder();
+  writeU32(lfh, 0x04034b50);
+  writeU16(lfh, 20);
+  writeU16(lfh, 0);
+  writeU16(lfh, method);
+  writeU16(lfh, 0);
+  writeU16(lfh, 0);
+  writeU32(lfh, 0);
+  writeU32(lfh, comp.length);
+  writeU32(lfh, contentBytes.length);
+  writeU16(lfh, nameBytes.length);
+  writeU16(lfh, 0);
+  lfh.add(nameBytes);
+  lfh.add(comp);
+
+  final cdOffset = lfh.length;
+  final cd = BytesBuilder();
+  writeU32(cd, 0x02014b50);
+  writeU16(cd, 20);
+  writeU16(cd, 20);
+  writeU16(cd, 0);
+  writeU16(cd, method);
+  writeU16(cd, 0);
+  writeU16(cd, 0);
+  writeU32(cd, 0);
+  writeU32(cd, comp.length);
+  writeU32(cd, contentBytes.length);
+  writeU16(cd, nameBytes.length);
+  writeU16(cd, 0);
+  writeU16(cd, 0);
+  writeU16(cd, 0);
+  writeU16(cd, 0);
+  writeU32(cd, 0);
+  writeU32(cd, 0); // local header offset = 0
+  cd.add(nameBytes);
+
+  final eocd = BytesBuilder();
+  writeU32(eocd, 0x06054b50);
+  writeU16(eocd, 0);
+  writeU16(eocd, 0);
+  writeU16(eocd, 1);
+  writeU16(eocd, 1);
+  writeU32(eocd, cd.length);
+  writeU32(eocd, cdOffset);
+  writeU16(eocd, 0);
+
+  return Uint8List.fromList([...lfh.toBytes(), ...cd.toBytes(), ...eocd.toBytes()]);
+}
 
 void main() {
   group('Updater ABI Selection & Semver', () {
@@ -159,6 +219,60 @@ invalid line
       await tester.pump();
       expect(ctrl.text, '');
       ctrl.dispose();
+    });
+  });
+
+  group('ZIP Subtitle Extractor & XMLTV Parser', () {
+    test('extractFirstSubtitleFromZip handles STORE, DEFLATE, and invalid input', () {
+      const srt = '1\n00:00:01,000 --> 00:00:03,000\nMerhaba Dunya\n';
+      final rawBytes = utf8.encode(srt);
+
+      final zipStore = _buildSingleEntryZip('movie.tr.srt', rawBytes, deflate: false);
+      final outStore = extractFirstSubtitleFromZip(zipStore);
+      expect(outStore, isNotNull);
+      expect(outStore!.ext, '.srt');
+      expect(utf8.decode(outStore.bytes), srt);
+
+      final zipDeflate = _buildSingleEntryZip('nested/sub.vtt', rawBytes, deflate: true);
+      final outDeflate = extractFirstSubtitleFromZip(zipDeflate);
+      expect(outDeflate, isNotNull);
+      expect(outDeflate!.ext, '.vtt');
+      expect(utf8.decode(outDeflate.bytes), srt);
+
+      expect(extractFirstSubtitleFromZip(Uint8List.fromList(rawBytes)), isNull);
+    });
+
+    test('parseXmltv parses plain and gzip XMLTV within active window', () {
+      final now = DateTime.now().toUtc();
+      String fmt(DateTime dt) =>
+          '${dt.year.toString().padLeft(4, '0')}'
+          '${dt.month.toString().padLeft(2, '0')}'
+          '${dt.day.toString().padLeft(2, '0')}'
+          '${dt.hour.toString().padLeft(2, '0')}'
+          '${dt.minute.toString().padLeft(2, '0')}'
+          '${dt.second.toString().padLeft(2, '0')} +0000';
+      final start = fmt(now);
+      final stop = fmt(now.add(const Duration(hours: 1)));
+      final xml = '''<?xml version="1.0" encoding="UTF-8"?>
+<tv>
+  <channel id="anadolu.tr"><display-name>Anadolu TV</display-name></channel>
+  <programme start="$start" stop="$stop" channel="anadolu.tr">
+    <title>Aksam Haberleri</title>
+    <desc>Gunluk bulten</desc>
+  </programme>
+</tv>''';
+
+      final plainBytes = Uint8List.fromList(utf8.encode(xml));
+      final r1 = parseXmltv(plainBytes);
+      expect(r1.channels.length, 1);
+      expect(r1.progs.length, 1);
+      expect(r1.progs.first['title'], 'Aksam Haberleri');
+
+      final gzBytes = Uint8List.fromList(gzip.encode(plainBytes));
+      final r2 = parseXmltv(gzBytes);
+      expect(r2.channels.length, 1);
+      expect(r2.progs.length, 1);
+      expect(r2.progs.first['descr'], 'Gunluk bulten');
     });
   });
 }

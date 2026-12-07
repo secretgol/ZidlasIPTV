@@ -15,7 +15,8 @@ import 'xtream.dart';
 /// - Mobil ekranda (iOS): Gün seçici haplar + dikey kanal rehberi.
 class EpgGridView extends StatefulWidget {
   final AppState state;
-  const EpgGridView(this.state, {super.key});
+  final bool active;
+  const EpgGridView(this.state, {this.active = true, super.key});
   @override
   State<EpgGridView> createState() => _EpgGridViewState();
 }
@@ -26,6 +27,9 @@ class _EpgGridViewState extends State<EpgGridView> {
   static const double _chanColW = 190;
 
   final ScrollController _hScroll = ScrollController();
+  final ScrollController _vChanScroll = ScrollController();
+  final ScrollController _vGridScroll = ScrollController();
+  bool _syncingV = false;
   List<Channel> _channels = [];
   Map<String, List<Programme>> _progsByEpg = {};
   int _dayOffset = 0; // -3 .. +6
@@ -45,13 +49,35 @@ class _EpgGridViewState extends State<EpgGridView> {
   void initState() {
     super.initState();
     s.addListener(_onState);
+    _vChanScroll.addListener(() {
+      if (_syncingV || !_vGridScroll.hasClients) return;
+      _syncingV = true;
+      _vGridScroll.jumpTo(_vChanScroll.offset.clamp(0.0, _vGridScroll.position.maxScrollExtent));
+      _syncingV = false;
+    });
+    _vGridScroll.addListener(() {
+      if (_syncingV || !_vChanScroll.hasClients) return;
+      _syncingV = true;
+      _vChanScroll.jumpTo(_vGridScroll.offset.clamp(0.0, _vChanScroll.position.maxScrollExtent));
+      _syncingV = false;
+    });
     _load();
+  }
+
+  @override
+  void didUpdateWidget(EpgGridView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active && !widget.active) {
+      _previewPlayer?.pause();
+    }
   }
 
   @override
   void dispose() {
     s.removeListener(_onState);
     _hScroll.dispose();
+    _vChanScroll.dispose();
+    _vGridScroll.dispose();
     _previewPlayer?.dispose();
     super.dispose();
   }
@@ -347,37 +373,48 @@ class _EpgGridViewState extends State<EpgGridView> {
                         ),
                         Expanded(
                           child: ListView.builder(
+                            controller: _vChanScroll,
                             itemExtent: _rowHeight,
                             itemCount: _channels.length,
                             itemBuilder: (_, i) {
                               final c = _channels[i];
                               final sel = _selectedChan?.url == c.url;
-                              return InkWell(
-                                onTap: () {
-                                  setState(() => _selectedChan = c);
-                                  _openPreview(c);
-                                },
-                                onDoubleTap: () => _playLive(c),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(horizontal: 10),
-                                  decoration: BoxDecoration(
-                                    color: sel ? kCyan.withValues(alpha: 0.10) : kPanel,
-                                    border: const Border(bottom: BorderSide(color: kBorderSoft), right: BorderSide(color: kBorder)),
-                                  ),
-                                  child: Row(children: [
-                                    ChannelLogo(c.logo),
-                                    const SizedBox(width: 8),
-                                    Expanded(
-                                      child: Text(
-                                        c.displayName,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(fontSize: 12.5, fontWeight: sel ? FontWeight.w700 : FontWeight.w500),
+                              return StatefulBuilder(builder: (ctx, setLocal) {
+                                return InkWell(
+                                  onFocusChange: (_) => setLocal(() {}),
+                                  onTap: () {
+                                    setState(() => _selectedChan = c);
+                                    _openPreview(c);
+                                  },
+                                  onDoubleTap: () => _playLive(c),
+                                  child: Builder(builder: (innerCtx) {
+                                    final focused = Focus.of(innerCtx).hasFocus;
+                                    return Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 10),
+                                      decoration: BoxDecoration(
+                                        color: focused
+                                            ? Colors.white.withValues(alpha: 0.14)
+                                            : (sel ? kCyan.withValues(alpha: 0.10) : kPanel),
+                                        border: focused
+                                            ? Border.all(color: Colors.white, width: 2.5)
+                                            : const Border(bottom: BorderSide(color: kBorderSoft), right: BorderSide(color: kBorder)),
                                       ),
-                                    ),
-                                  ]),
-                                ),
-                              );
+                                      child: Row(children: [
+                                        ChannelLogo(c.logo),
+                                        const SizedBox(width: 8),
+                                        Expanded(
+                                          child: Text(
+                                            c.displayName,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: TextStyle(fontSize: 12.5, fontWeight: (focused || sel) ? FontWeight.w700 : FontWeight.w500),
+                                          ),
+                                        ),
+                                      ]),
+                                    );
+                                  }),
+                                );
+                              });
                             },
                           ),
                         ),
@@ -415,6 +452,7 @@ class _EpgGridViewState extends State<EpgGridView> {
                               // Kanal satırları
                               Expanded(
                                 child: ListView.builder(
+                                  controller: _vGridScroll,
                                   itemExtent: _rowHeight,
                                   itemCount: _channels.length,
                                   itemBuilder: (_, i) {
@@ -464,34 +502,40 @@ class _EpgGridViewState extends State<EpgGridView> {
       top: 4,
       bottom: 4,
       width: w - 3,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(8),
-        onTap: () {
-          setState(() {
-            _selectedChan = c;
-            _selectedProg = p;
-          });
-          _openPreview(c);
-        },
-        onDoubleTap: () => _playLive(c),
-        child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-          decoration: BoxDecoration(
-            color: isSel
-                ? kCyan.withValues(alpha: 0.22)
-                : isNow
-                    ? const Color(0xFF152130)
-                    : kSurface,
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: isSel ? kCyan : (isNow ? kCyan.withValues(alpha: 0.45) : kBorderSoft),
-              width: isSel ? 1.5 : 1,
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
+      child: StatefulBuilder(builder: (ctx, setLocal) {
+        return InkWell(
+          borderRadius: BorderRadius.circular(8),
+          onFocusChange: (_) => setLocal(() {}),
+          onTap: () {
+            setState(() {
+              _selectedChan = c;
+              _selectedProg = p;
+            });
+            _openPreview(c);
+          },
+          onDoubleTap: () => _playLive(c),
+          child: Builder(builder: (innerCtx) {
+            final focused = Focus.of(innerCtx).hasFocus;
+            return Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+              decoration: BoxDecoration(
+                color: focused
+                    ? Colors.white.withValues(alpha: 0.16)
+                    : isSel
+                        ? kCyan.withValues(alpha: 0.22)
+                        : isNow
+                            ? const Color(0xFF152130)
+                            : kSurface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: focused ? Colors.white : (isSel ? kCyan : (isNow ? kCyan.withValues(alpha: 0.45) : kBorderSoft)),
+                  width: focused ? 2.5 : (isSel ? 1.5 : 1),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
               Text(
                 p.title,
                 maxLines: 1,
@@ -504,10 +548,14 @@ class _EpgGridViewState extends State<EpgGridView> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: kTextMuted, fontSize: 10.5),
               ),
-            ],
-          ),
-        ),
-      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }),
+        );
+      }),
     );
   }
 }
