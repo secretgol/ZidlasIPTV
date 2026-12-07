@@ -16,6 +16,7 @@
 **Windows (64-Bit)**, **iOS**, **Android**, **Android TV / Google TV**, **Amazon Fire TV / Fire Stick**, **Samsung Tizen** ve **LG webOS** için modern, **GNU GPLv3** açık kaynaklı IPTV oynatıcı. **Sorumluluk Reddi:** Zıdlas IPTV hiçbir TV kanalı, film veya medya içeriği sağlamaz; yalnızca kendi yasal playlist'inizi oynatırsınız.
 
 > 📺 **Android TV / Amazon Fire TV Stick — Downloader Kodu:** **`3301338`** ([http://aftv.news/3301338](http://aftv.news/3301338))
+> 🔄 **Uyarısız Otomatik Güncelleme (Android / TV):** [Obtainium Profili (`docs/obtainium_zidlas_iptv.json`)](docs/obtainium_zidlas_iptv.json) ile GitHub Releases üzerinden doğrudan uyarısız kurup güncelleyebilirsiniz.
 > ⭐ **Projeyi beğendiyseniz sağ üstten Star (Yıldız) vererek veya [Buy Me a Coffee](https://buymeacoffee.com/secretgol) üzerinden destek olabilirsiniz!**
 
 ## İndir (Son Sürüm)
@@ -67,7 +68,7 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 | ![Çoklu İzleme](docs/screenshots/multiview.jpg) | ![Kaynak Ekle](docs/screenshots/add-source.png) |
 
 ## Özellikler
-- **Yeni `tvOS Cam (Glass)` Teması & 5 Tema Paleti**: Yüzen buzlu cam üst menü (`Top Bar`), tvOS odak parıltısı, 9 özel vurgu rengi, 3 yazı tipi, metin ölçekleme (`%90`–`%125`), **Basit Mod (Büyük Kutucuklar)**, **Düşük RAM / TV Box 60 FPS Akıcılık Modu** ve 5 dil (`TR / EN / DE / FR / AR`)
+- **Yeni `tvOS Cam (Glass)` Teması & 5 Tema Paleti**: Yüzen buzlu cam üst menü (`Top Bar`), tvOS odak parıltısı, 9 özel vurgu rengi, 3 yazı tipi, metin ölçekleme (`%90`–`%125`), **Basit Mod (Büyük Kutucuklar)**, **Düşük RAM / TV Box 60 FPS Akıcılık Modu** ve **10 Küresel Dil (`TR / EN / DE / ES / PT / FR / IT / NL / RU / AR`)**
 - **Spor Merkezi, Takımlarım & Canlı Skorlar**: Süper Lig, Şampiyonlar Ligi, Premier Lig, La Liga, NBA ve F1 için **Takımlarım** favori takım takibi, `Bugün / Yarın / 48 Saat` fikstür filtreleri, tek tıkla **Yayını Bul** ve oynatıcı içi **Canlı Skor Katmanı**
 - **Sinematik Ana Sayfa, Birleşik Arama & 2 Sütunlu Diziler**: Odaklanılan yapıma göre değişen tam ekran Hero, `Top 10` / `İzlediklerinize Göre` özelleştirilebilir satırlar, 2 sütunlu görselli Dizi ekranı, Yıl/Puan/Dil VOD filtreleri, **Çoklu Playlist Birleştirme** ve **Yerleşik Fragman Oynatma**
 - **Oynatıcı Pro & Çift Motor**: Android'de **Media3 / ExoPlayer** + otomatik **libmpv** yedeği + **Harici VLC**; **Otomatik Sonraki Bölüm**, **Intro Atla (`+85 sn`)**, içerik başına **ses/altyazı hafızası**, **SubDL + OpenSubtitles**, canlı TV'de **İkinci Yayın (PiP)** ve ayarlanabilir **Timeshift tamponu (`256 MB` – `2 GB`)**
@@ -87,6 +88,7 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 ### Quick Install
 - **Android TV / Fire TV Downloader Code:** **`3301338`** ([http://aftv.news/3301338](http://aftv.news/3301338))
+- **Auto-Updates via Obtainium (Zero Browser Warning):** Import [`docs/obtainium_zidlas_iptv.json`](docs/obtainium_zidlas_iptv.json) in Obtainium for automatic GitHub Release updates.
 - **All Platforms (Latest Release):** https://github.com/secretgol/ZidlasIPTV/releases/latest
   - **Windows 64-Bit:** `ZidlasIPTV-Windows-x64-Setup-x.x.x.exe` (`ZidlasIPTV.exe`) or Portable ZIP
   - **Android / Fire TV (`arm64` ~35 MB · `armv7` ~32 MB):** Lightweight split APKs

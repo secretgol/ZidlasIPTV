@@ -1,0 +1,7 @@
+{
+  "id": "com.openiptv.open_iptv",
+  "name": "Zıdlas IPTV",
+  "author": "secretgol",
+  "url": "https://github.com/secretgol/ZidlasIPTV",
+  "additionalSettings": "{\"includePrereleases\":false,\"fallbackToOlderReleases\":true,\"filterReleaseTitlesByRegEx\":\"\",\"filterReleaseNotesByRegEx\":\"\",\"verifyLatestTag\":false,\"dontSortReleasesList\":false,\"useLatestAssetDateAsReleaseDate\":false,\"trackOnly\":false,\"versionExtractionRegEx\":\"\",\"matchGroupToUse\":\"\",\"versionDetection\":true,\"useVersionCodeAsOSVersion\":false,\"apkFilterRegEx\":\"ZidlasIPTV-Android-(arm64|armv7)-[0-9.]+\\\\.apk\",\"invertAPKFilter\":false,\"autoApkFilterByArch\":true,\"appName\":\"Zıdlas IPTV\",\"exemptFromBackgroundUpdates\":false,\"skipUpdateNotifications\":false,\"about\":\"Open-source GPLv3 multi-platform IPTV player\"}"
+}
