@@ -548,8 +548,6 @@ class _EpgGridViewState extends State<EpgGridView> {
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(color: kTextMuted, fontSize: 10.5),
               ),
-                    ],
-                  ),
                 ],
               ),
             );

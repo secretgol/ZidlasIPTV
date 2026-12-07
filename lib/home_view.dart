@@ -219,7 +219,6 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         },
       ),
     );
-    });
   }
 
   void _playChannel(Channel c, List<Channel> list, int idx) {
