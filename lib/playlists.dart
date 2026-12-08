@@ -1570,7 +1570,10 @@ class SettingsView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final kids = s.profile.kids;
+    return ListenableBuilder(
+      listenable: s,
+      builder: (context, _) {
+        final kids = s.profile.kids;
     if (kids) {
       return ListView(padding: const EdgeInsets.all(16), children: [
         Card(
@@ -1859,6 +1862,8 @@ class SettingsView extends StatelessWidget {
           ],
         );
       }),
+    );
+      },
     );
   }
 }
