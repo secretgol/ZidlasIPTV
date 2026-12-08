@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'db.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'util.dart';
 
@@ -119,12 +120,12 @@ class MediaManager extends ChangeNotifier {
           sizeBytes: task.receivedBytes,
           created: DateTime.now().millisecondsSinceEpoch,
         ));
-        lastMessage = 'İndirme tamamlandı: ${item.title}';
+        lastMessage = AppL10n.tr('dl_done', {'title': item.title});
       }
     } catch (e) {
       await sink?.close();
       if (file != null && await file.exists()) await file.delete();
-      if (!task.cancelled) lastMessage = 'İndirme hatası: $e';
+      if (!task.cancelled) lastMessage = AppL10n.tr('dl_err', {'err': sanitizeError(e)});
     } finally {
       client.close();
       activeDownloads.remove(item.key);
@@ -198,7 +199,7 @@ class MediaManager extends ChangeNotifier {
         }
       }
     } catch (e) {
-      if (!rec.stopped) lastMessage = 'Kayıt hatası: ${sanitizeError(e)}';
+      if (!rec.stopped) lastMessage = AppL10n.tr('rec_err', {'err': sanitizeError(e)});
     } finally {
       await sink?.close();
       client.close();
@@ -213,7 +214,7 @@ class MediaManager extends ChangeNotifier {
           durationSec: rec.elapsedSec,
           sizeBytes: rec.bytesWritten,
         ));
-        lastMessage = 'Kayıt kaydedildi: ${rec.title} (${formatBytes(rec.bytesWritten)})';
+        lastMessage = AppL10n.tr('rec_saved', {'title': rec.title, 'size': formatBytes(rec.bytesWritten)});
       } else if (await file.exists()) {
         await file.delete();
       }

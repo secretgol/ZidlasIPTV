@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'db.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'player.dart';
 import 'store.dart';
@@ -91,18 +92,18 @@ class SportsService {
     return all;
   }
 
-  static const _trDays = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-  static const _trMonths = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+  static const _dayKeys = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
+  static const _monKeys = ['mon_1', 'mon_2', 'mon_3', 'mon_4', 'mon_5', 'mon_6', 'mon_7', 'mon_8', 'mon_9', 'mon_10', 'mon_11', 'mon_12'];
 
   static String _formatShortDay(DateTime dt) {
     final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
     final d = DateTime(dt.year, dt.month, dt.day);
     final diff = d.difference(today).inDays;
-    if (diff == 0) return 'Bugün';
-    if (diff == -1) return 'Dün';
-    if (diff == 1) return 'Yarın';
-    return '${dt.day} ${_trMonths[dt.month - 1]}';
+    if (diff == 0) return AppL10n.tr('today');
+    if (diff == -1) return AppL10n.tr('yesterday');
+    if (diff == 1) return AppL10n.tr('tomorrow');
+    return '${dt.day} ${AppL10n.tr(_monKeys[dt.month - 1])}';
   }
 
   static String _formatMatchDateTime(DateTime dt) {
@@ -111,9 +112,9 @@ class SportsService {
     final today = DateTime(now.year, now.month, now.day);
     final d = DateTime(dt.year, dt.month, dt.day);
     final diff = d.difference(today).inDays;
-    if (diff == 0) return 'Bugün $hhmm';
-    if (diff == 1) return 'Yarın $hhmm';
-    return '${dt.day} ${_trMonths[dt.month - 1]} ${_trDays[dt.weekday - 1]} $hhmm';
+    if (diff == 0) return '${AppL10n.tr('today')} $hhmm';
+    if (diff == 1) return '${AppL10n.tr('tomorrow')} $hhmm';
+    return '${dt.day} ${AppL10n.tr(_monKeys[dt.month - 1])} ${AppL10n.tr(_dayKeys[dt.weekday - 1])} $hhmm';
   }
 
   static Future<List<SportsMatch>> _fetchLeague(SportsLeague lg) async {
@@ -144,13 +145,13 @@ class SportsService {
 
         String statusLabel;
         if (isLive) {
-          statusLabel = rawClock.isNotEmpty ? rawClock : (shortDetail.isNotEmpty ? shortDetail : 'CANLI');
+          statusLabel = rawClock.isNotEmpty ? rawClock : (shortDetail.isNotEmpty ? shortDetail : AppL10n.tr('live_badge'));
         } else if (isFinished) {
-          statusLabel = dt != null ? 'MS · ${_formatShortDay(dt)}' : 'MS';
+          statusLabel = dt != null ? 'FT · ${_formatShortDay(dt)}' : 'FT';
         } else if (dt != null) {
           statusLabel = _formatMatchDateTime(dt);
         } else {
-          statusLabel = shortDetail.isNotEmpty ? shortDetail : 'Yakında';
+          statusLabel = shortDetail.isNotEmpty ? shortDetail : AppL10n.tr('sp_upcoming');
         }
 
         if (competitors.length >= 2) {
@@ -162,8 +163,8 @@ class SportsService {
           }
           final hTeam = homeC['team'] as Map? ?? const {};
           final aTeam = awayC['team'] as Map? ?? const {};
-          final homeName = '${hTeam['shortDisplayName'] ?? hTeam['displayName'] ?? hTeam['name'] ?? 'Ev Sahibi'}';
-          final awayName = '${aTeam['shortDisplayName'] ?? aTeam['displayName'] ?? aTeam['name'] ?? 'Deplasman'}';
+          final homeName = '${hTeam['shortDisplayName'] ?? hTeam['displayName'] ?? hTeam['name'] ?? 'Home'}';
+          final awayName = '${aTeam['shortDisplayName'] ?? aTeam['displayName'] ?? aTeam['name'] ?? 'Away'}';
           out.add(SportsMatch(
             id: '${ev['id'] ?? '${lg.id}_${out.length}'}',
             leagueId: lg.id,
@@ -280,16 +281,16 @@ class _SportsHubViewState extends State<SportsHubView> {
     showDialog(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(m.away.isEmpty ? '${m.home} — Yayını Bul' : '${m.home} - ${m.away}'),
+        title: Text(m.away.isEmpty ? AppL10n.tr('sp_find_stream', {'team': m.home}) : '${m.home} - ${m.away}'),
         content: SizedBox(
           width: 460,
           height: 360,
           child: channels.isEmpty
-              ? const Center(
+              ? Center(
                   child: Text(
-                    'Listenizde spor kanalı bulunamadı.\nAyarlar üzerinden bir playlist ekleyebilirsiniz.',
+                    AppL10n.tr('sp_no_chans'),
                     textAlign: TextAlign.center,
-                    style: TextStyle(color: kTextMuted),
+                    style: const TextStyle(color: kTextMuted),
                   ),
                 )
               : ListView.separated(
@@ -300,7 +301,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                     return ListTile(
                       leading: const Icon(Icons.sports_soccer_rounded, color: kCyan),
                       title: Text(c.displayName, maxLines: 1, overflow: TextOverflow.ellipsis),
-                      subtitle: Text(c.group.isEmpty ? 'Canlı TV' : c.group,
+                      subtitle: Text(c.group.isEmpty ? AppL10n.tr('live') : c.group,
                           maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: kTextMuted)),
                       trailing: const Icon(Icons.play_circle_fill_rounded, color: kCyan),
                       onTap: () {
@@ -331,7 +332,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                 ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
         ],
       ),
     );
@@ -358,7 +359,7 @@ class _SportsHubViewState extends State<SportsHubView> {
             FilterChip(
               avatar: Icon(Icons.sensors_rounded, size: 15, color: s.showSportsOverlay ? Colors.black : accent),
               label: Text(
-                'Skor katmanı',
+                AppL10n.tr('sp_score_overlay'),
                 style: TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: s.showSportsOverlay ? Colors.black : kText),
               ),
               selected: s.showSportsOverlay,
@@ -372,12 +373,12 @@ class _SportsHubViewState extends State<SportsHubView> {
             ),
             const SizedBox(width: 8),
             for (final t in [
-              ('overview', 'Genel bakış'),
-              ('live', totalLiveCount > 0 ? 'Canlı ($totalLiveCount)' : 'Canlı'),
-              ('fixtures', 'Fikstür'),
-              ('teams', 'Takımlarım (${s.favoriteTeams.length})'),
-              ('leagues', 'Ligler'),
-              ('channels', 'Kanallar (${_sportChannels.length})'),
+              ('overview', AppL10n.tr('sp_overview')),
+              ('live', totalLiveCount > 0 ? '${AppL10n.tr('sp_live_tab')} ($totalLiveCount)' : AppL10n.tr('sp_live_tab')),
+              ('fixtures', AppL10n.tr('sp_fixtures')),
+              ('teams', AppL10n.tr('sp_my_teams', {'n': '${s.favoriteTeams.length}'})),
+              ('leagues', AppL10n.tr('sp_leagues')),
+              ('channels', '${AppL10n.tr('epg_channels_hdr')} (${_sportChannels.length})'),
             ])
               Padding(
                 padding: const EdgeInsets.only(right: 6),
@@ -401,7 +402,7 @@ class _SportsHubViewState extends State<SportsHubView> {
               style: OutlinedButton.styleFrom(visualDensity: VisualDensity.compact, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6)),
               onPressed: () => _load(force: true),
               icon: const Icon(Icons.refresh_rounded, size: 15),
-              label: const Text('Yenile', style: TextStyle(fontSize: 12)),
+              label: Text(AppL10n.tr('refresh'), style: const TextStyle(fontSize: 12)),
             ),
           ]),
         ),
@@ -413,7 +414,7 @@ class _SportsHubViewState extends State<SportsHubView> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 16),
             children: [
-              for (final w in [('all', 'Tümü'), ('today', 'Bugün'), ('tomorrow', 'Yarın'), ('48h', '48 Saat')])
+              for (final w in [('all', AppL10n.tr('all')), ('today', AppL10n.tr('today')), ('tomorrow', AppL10n.tr('tomorrow')), ('48h', AppL10n.tr('sp_48h'))])
                 Padding(
                   padding: const EdgeInsets.only(right: 6),
                   child: ChoiceChip(
@@ -433,8 +434,8 @@ class _SportsHubViewState extends State<SportsHubView> {
             Expanded(
               child: Text(
                 s.favoriteTeams.isEmpty
-                    ? 'Henüz favori takım seçmediniz.'
-                    : 'Takip edilenler: ${s.favoriteTeams.join(', ')}',
+                    ? AppL10n.tr('sp_no_fav_teams')
+                    : AppL10n.tr('sp_following', {'teams': s.favoriteTeams.join(', ')}),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: const TextStyle(fontSize: 12, color: kTextSoft),
@@ -445,7 +446,7 @@ class _SportsHubViewState extends State<SportsHubView> {
               style: FilledButton.styleFrom(visualDensity: VisualDensity.compact),
               onPressed: () => _showFavoriteTeamsPicker(context),
               icon: const Icon(Icons.star_rounded, size: 16),
-              label: const Text('Takım Seç', style: TextStyle(fontSize: 12)),
+              label: Text(AppL10n.tr('sp_pick_team'), style: const TextStyle(fontSize: 12)),
             ),
           ]),
         ),
@@ -460,7 +461,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                 padding: const EdgeInsets.only(right: 6),
                 child: ChoiceChip(
                   visualDensity: VisualDensity.compact,
-                  label: const Text('Tümü', style: TextStyle(fontSize: 11.5)),
+                  label: Text(AppL10n.tr('all'), style: const TextStyle(fontSize: 11.5)),
                   selected: _selectedLeague == 'all',
                   onSelected: (_) => setState(() => _selectedLeague = 'all'),
                 ),
@@ -534,7 +535,7 @@ class _SportsHubViewState extends State<SportsHubView> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Favori Takımlarım'),
+          title: Text(AppL10n.tr('sp_fav_teams_title')),
           content: SizedBox(
             width: 440,
             height: 380,
@@ -543,7 +544,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                 Expanded(
                   child: TextField(
                     controller: ctrl,
-                    decoration: const InputDecoration(hintText: 'Takım adı ekle (örn. Galatasaray, Real Madrid)…'),
+                    decoration: InputDecoration(hintText: AppL10n.tr('sp_team_hint')),
                   ),
                 ),
                 const SizedBox(width: 8),
@@ -557,7 +558,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                     setLocal(() {});
                     if (mounted) setState(() {});
                   },
-                  child: const Text('Ekle'),
+                  child: Text(AppL10n.tr('add')),
                 ),
               ]),
               const SizedBox(height: 10),
@@ -582,7 +583,7 @@ class _SportsHubViewState extends State<SportsHubView> {
               ),
             ]),
           ),
-          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+          actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('ok')))],
         ),
       ),
     );
@@ -603,9 +604,9 @@ class _SportsHubViewState extends State<SportsHubView> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.sports_outlined, size: 42, color: kTextMuted),
           const SizedBox(height: 8),
-          const Text('Bugün planlı karşılaşma bulunamadı.', style: TextStyle(color: kTextMuted)),
+          Text(AppL10n.tr('sp_no_matches_today'), style: const TextStyle(color: kTextMuted)),
           const SizedBox(height: 10),
-          FilledButton.icon(onPressed: () => _load(force: true), icon: const Icon(Icons.refresh_rounded, size: 16), label: const Text('Yenile')),
+          FilledButton.icon(onPressed: () => _load(force: true), icon: const Icon(Icons.refresh_rounded, size: 16), label: Text(AppL10n.tr('refresh'))),
         ]),
       );
     }
@@ -615,7 +616,7 @@ class _SportsHubViewState extends State<SportsHubView> {
         _heroMatchCard(hero, accent),
         if (liveMatches.length > 1) ...[
           const SizedBox(height: 14),
-          _sectionHeader('CANLI SKORLAR', actionLabel: 'Tüm Canlılar', accent: kLive, onAction: () => setState(() => _viewTab = 'live')),
+          _sectionHeader(AppL10n.tr('sp_live_scores'), actionLabel: AppL10n.tr('sp_all_live'), accent: kLive, onAction: () => setState(() => _viewTab = 'live')),
           const SizedBox(height: 6),
           SizedBox(
             height: 92,
@@ -629,7 +630,7 @@ class _SportsHubViewState extends State<SportsHubView> {
         ],
         if (upcomingMatches.isNotEmpty) ...[
           const SizedBox(height: 14),
-          _sectionHeader('Yakında', actionLabel: 'Fikstür', accent: accent, onAction: () => setState(() => _viewTab = 'fixtures')),
+          _sectionHeader(AppL10n.tr('sp_upcoming'), actionLabel: AppL10n.tr('sp_fixtures'), accent: accent, onAction: () => setState(() => _viewTab = 'fixtures')),
           const SizedBox(height: 6),
           SizedBox(
             height: 100,
@@ -643,7 +644,7 @@ class _SportsHubViewState extends State<SportsHubView> {
         ],
         if (finishedMatches.isNotEmpty) ...[
           const SizedBox(height: 14),
-          _sectionHeader('Bugünün sonuçları', accent: kTextSoft),
+          _sectionHeader(AppL10n.tr('sp_today_results'), accent: kTextSoft),
           const SizedBox(height: 6),
           SizedBox(
             height: 100,
@@ -656,7 +657,7 @@ class _SportsHubViewState extends State<SportsHubView> {
           ),
         ],
         const SizedBox(height: 14),
-        _sectionHeader('Popüler ligler', actionLabel: 'Tüm ligler', accent: accent, onAction: () => setState(() => _viewTab = 'leagues')),
+        _sectionHeader(AppL10n.tr('sp_popular_leagues'), actionLabel: AppL10n.tr('sp_all_leagues'), accent: accent, onAction: () => setState(() => _viewTab = 'leagues')),
         const SizedBox(height: 6),
         SizedBox(
           height: 54,
@@ -717,7 +718,7 @@ class _SportsHubViewState extends State<SportsHubView> {
             ),
             child: Column(children: [
               Text(
-                '${m.leagueName}  ·  ${m.isLive ? 'CANLI ${m.statusText}' : m.statusText}',
+                '${m.leagueName}  ·  ${m.isLive ? '${AppL10n.tr('live_badge')} ${m.statusText}' : m.statusText}',
                 style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
               ),
               const SizedBox(height: 12),
@@ -744,7 +745,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                         margin: const EdgeInsets.only(bottom: 4),
                         decoration: BoxDecoration(color: kLive, borderRadius: BorderRadius.circular(6)),
-                        child: Text('● CANLI ${m.statusText}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                        child: Text('● ${AppL10n.tr('live_badge')} ${m.statusText}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
                       ),
                     Text(
                       m.away.isEmpty ? m.statusText : ((m.isLive || m.isFinished) ? '${m.homeScore}  -  ${m.awayScore}' : m.statusText),
@@ -767,7 +768,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                 style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0B0E17)),
                 onPressed: () => _findBroadcast(m),
                 icon: const Icon(Icons.live_tv_rounded, size: 16),
-                label: const Text('Yayını Bul & İzle', style: TextStyle(fontWeight: FontWeight.w800)),
+                label: Text(AppL10n.tr('sp_find_watch'), style: const TextStyle(fontWeight: FontWeight.w800)),
               ),
             ]),
           );
@@ -782,7 +783,7 @@ class _SportsHubViewState extends State<SportsHubView> {
         child: Column(mainAxisSize: MainAxisSize.min, children: [
           const Icon(Icons.sports_outlined, size: 42, color: kTextMuted),
           const SizedBox(height: 8),
-          const Text('Bu görünümde karşılaşma bulunamadı.', style: TextStyle(color: kTextMuted)),
+          Text(AppL10n.tr('sp_no_matches_view'), style: const TextStyle(color: kTextMuted)),
         ]),
       );
     }
@@ -805,7 +806,7 @@ class _SportsHubViewState extends State<SportsHubView> {
   Widget _buildChannelsGrid(Color accent) {
     final s = widget.state;
     if (_sportChannels.isEmpty) {
-      return const Center(child: Text('Listenizde spor kanalı bulunamadı.', style: TextStyle(color: kTextMuted)));
+      return Center(child: Text(AppL10n.tr('sp_no_chans'), textAlign: TextAlign.center, style: const TextStyle(color: kTextMuted)));
     }
     return LayoutBuilder(builder: (_, c) {
       final cols = c.maxWidth >= 920 ? 4 : (c.maxWidth >= 600 ? 3 : 2);
@@ -910,7 +911,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
                     decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(6)),
-                    child: const Text('▶ İzle', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.black)),
+                    child: Text(AppL10n.tr('sp_watch_short'), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.black)),
                   ),
                 ]),
                 const Spacer(),
@@ -1004,7 +1005,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                     color: accent.withValues(alpha: 0.15),
                     borderRadius: BorderRadius.circular(6),
                   ),
-                  child: Text('▶ Yayın', style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: accent)),
+                  child: Text(AppL10n.tr('sp_stream_short'), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: accent)),
                 ),
               ]),
               const Divider(height: 9, color: Colors.white10),
@@ -1102,8 +1103,8 @@ class _LiveScoreOverlayState extends State<LiveScoreOverlay> {
         Row(children: [
           const Icon(Icons.sports_soccer_rounded, size: 14, color: kCyan),
           const SizedBox(width: 6),
-          const Expanded(
-            child: Text('CANLI SKORLAR', style: TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kCyan, letterSpacing: 0.5)),
+          Expanded(
+            child: Text(AppL10n.tr('sp_live_scores'), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kCyan, letterSpacing: 0.5)),
           ),
           InkWell(
             onTap: widget.onClose,
@@ -1115,9 +1116,9 @@ class _LiveScoreOverlayState extends State<LiveScoreOverlay> {
         ]),
         const Divider(height: 10, color: Colors.white12),
         if (_items.isEmpty)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 4),
-            child: Text('Canlı maç verisi yükleniyor…', style: TextStyle(fontSize: 11.5, color: Colors.white70)),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 4),
+            child: Text(AppL10n.tr('sp_loading'), style: const TextStyle(fontSize: 11.5, color: Colors.white70)),
           )
         else
           for (final m in _items)

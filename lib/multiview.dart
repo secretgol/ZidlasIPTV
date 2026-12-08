@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'db.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'player.dart';
 import 'store.dart';
@@ -57,19 +58,19 @@ class _PickerState extends State<_Picker> {
               child: Row(children: [
                 const Icon(Icons.live_tv_rounded, color: kCyan, size: 20),
                 const SizedBox(width: 8),
-                const Expanded(child: Text('Çoklu İzleme Kanal Seç', style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+                Expanded(child: Text(AppL10n.tr('mv_pick_chan'), style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
                 OutlinedButton.icon(
                   onPressed: () async {
                     final q = await showTvSearchDialog(
                       context,
-                      title: 'Kanal Ara',
+                      title: AppL10n.tr('search_channel'),
                       initialQuery: '',
-                      hint: 'Kanal adı…',
+                      hint: AppL10n.tr('mv_chan_hint'),
                     );
                     if (q != null) _load(q);
                   },
                   icon: const Icon(Icons.search_rounded, size: 16),
-                  label: const Text('Kanal Ara'),
+                  label: Text(AppL10n.tr('search_channel')),
                 ),
               ]),
             ),
@@ -282,11 +283,11 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Düzeni kaydet'),
-        content: TextField(controller: ctrl, autofocus: true, decoration: const InputDecoration(labelText: 'Düzen adı')),
+        title: Text(AppL10n.tr('mv_save_layout')),
+        content: TextField(controller: ctrl, autofocus: true, decoration: InputDecoration(labelText: AppL10n.tr('mv_layout_name'))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(AppL10n.tr('save'))),
         ],
       ),
     );
@@ -343,17 +344,17 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                   ? Center(
                       child: Column(mainAxisSize: MainAxisSize.min, children: [
                         IconButton(icon: const Icon(Icons.add_circle_outline, size: 36, color: kCyan), onPressed: () => _pick(i)),
-                        Text('Kanal ${i + 1}', style: const TextStyle(color: kTextMuted, fontSize: 12)),
+                        Text(AppL10n.tr('mv_channel_n', {'n': '${i + 1}'}), style: const TextStyle(color: kTextMuted, fontSize: 12)),
                       ]),
                     )
                   : Stack(fit: StackFit.expand, children: [
                       Video(controller: vc, controls: NoVideoControls, fit: BoxFit.cover),
                       const Positioned(left: 8, top: 8, child: LiveBadge()),
                       if (isAudio)
-                        const Positioned(
+                        Positioned(
                           right: 8,
                           top: 8,
-                          child: TagPill('SES', color: Color(0xCC041418), textColor: kCyan),
+                          child: TagPill(AppL10n.tr('mv_audio_tag'), color: const Color(0xCC041418), textColor: kCyan),
                         ),
                       Positioned(
                         left: 0,
@@ -389,7 +390,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
                               constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                               padding: EdgeInsets.zero,
                               icon: const Icon(Icons.open_in_full_rounded, size: 16),
-                              tooltip: 'Tam ekran',
+                              tooltip: AppL10n.tr('mv_fullscreen'),
                               onPressed: () => _expandCell(i),
                             ),
                             if (!compact)
@@ -447,7 +448,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
           border: Border(right: BorderSide(color: kBorder)),
         ),
         child: ListView(children: [
-          const Text('PENCERE DÜZENİ', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
+          Text(AppL10n.tr('mv_layout_hdr'), style: const TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
           const SizedBox(height: 10),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final p in _presets)
@@ -461,30 +462,30 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
           OutlinedButton.icon(
             onPressed: _toggleMuteAll,
             icon: Icon(_mutedAll ? Icons.volume_off : Icons.volume_up, size: 18, color: _mutedAll ? kLive : kCyan),
-            label: Text(_mutedAll ? 'Sesi Aç' : 'Tümünü Sustur'),
+            label: Text(_mutedAll ? AppL10n.tr('mv_unmute_all') : AppL10n.tr('mv_mute_all')),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _saveCurrentLayout,
             icon: const Icon(Icons.bookmark_add_outlined, size: 18, color: kGold),
-            label: const Text('Düzeni Kaydet'),
+            label: Text(AppL10n.tr('mv_save_layout')),
           ),
           const SizedBox(height: 8),
           OutlinedButton.icon(
             onPressed: _resetAll,
             icon: const Icon(Icons.restart_alt, size: 18),
-            label: const Text('Sıfırla'),
+            label: Text(AppL10n.tr('reset')),
           ),
           if (_saved.isNotEmpty) ...[
             const Divider(height: 28),
-            const Text('KAYITLI DÜZENLER', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
+            Text(AppL10n.tr('mv_saved_hdr'), style: const TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
             const SizedBox(height: 8),
             for (final l in _saved)
               ListTile(
                 dense: true,
                 contentPadding: EdgeInsets.zero,
                 title: Text(l.name, maxLines: 1, overflow: TextOverflow.ellipsis),
-                subtitle: Text('${l.preset} ekran', style: const TextStyle(fontSize: 11)),
+                subtitle: Text(AppL10n.tr('mv_screens_suffix', {'p': l.preset}), style: const TextStyle(fontSize: 11)),
                 onTap: () => _applySavedLayout(l),
                 trailing: IconButton(
                   icon: const Icon(Icons.delete_outline, size: 16),
@@ -503,7 +504,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
     final wide = MediaQuery.of(context).size.width >= 900;
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Çoklu İzleme'),
+        title: Text(AppL10n.tr('multiview')),
         actions: [
           if (!wide) ...[
             for (final p in ['2', '4', '1+3'])

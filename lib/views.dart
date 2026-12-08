@@ -8,6 +8,7 @@ import 'package:media_kit_video/media_kit_video.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'db.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
@@ -179,7 +180,7 @@ class _CategorySidebarState extends State<_CategorySidebar> {
             child: Column(children: [
               const SizedBox(height: 6),
               IconButton(
-                tooltip: 'Kategorileri genişlet',
+                tooltip: AppL10n.tr('cat_expand'),
                 icon: Icon(Icons.chevron_right_rounded, color: accent),
                 onPressed: () => setState(() {
                   _collapsed = false;
@@ -187,9 +188,9 @@ class _CategorySidebarState extends State<_CategorySidebar> {
                 }),
               ),
               const SizedBox(height: 6),
-              const RotatedBox(
+              RotatedBox(
                 quarterTurns: 3,
-                child: Text('KATEGORİLER', style: TextStyle(color: kTextMuted, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
+                child: Text(AppL10n.tr('cats_upper'), style: const TextStyle(color: kTextMuted, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
               ),
             ]),
           ),
@@ -228,13 +229,13 @@ class _CategorySidebarState extends State<_CategorySidebar> {
               if (widget.onManageHidden != null)
                 IconButton(
                   visualDensity: VisualDensity.compact,
-                  tooltip: 'Kategorileri Gizle / Göster',
+                  tooltip: AppL10n.tr('cat_toggle_title'),
                   icon: const Icon(Icons.visibility_off_outlined, size: 16, color: kTextMuted),
                   onPressed: widget.onManageHidden,
                 ),
               IconButton(
                 visualDensity: VisualDensity.compact,
-                tooltip: 'Kategorileri daralt',
+                tooltip: AppL10n.tr('cat_collapse'),
                 icon: const Icon(Icons.chevron_left_rounded, size: 18, color: kTextSoft),
                 onPressed: () => setState(() {
                   _collapsed = true;
@@ -250,9 +251,9 @@ class _CategorySidebarState extends State<_CategorySidebar> {
               onTap: () async {
                 final res = await showTvSearchDialog(
                   context,
-                  title: 'Kategori Filtrele',
+                  title: AppL10n.tr('cat_filter_title'),
                   initialQuery: _filter,
-                  hint: 'Kategori adı…',
+                  hint: AppL10n.tr('cat_name_hint'),
                 );
                 if (res != null && mounted) setState(() => _filter = res);
               },
@@ -271,7 +272,7 @@ class _CategorySidebarState extends State<_CategorySidebar> {
                     const SizedBox(width: 6),
                     Expanded(
                       child: Text(
-                        _filter.isEmpty ? 'Kategori filtrele…' : _filter,
+                        _filter.isEmpty ? AppL10n.tr('cat_filter_hint') : _filter,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -398,7 +399,7 @@ class TvSearchPad extends StatelessWidget {
     ['A', 'B', 'C', 'Ç', 'D', 'E', 'F', 'G', 'Ğ', 'H', 'I', 'İ'],
     ['J', 'K', 'L', 'M', 'N', 'O', 'Ö', 'P', 'Q', 'R', 'S', 'Ş'],
     ['T', 'U', 'Ü', 'V', 'W', 'X', 'Y', 'Z', '0', '1', '2', '3'],
-    ['4', '5', '6', '7', '8', '9', 'BOŞLUK', '⌫', 'TEMİZLE'],
+    ['4', '5', '6', '7', '8', '9', '__SPACE__', '⌫', '__CLEAR__'],
   ];
 
   void _tapKey(String k) {
@@ -406,9 +407,9 @@ class TvSearchPad extends StatelessWidget {
     String next = cur;
     if (k == '⌫') {
       if (cur.isNotEmpty) next = cur.substring(0, cur.length - 1);
-    } else if (k == 'TEMİZLE') {
+    } else if (k == '__CLEAR__') {
       next = '';
-    } else if (k == 'BOŞLUK') {
+    } else if (k == '__SPACE__') {
       next = '$cur ';
     } else {
       next = '$cur${k.toLowerCase()}';
@@ -422,7 +423,12 @@ class TvSearchPad extends StatelessWidget {
 
   Widget _keyBtn(BuildContext context, String label, {bool autofocus = false}) {
     final accent = Theme.of(context).colorScheme.primary;
-    final wide = label.length > 1;
+    final displayLabel = switch (label) {
+      '__SPACE__' => AppL10n.tr('pad_space'),
+      '__CLEAR__' => AppL10n.tr('pad_clear'),
+      _ => label,
+    };
+    final wide = displayLabel.length > 1;
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
         autofocus: autofocus,
@@ -450,7 +456,7 @@ class TvSearchPad extends StatelessWidget {
               child: Center(
                 widthFactor: 1.0,
                 child: Text(
-                  label,
+                  displayLabel,
                   style: TextStyle(
                     fontSize: wide ? 11.5 : 13,
                     fontWeight: FontWeight.w800,
@@ -542,7 +548,7 @@ Future<String?> showTvSearchDialog(
                   Icon(Icons.search_rounded, color: accent),
                   const SizedBox(width: 8),
                   Expanded(child: Text(title, style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800))),
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
                 ]),
                 const SizedBox(height: 8),
                 // Fiziksel klavye veya telefon/tablet dokunmatik klavyesi için metin alanı (otomatik odak çalmaz!)
@@ -575,13 +581,13 @@ Future<String?> showTvSearchDialog(
                   if (initialQuery.isNotEmpty || ctrl.text.isNotEmpty)
                     TextButton(
                       onPressed: () => Navigator.pop(ctx, ''),
-                      child: const Text('Filtreyi Temizle'),
+                      child: Text(AppL10n.tr('clear_filter')),
                     ),
                   const SizedBox(width: 8),
                   FilledButton.icon(
                     onPressed: () => Navigator.pop(ctx, ctrl.text.trim()),
                     icon: const Icon(Icons.check_rounded, size: 18),
-                    label: const Text('Uygula'),
+                    label: Text(AppL10n.tr('apply')),
                   ),
                 ]),
               ]),
@@ -659,7 +665,7 @@ Future<String?> _showCategoryPickerDialog(
                               Icon(Icons.search_rounded, size: 16, color: foc ? const Color(0xFF0A0F1D) : Colors.white),
                               const SizedBox(width: 6),
                               Text(
-                                q.isEmpty ? (showPad ? 'Klavyeyi Gizle' : 'Kategori Ara') : 'Filtre: "${ctrl.text}"',
+                                q.isEmpty ? (showPad ? AppL10n.tr('pad_hide') : AppL10n.tr('cat_search')) : '"${ctrl.text}"',
                                 style: TextStyle(
                                   fontSize: 12,
                                   fontWeight: FontWeight.w700,
@@ -674,7 +680,7 @@ Future<String?> _showCategoryPickerDialog(
                     if (q.isNotEmpty) ...[
                       const SizedBox(width: 6),
                       IconButton(
-                        tooltip: 'Aramayı temizle',
+                        tooltip: AppL10n.tr('clear_search'),
                         icon: const Icon(Icons.clear_rounded, size: 20, color: kLive),
                         onPressed: () {
                           ctrl.clear();
@@ -685,7 +691,7 @@ Future<String?> _showCategoryPickerDialog(
                     if (onManageHidden != null) ...[
                       const SizedBox(width: 4),
                       IconButton(
-                        tooltip: 'Kategorileri Gizle / Göster',
+                        tooltip: AppL10n.tr('cat_toggle_title'),
                         icon: const Icon(Icons.visibility_off_outlined, size: 20, color: kTextMuted),
                         onPressed: () {
                           Navigator.pop(ctx);
@@ -715,7 +721,7 @@ Future<String?> _showCategoryPickerDialog(
                       itemCount: filtered.length + 1,
                       itemBuilder: (_, i) {
                         final id = i == 0 ? '' : filtered[i - 1];
-                        final label = i == 0 ? 'Tümü' : id;
+                        final label = i == 0 ? AppL10n.tr('all') : id;
                         final sel = id == selected;
                         final shouldAutoFocus = !showPad && (sel || (selected.isEmpty && i == 0));
                         return StatefulBuilder(builder: (itemCtx, setItem) {
@@ -804,7 +810,7 @@ Future<void> _showCategoryManagerDialog(BuildContext context, AppState s, String
     context: context,
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setLocal) => AlertDialog(
-        title: const Text('Kategorileri Yönet (Gizle / Göster)'),
+        title: Text(AppL10n.tr('cat_manage_title')),
         content: SizedBox(
           width: 420,
           height: 400,
@@ -815,7 +821,7 @@ Future<void> _showCategoryManagerDialog(BuildContext context, AppState s, String
                   await s.setHiddenCatsBulk([for (final c in allCats) '$prefix|$c'], false);
                   setLocal(() {});
                 },
-                child: const Text('Tümünü Aç'),
+                child: Text(AppL10n.tr('open_all')),
               ),
               const SizedBox(width: 8),
               OutlinedButton(
@@ -823,7 +829,7 @@ Future<void> _showCategoryManagerDialog(BuildContext context, AppState s, String
                   await s.setHiddenCatsBulk([for (final c in allCats) '$prefix|$c'], true);
                   setLocal(() {});
                 },
-                child: const Text('Tümünü Kapat'),
+                child: Text(AppL10n.tr('close_all')),
               ),
             ]),
             const SizedBox(height: 8),
@@ -849,7 +855,7 @@ Future<void> _showCategoryManagerDialog(BuildContext context, AppState s, String
             ),
           ]),
         ),
-        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Tamam'))],
+        actions: [FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('ok')))],
       ),
     ),
   );
@@ -880,13 +886,13 @@ class _ChannelsViewState extends State<ChannelsView> {
   int gen = 0, ver = -1, favVer = -1;
   Timer? deb;
 
-  static const _smartDefs = [
-    ('spor', 'Spor'),
-    ('sinema', 'Filmler'),
-    ('belgesel', 'Belgeseller'),
-    ('cocuk', 'Çocuk'),
-    ('haber', 'Haberler'),
-    ('muzik', 'Müzik'),
+  static List<(String, String)> get _smartDefs => [
+    ('spor', AppL10n.tr('smart_sport')),
+    ('sinema', AppL10n.tr('smart_movies')),
+    ('belgesel', AppL10n.tr('smart_docs')),
+    ('cocuk', AppL10n.tr('smart_kids')),
+    ('haber', AppL10n.tr('smart_news')),
+    ('muzik', AppL10n.tr('smart_music')),
   ];
 
   AppState get s => widget.state;
@@ -987,15 +993,15 @@ class _ChannelsViewState extends State<ChannelsView> {
   }
 
   String get _currentCategoryLabel {
-    if (smartGroup == 'fav' || widget.mode == ViewMode.favorites) return 'Favoriler';
-    if (smartGroup == 'all') return 'Tüm kanallar';
+    if (smartGroup == 'fav' || widget.mode == ViewMode.favorites) return AppL10n.tr('favorites');
+    if (smartGroup == 'all') return AppL10n.tr('all_channels');
     for (final d in _smartDefs) {
       if (smartGroup == d.$1) return d.$2;
     }
     if (customGroupId.isNotEmpty) {
-      return customGroups.where((x) => x.id == customGroupId).firstOrNull?.name ?? 'Özel Grup';
+      return customGroups.where((x) => x.id == customGroupId).firstOrNull?.name ?? AppL10n.tr('custom_group');
     }
-    return group.isEmpty ? 'Tüm kanallar' : group;
+    return group.isEmpty ? AppL10n.tr('all_channels') : group;
   }
 
   void _open(Channel c, int idx) {
@@ -1010,11 +1016,11 @@ class _ChannelsViewState extends State<ChannelsView> {
     final name = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yeni Özel Grup'),
-        content: TextField(controller: ctrl, autofocus: true, decoration: const InputDecoration(labelText: 'Grup adı')),
+        title: Text(AppL10n.tr('new_custom_group')),
+        content: TextField(controller: ctrl, autofocus: true, decoration: InputDecoration(labelText: AppL10n.tr('group_name'))),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Oluştur')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(AppL10n.tr('create'))),
         ],
       ),
     );
@@ -1043,18 +1049,18 @@ class _ChannelsViewState extends State<ChannelsView> {
           const Divider(height: 1),
           ListTile(
             leading: const Icon(Icons.edit_outlined, color: kCyan),
-            title: const Text('Kanalı yeniden adlandır'),
+            title: Text(AppL10n.tr('rename_channel')),
             onTap: () async {
               Navigator.pop(ctx);
               final ctrl = TextEditingController(text: c.displayName);
               final val = await showDialog<String>(
                 context: context,
                 builder: (dctx) => AlertDialog(
-                  title: const Text('Yeniden adlandır'),
+                  title: Text(AppL10n.tr('rename')),
                   content: TextField(controller: ctrl, autofocus: true),
                   actions: [
-                    TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('İptal')),
-                    FilledButton(onPressed: () => Navigator.pop(dctx, ctrl.text.trim()), child: const Text('Kaydet')),
+                    TextButton(onPressed: () => Navigator.pop(dctx), child: Text(AppL10n.tr('cancel'))),
+                    FilledButton(onPressed: () => Navigator.pop(dctx, ctrl.text.trim()), child: Text(AppL10n.tr('save'))),
                   ],
                 ),
               );
@@ -1067,7 +1073,7 @@ class _ChannelsViewState extends State<ChannelsView> {
           ),
           ListTile(
             leading: const Icon(Icons.visibility_off_outlined, color: kLive),
-            title: const Text('Bu kanalı gizle'),
+            title: Text(AppL10n.tr('hide_channel')),
             onTap: () async {
               Navigator.pop(ctx);
               await Db.setChannelOverride(s.profile.id, c.url, hidden: true);
@@ -1076,8 +1082,8 @@ class _ChannelsViewState extends State<ChannelsView> {
           ),
           ListTile(
             leading: const Icon(Icons.event_note_rounded, color: kCyan),
-            title: const Text('EPG Kanalı Eşleştir (Manuel)'),
-            subtitle: Text(c.epgId.isEmpty ? 'Eşleştirilmemiş' : 'Mevcut: ${c.epgId}'),
+            title: Text(AppL10n.tr('map_epg_manual')),
+            subtitle: Text(c.epgId.isEmpty ? AppL10n.tr('unmapped') : AppL10n.tr('current_val', {'v': c.epgId})),
             onTap: () async {
               Navigator.pop(ctx);
               final srcId = s.active?.id;
@@ -1085,7 +1091,7 @@ class _ChannelsViewState extends State<ChannelsView> {
               final ids = await Db.epgChannelIds(srcId);
               if (!mounted) return;
               if (ids.isEmpty) {
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bu kaynak için yüklü EPG programı yok.')));
+                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('no_epg_for_src'))));
                 return;
               }
               final ctrl = TextEditingController();
@@ -1094,14 +1100,14 @@ class _ChannelsViewState extends State<ChannelsView> {
                 context: context,
                 builder: (dctx) => StatefulBuilder(
                   builder: (dctx, setLocal) => AlertDialog(
-                    title: const Text('EPG Kanalı Seç'),
+                    title: Text(AppL10n.tr('select_epg_chan')),
                     content: SizedBox(
                       width: 380,
                       height: 360,
                       child: Column(children: [
                         TextField(
                           controller: ctrl,
-                          decoration: const InputDecoration(prefixIcon: Icon(Icons.search), hintText: 'EPG kanalı ara…'),
+                          decoration: InputDecoration(prefixIcon: const Icon(Icons.search), hintText: AppL10n.tr('search_epg_hint')),
                           onChanged: (v) async {
                             final r = await Db.epgChannelIds(srcId, q: v);
                             if (dctx.mounted) setLocal(() => filtered = r);
@@ -1120,7 +1126,7 @@ class _ChannelsViewState extends State<ChannelsView> {
                         ),
                       ]),
                     ),
-                    actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: const Text('İptal'))],
+                    actions: [TextButton(onPressed: () => Navigator.pop(dctx), child: Text(AppL10n.tr('cancel')))],
                   ),
                 ),
               );
@@ -1129,14 +1135,14 @@ class _ChannelsViewState extends State<ChannelsView> {
                 await Db.setChannelEpgId(srcId, c.url, picked);
                 s.bumpData();
                 if (mounted) {
-                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('EPG eşleştirildi: $picked')));
+                  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('epg_mapped', {'id': picked}))));
                 }
               }
             },
           ),
           ListTile(
             leading: const Icon(Icons.fiber_manual_record, color: kLive),
-            title: const Text('Canlı yayını kaydet'),
+            title: Text(AppL10n.tr('rec_live_stream')),
             onTap: () {
               Navigator.pop(ctx);
               s.media.startRecording(
@@ -1145,14 +1151,14 @@ class _ChannelsViewState extends State<ChannelsView> {
                 title: c.nowTitle.isNotEmpty ? '${c.displayName} - ${c.nowTitle}' : c.displayName,
                 userAgent: s.active?.effectiveUa ?? kUa,
               );
-              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kayıt başladı: ${c.displayName}')));
+              ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('rec_started', {'name': c.displayName}))));
             },
           ),
           if (myGroups.isNotEmpty) ...[
             const Divider(),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              child: Text('ÖZEL GRUPLARIM', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Text(AppL10n.tr('my_custom_groups'), style: const TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
             ),
             for (final g in myGroups)
               CheckboxListTile(
@@ -1178,7 +1184,7 @@ class _ChannelsViewState extends State<ChannelsView> {
     final prog =
         c.nowStop > c.nowStart ? ((now - c.nowStart) / (c.nowStop - c.nowStart)).clamp(0.0, 1.0).toDouble() : 0.0;
     final small = Theme.of(context).textTheme.bodySmall;
-    if (c.nowTitle.isEmpty) return Text('Şu an program bilgisi yok', style: small);
+    if (c.nowTitle.isEmpty) return Text(AppL10n.tr('no_prog_now'), style: small);
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Text('${hm(c.nowStart)}  ${c.nowTitle}', maxLines: 1, overflow: TextOverflow.ellipsis),
       const SizedBox(height: 4),
@@ -1186,7 +1192,7 @@ class _ChannelsViewState extends State<ChannelsView> {
       if (c.nextTitle.isNotEmpty)
         Padding(
           padding: const EdgeInsets.only(top: 4),
-          child: Text('Sonra: ${c.nextTitle}', style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
+          child: Text(AppL10n.tr('next_prog', {'title': c.nextTitle}), style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
         ),
     ]);
   }
@@ -1260,7 +1266,7 @@ class _ChannelsViewState extends State<ChannelsView> {
           child: Row(children: [
             Expanded(
               child: TextField(
-                decoration: searchDecoration('Tüm kanallarda ara…'),
+                decoration: searchDecoration(AppL10n.tr('search_all_chans')),
                 onChanged: (v) {
                   deb?.cancel();
                   deb = Timer(const Duration(milliseconds: 250), () {
@@ -1272,7 +1278,7 @@ class _ChannelsViewState extends State<ChannelsView> {
               ),
             ),
             IconButton(
-              tooltip: 'Kategorileri Gizle / Göster',
+              tooltip: AppL10n.tr('cat_toggle_title'),
               icon: const Icon(Icons.visibility_off_outlined, size: 20, color: kTextMuted),
               onPressed: allNames.isEmpty ? null : () => _showCategoryManagerDialog(context, s, 'live', allNames),
             ),
@@ -1286,7 +1292,7 @@ class _ChannelsViewState extends State<ChannelsView> {
               _catRow(
                 icon: Icons.sensors_rounded,
                 iconColor: Theme.of(context).colorScheme.primary,
-                label: 'Başlangıç',
+                label: AppL10n.tr('home_cards'),
                 selected: _showStartCards,
                 onTap: () async {
                   setState(() {
@@ -1303,14 +1309,14 @@ class _ChannelsViewState extends State<ChannelsView> {
                 _catRow(
                   icon: Icons.calendar_view_day_rounded,
                   iconColor: kTextSoft,
-                  label: 'TV rehberi',
+                  label: AppL10n.tr('guide'),
                   selected: false,
                   onTap: () => widget.onNavigateTab!(3),
                 ),
                 _catRow(
                   icon: Icons.search_rounded,
                   iconColor: kTextSoft,
-                  label: 'Kanal ara',
+                  label: AppL10n.tr('search_channel'),
                   selected: false,
                   onTap: () => widget.onNavigateTab!(1),
                 ),
@@ -1318,7 +1324,7 @@ class _ChannelsViewState extends State<ChannelsView> {
               _catRow(
                 icon: Icons.grid_view_rounded,
                 iconColor: kGold,
-                label: 'Çoklu görünüm',
+                label: AppL10n.tr('multiview'),
                 selected: false,
                 onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
               ),
@@ -1326,7 +1332,7 @@ class _ChannelsViewState extends State<ChannelsView> {
             _catRow(
               icon: Icons.star_rounded,
               iconColor: kGold,
-              label: 'Favoriler',
+              label: AppL10n.tr('favorites'),
               count: smartCounts['fav'] ?? 0,
               selected: !_showStartCards && smartGroup == 'fav',
               onTap: () {
@@ -1342,7 +1348,7 @@ class _ChannelsViewState extends State<ChannelsView> {
               _catRow(
                 icon: Icons.add_rounded,
                 iconColor: kTextSoft,
-                label: 'Yeni kanal listesi',
+                label: AppL10n.tr('new_chan_list'),
                 selected: false,
                 onTap: _createCustomGroup,
               ),
@@ -1364,7 +1370,7 @@ class _ChannelsViewState extends State<ChannelsView> {
               ),
             const SizedBox(height: 6),
             _catRow(
-              label: 'Tüm kanallar',
+              label: AppL10n.tr('all_channels'),
               count: smartCounts['all'] ?? 0,
               selected: !_showStartCards && smartGroup == 'all',
               onTap: () {
@@ -1465,7 +1471,7 @@ class _ChannelsViewState extends State<ChannelsView> {
                         TagPill(c.qualityTag, color: accent.withValues(alpha: 0.18), textColor: accent),
                       ] else if (c.variants.length > 1) ...[
                         const SizedBox(width: 6),
-                        TagPill('${c.variants.length} kaynak', color: accent.withValues(alpha: 0.18), textColor: accent),
+                        TagPill(AppL10n.tr('sources_count', {'n': '${c.variants.length}'}), color: accent.withValues(alpha: 0.18), textColor: accent),
                       ],
                     ]),
                     const SizedBox(height: 3),
@@ -1508,7 +1514,7 @@ class _ChannelsViewState extends State<ChannelsView> {
       padding: const EdgeInsets.fromLTRB(20, 40, 20, 20),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          const LiveBadge(text: 'LIVE'),
+          const LiveBadge(),
           const SizedBox(width: 10),
           Expanded(
             child: Text(c.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kTextSoft, fontSize: 13, fontWeight: FontWeight.w600)),
@@ -1523,17 +1529,17 @@ class _ChannelsViewState extends State<ChannelsView> {
           LinearProgressIndicator(value: prog, minHeight: 4, color: accent, borderRadius: BorderRadius.circular(2)),
           if (c.nextTitle.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text('Sonra: ${c.nextTitle}', style: const TextStyle(color: kTextMuted, fontSize: 12.5)),
+            Text(AppL10n.tr('next_prog', {'title': c.nextTitle}), style: const TextStyle(color: kTextMuted, fontSize: 12.5)),
           ],
         ] else
-          const Text('Bu kanal için yayın akışı yok.', style: TextStyle(color: kTextMuted, fontSize: 13.5)),
+          Text(AppL10n.tr('no_epg_for_chan'), style: const TextStyle(color: kTextMuted, fontSize: 13.5)),
       ]),
     );
   }
 
   @override
   Widget build(BuildContext context) {
-    if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
+    if (s.sources.isEmpty) return Center(child: Text(AppL10n.tr('add_playlist_hint')));
     final w = MediaQuery.of(context).size.width;
     final wide = w >= 760 && widget.mode == ViewMode.live;
     final showRightInfo = w >= 920 && widget.mode == ViewMode.live;
@@ -1571,7 +1577,7 @@ class _ChannelsViewState extends State<ChannelsView> {
                 Icon(Icons.search_rounded, size: 15, color: focused ? const Color(0xFF0A0F1D) : Colors.white),
                 const SizedBox(width: 6),
                 Text(
-                  'Kanal Ara',
+                  AppL10n.tr('search_channel'),
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w700,
@@ -1586,7 +1592,7 @@ class _ChannelsViewState extends State<ChannelsView> {
       if (widget.mode == ViewMode.live) ...[
         const SizedBox(width: 6),
         IconButton(
-          tooltip: 'Çoklu izleme',
+          tooltip: AppL10n.tr('multiview'),
           icon: Icon(Icons.view_quilt_rounded, color: accent, size: 20),
           onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
         ),
@@ -1605,7 +1611,7 @@ class _ChannelsViewState extends State<ChannelsView> {
           if (!wide && widget.mode == ViewMode.live)
             IconButton(
               icon: const Icon(Icons.arrow_back_rounded),
-              tooltip: 'Kategorilere dön',
+              tooltip: AppL10n.tr('back_to_cats'),
               onPressed: () => setState(() {
                 _mobileShowChannels = false;
                 query = '';
@@ -1626,7 +1632,7 @@ class _ChannelsViewState extends State<ChannelsView> {
       ),
       Expanded(
         child: items.isEmpty && !busy
-            ? const Center(child: Text('Bu kategoride kanal yok.'))
+            ? Center(child: Text(AppL10n.tr('no_chans_in_cat')))
             : ListView.builder(
                 controller: scroll,
                 addAutomaticKeepAlives: false,
@@ -1697,9 +1703,9 @@ class _ChannelsViewState extends State<ChannelsView> {
   Future<void> _showChannelSearchDialog() async {
     final res = await showTvSearchDialog(
       context,
-      title: 'Kanal Ara',
+      title: AppL10n.tr('search_channel'),
       initialQuery: query,
-      hint: 'Kanal adı yazın…',
+      hint: AppL10n.tr('type_chan_name'),
     );
     if (res != null && mounted) {
       _showStartCards = false;
@@ -1810,7 +1816,7 @@ class _ChannelsViewState extends State<ChannelsView> {
                                             child: Container(
                                               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                               decoration: BoxDecoration(color: kLive, borderRadius: BorderRadius.circular(5)),
-                                              child: const Text('CANLI', style: TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
+                                              child: Text(AppL10n.tr('live_badge'), style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white)),
                                             ),
                                           ),
                                           if (c.qualityTag.isNotEmpty)
@@ -1889,7 +1895,7 @@ class _ProgrammesScreenState extends State<ProgrammesScreen> {
       body: l == null
           ? const Center(child: CircularProgressIndicator(color: kCyan))
           : l.isEmpty
-              ? const Center(child: Text('Bu kanal için program bilgisi yok.'))
+              ? Center(child: Text(AppL10n.tr('no_prog_now')))
               : ListView.builder(
                   itemCount: l.length,
                   itemBuilder: (context, i) {
@@ -1913,18 +1919,18 @@ class _ProgrammesScreenState extends State<ProgrammesScreen> {
                             : isFuture
                                 ? IconButton(
                                     icon: const Icon(Icons.notifications_none_rounded, color: kGold),
-                                    tooltip: 'Hatırlatıcı ekle',
+                                    tooltip: AppL10n.tr('add_reminder'),
                                     onPressed: () async {
                                       await Db.addReminder(widget.state.profile.id, widget.channel.displayName, widget.channel.url, p);
                                       if (context.mounted) {
-                                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Hatırlatıcı eklendi: ${p.title}')));
+                                        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('reminder_added', {'title': p.title}))));
                                       }
                                     },
                                   )
                                 : isPast && widget.channel.streamId.isNotEmpty
                                     ? IconButton(
                                         icon: const Icon(Icons.history_rounded, color: kTextSoft),
-                                        tooltip: 'Catch-up izle',
+                                        tooltip: AppL10n.tr('watch_catchup'),
                                         onPressed: () {
                                           final src = widget.state.active;
                                           if (src == null) return;
@@ -2139,36 +2145,36 @@ class _VodViewState extends State<VodView> {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Gelişmiş Keşfet Filtreleri'),
+          title: Text(AppL10n.tr('adv_filters')),
           content: SizedBox(
             width: 460,
             child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Yıl', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(AppL10n.tr('year_lbl'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final yr in ['', '2026', '2025', '2024', '2023', '2022', '2021', '2020'])
                   ChoiceChip(
-                    label: Text(yr.isEmpty ? 'Tümü' : yr),
+                    label: Text(yr.isEmpty ? AppL10n.tr('all') : yr),
                     selected: y == yr,
                     onSelected: (_) => setLocal(() => y = yr),
                   ),
               ]),
               const SizedBox(height: 14),
-              const Text('Minimum Puan (IMDb)', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(AppL10n.tr('min_rating_lbl'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
                 for (final rt in [0.0, 6.0, 7.0, 8.0])
                   ChoiceChip(
-                    label: Text(rt == 0 ? 'Tümü' : '★ ${rt.toInt()}+'),
+                    label: Text(rt == 0 ? AppL10n.tr('all') : '★ ${rt.toInt()}+'),
                     selected: minR == rt,
                     onSelected: (_) => setLocal(() => minR = rt),
                   ),
               ]),
               const SizedBox(height: 14),
-              const Text('Dil / Ülke / Kalite Etiketi', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
+              Text(AppL10n.tr('tag_lbl'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
               const SizedBox(height: 6),
               Wrap(spacing: 8, runSpacing: 8, children: [
-                for (final tg in [('', 'Tümü'), ('TR', 'TR / Dublaj'), ('EN', 'İngilizce'), ('4K', '4K UHD')])
+                for (final tg in [('', AppL10n.tr('all')), ('TR', 'TR'), ('EN', AppL10n.tr('lang_en')), ('4K', '4K UHD')])
                   ChoiceChip(
                     label: Text(tg.$2),
                     selected: tag == tg.$1,
@@ -2185,9 +2191,9 @@ class _VodViewState extends State<VodView> {
                 minR = 0;
                 Navigator.pop(ctx, true);
               },
-              child: const Text('Temizle'),
+              child: Text(AppL10n.tr('clear_btn')),
             ),
-            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Uygula')),
+            FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text(AppL10n.tr('apply'))),
           ],
         ),
       ),
@@ -2225,7 +2231,7 @@ class _VodViewState extends State<VodView> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 2),
-        content: Text(it.watch ? 'Listeme / Favorilere eklendi: ${it.name}' : 'Listeden çıkarıldı: ${it.name}'),
+        content: Text(AppL10n.tr(it.watch ? 'fav_added' : 'fav_removed', {'name': it.name})),
       ),
     );
   }
@@ -2236,7 +2242,7 @@ class _VodViewState extends State<VodView> {
     final qTag = extractQualityTag(it.name);
     final is4k = qTag == '4K';
     final yearMatch = RegExp(r'\b(19\d{2}|20\d{2})\b').firstMatch(it.name);
-    final yearStr = yearMatch?.group(1) ?? (it.kind == 'series' ? 'Dizi' : 'Film');
+    final yearStr = yearMatch?.group(1) ?? AppL10n.tr(it.kind == 'series' ? 'series_singular' : 'movie_singular');
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
         borderRadius: BorderRadius.circular(14),
@@ -2287,7 +2293,7 @@ class _VodViewState extends State<VodView> {
                         padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                         decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(5)),
                         child: Text(
-                          it.kind == 'series' ? 'DİZİ' : 'FİLM',
+                          AppL10n.tr(it.kind == 'series' ? 'series_badge' : 'movie_badge'),
                           style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: Colors.white, letterSpacing: 0.4),
                         ),
                       ),
@@ -2352,9 +2358,9 @@ class _VodViewState extends State<VodView> {
   Future<void> _showSearchDialog() async {
     final res = await showTvSearchDialog(
       context,
-      title: widget.kind == 'series' ? 'Dizi Ara' : 'Film Ara',
+      title: AppL10n.tr(widget.kind == 'series' ? 'search_series' : 'search_movie'),
       initialQuery: query,
-      hint: widget.kind == 'series' ? 'Dizi adı yazın…' : 'Film adı yazın…',
+      hint: AppL10n.tr(widget.kind == 'series' ? 'type_series_name' : 'type_movie_name'),
     );
     if (res != null && mounted) {
       query = res.trim();
@@ -2437,7 +2443,7 @@ class _VodViewState extends State<VodView> {
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
           decoration: BoxDecoration(color: const Color(0xFFFACC15), borderRadius: BorderRadius.circular(5)),
           child: Text(
-            isSeries ? 'DİZİ' : 'FİLM',
+            AppL10n.tr(isSeries ? 'series_badge' : 'movie_badge'),
             style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w900, color: Colors.black, letterSpacing: 0.6),
           ),
         ),
@@ -2486,7 +2492,7 @@ class _VodViewState extends State<VodView> {
             ),
             onPressed: () => _open(hero),
             icon: const Icon(Icons.info_outline_rounded, size: 17),
-            label: const Text('Detaylar', style: TextStyle(fontWeight: FontWeight.w700)),
+            label: Text(AppL10n.tr('details'), style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
           FilledButton.icon(
             style: FilledButton.styleFrom(
@@ -2497,7 +2503,7 @@ class _VodViewState extends State<VodView> {
             ),
             onPressed: () => _toggleQuickWatch(hero),
             icon: Icon(hero.watch ? Icons.check_rounded : Icons.add_rounded, size: 18),
-            label: Text(hero.watch ? 'Listemde' : 'Listem', style: const TextStyle(fontWeight: FontWeight.w700)),
+            label: Text(AppL10n.tr(hero.watch ? 'in_watchlist' : 'watchlist'), style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ]),
         const SizedBox(height: 12),
@@ -2506,8 +2512,8 @@ class _VodViewState extends State<VodView> {
           child: Row(children: [
             _filterTile(
               icon: Icons.apps_rounded,
-              value: _totalCount > 0 ? '$_totalCount' : 'Tümü',
-              label: widget.kind == 'series' ? 'Tüm Diziler' : 'Tüm Filmler',
+              value: _totalCount > 0 ? '$_totalCount' : AppL10n.tr('all'),
+              label: AppL10n.tr(widget.kind == 'series' ? 'all_series' : 'all_movies'),
               selected: cat.isEmpty && sort == 'default' && query.isEmpty && !_hasAdvFilter && _rowMode,
               onTap: () {
                 cat = '';
@@ -2523,10 +2529,10 @@ class _VodViewState extends State<VodView> {
             const SizedBox(width: 8),
             _filterTile(
               icon: Icons.tune_rounded,
-              value: _hasAdvFilter ? 'Aktif' : 'Filtre',
+              value: AppL10n.tr(_hasAdvFilter ? 'filter_active' : 'filter_btn'),
               label: _hasAdvFilter
                   ? [if (_filterYear.isNotEmpty) _filterYear, if (_filterMinRating > 0) '★${_filterMinRating.toInt()}+', if (_filterTag.isNotEmpty) _filterTag].join(' · ')
-                  : 'Yıl / Puan / Dil',
+                  : AppL10n.tr('filter_sub'),
               selected: _hasAdvFilter,
               onTap: _showAdvancedFilterDialog,
             ),
@@ -2534,12 +2540,12 @@ class _VodViewState extends State<VodView> {
             _filterTile(
               icon: Icons.grid_view_rounded,
               value: '${visibleCats.length}',
-              label: cat.isEmpty ? 'Kategoriler' : cat,
+              label: cat.isEmpty ? AppL10n.tr('categories') : cat,
               selected: cat.isNotEmpty,
               onTap: () async {
                 final picked = await _showCategoryPickerDialog(
                   context,
-                  title: widget.kind == 'series' ? 'Dizi Kategorileri' : 'Film Kategorileri',
+                  title: AppL10n.tr(widget.kind == 'series' ? 'series_cats' : 'movie_cats'),
                   cats: visibleCats,
                   selected: cat,
                   onManageHidden: cats.isEmpty ? null : () => _showCategoryManagerDialog(context, s, catPrefix, cats),
@@ -2553,8 +2559,8 @@ class _VodViewState extends State<VodView> {
             const SizedBox(width: 8),
             _filterTile(
               icon: Icons.star_rounded,
-              value: 'Puan',
-              label: 'En Yüksek',
+              value: AppL10n.tr('sort_rating'),
+              label: AppL10n.tr('sort_top'),
               selected: sort == 'rating',
               onTap: () {
                 sort = sort == 'rating' ? 'default' : 'rating';
@@ -2564,8 +2570,8 @@ class _VodViewState extends State<VodView> {
             const SizedBox(width: 8),
             _filterTile(
               icon: Icons.sort_by_alpha_rounded,
-              value: 'A-Z',
-              label: 'Sırala',
+              value: AppL10n.tr('sort_az'),
+              label: AppL10n.tr('sort_lbl'),
               selected: sort == 'az',
               onTap: () {
                 sort = sort == 'az' ? 'default' : 'az';
@@ -2575,8 +2581,8 @@ class _VodViewState extends State<VodView> {
             const SizedBox(width: 8),
             _filterTile(
               icon: _rowMode ? Icons.view_carousel_rounded : Icons.apps_outlined,
-              value: _rowMode ? 'Sinema' : 'Izgara',
-              label: 'Görünüm',
+              value: AppL10n.tr(_rowMode ? 'view_cinema' : 'view_grid'),
+              label: AppL10n.tr('view_lbl'),
               selected: !_rowMode,
               onTap: () {
                 _rowMode = !_rowMode;
@@ -2586,8 +2592,8 @@ class _VodViewState extends State<VodView> {
             const SizedBox(width: 8),
             _filterTile(
               icon: Icons.search_rounded,
-              value: query.isEmpty ? 'Ara' : query,
-              label: widget.kind == 'series' ? 'Dizi Ara' : 'Film Ara',
+              value: query.isEmpty ? AppL10n.tr('search') : query,
+              label: AppL10n.tr(widget.kind == 'series' ? 'search_series' : 'search_movie'),
               selected: query.isNotEmpty,
               onTap: _showSearchDialog,
             ),
@@ -2669,9 +2675,7 @@ class _VodViewState extends State<VodView> {
                   ? Center(
                       child: Padding(
                         padding: const EdgeInsets.all(24),
-                        child: Text(widget.watchOnly
-                            ? 'İzleme listeniz boş. Bir filmde OK tuşuna uzun basarak ekleyebilirsiniz.'
-                            : 'Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
+                        child: Text(AppL10n.tr(widget.watchOnly ? 'empty_watchlist' : 'empty_vod')),
                       ),
                     )
                   : LayoutBuilder(builder: (_, c) {
@@ -2699,10 +2703,10 @@ class _VodViewState extends State<VodView> {
       return const Center(child: CircularProgressIndicator());
     }
     if (_recentItems.isEmpty && _catRows.isEmpty) {
-      return const Center(
+      return Center(
         child: Padding(
-          padding: EdgeInsets.all(24),
-          child: Text('Bu bölümde içerik yok. Film ve diziler Xtream / Jellyfin / MAC kaynaklarından gelir.'),
+          padding: const EdgeInsets.all(24),
+          child: Text(AppL10n.tr('empty_vod')),
         ),
       );
     }
@@ -2711,7 +2715,7 @@ class _VodViewState extends State<VodView> {
       children: [
         if (_recentItems.isNotEmpty)
           _posterRowSection(
-            title: 'Yeni Eklenenler',
+            title: AppL10n.tr('recently_added'),
             list: _recentItems,
             accent: accent,
             onSeeAll: () {
@@ -2757,7 +2761,7 @@ class _VodViewState extends State<VodView> {
               onPressed: onSeeAll,
               icon: const Icon(Icons.chevron_right_rounded, size: 18),
               iconAlignment: IconAlignment.end,
-              label: Text('Tümünü göster', style: TextStyle(fontSize: 12.5, color: accent, fontWeight: FontWeight.w600)),
+              label: Text(AppL10n.tr('show_all'), style: TextStyle(fontSize: 12.5, color: accent, fontWeight: FontWeight.w600)),
             ),
           ]),
           const SizedBox(height: 6),
@@ -2945,7 +2949,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     final ok = await launchUrl(uri, mode: LaunchMode.externalApplication);
     if (!ok && mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Fragman bağlantısı açılamadı.')),
+        SnackBar(content: Text(AppL10n.tr('trailer_err'))),
       );
     }
   }
@@ -3011,7 +3015,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         userAgent: src.effectiveUa,
       ),
     );
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İndirme başladı: ${it.name}')));
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('dl_started', {'name': it.name}))));
   }
 
   @override
@@ -3062,7 +3066,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             autofocus: true,
             onPressed: _play,
             icon: const Icon(Icons.play_arrow_rounded),
-            label: const Text('Şimdi İzle'),
+            label: Text(AppL10n.tr('watch_now')),
             style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
           ),
           OutlinedButton.icon(
@@ -3072,8 +3076,8 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                 : Icon(_trailerOpen ? Icons.stop_circle_outlined : Icons.ondemand_video_rounded,
                     color: _trailerOpen ? kLive : (hasDirectTrailer ? kGold : kCyan)),
             label: Text(_trailerOpen
-                ? 'Fragmanı Kapat'
-                : (_trailerBusy ? 'Fragman Yükleniyor…' : 'Fragman İzle (Uygulama İçi)')),
+                ? AppL10n.tr('trailer_close')
+                : (_trailerBusy ? AppL10n.tr('trailer_loading') : AppL10n.tr('trailer_inapp'))),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
           ),
           OutlinedButton.icon(
@@ -3082,7 +3086,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               s.toggleWatch(it.key);
             },
             icon: Icon(it.watch ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: it.watch ? kLive : kCyan),
-            label: Text(it.watch ? 'Listemde' : 'Listeme Ekle'),
+            label: Text(AppL10n.tr(it.watch ? 'in_watchlist' : 'add_watchlist')),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
           ),
           OutlinedButton.icon(
@@ -3094,7 +3098,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               s.watchedKeys.contains(it.key) ? Icons.check_circle_rounded : Icons.check_circle_outline_rounded,
               color: s.watchedKeys.contains(it.key) ? kOk : kTextSoft,
             ),
-            label: Text(s.watchedKeys.contains(it.key) ? 'İzlendi ✓' : 'İzlendi İşaretle'),
+            label: Text(AppL10n.tr(s.watchedKeys.contains(it.key) ? 'watched_done' : 'mark_watched')),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
           ),
           OutlinedButton.icon(
@@ -3104,13 +3108,13 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
               await launchUrl(Uri.parse(movieUrl(src, it)), mode: LaunchMode.externalApplication);
             },
             icon: const Icon(Icons.open_in_new_rounded, color: kCyan),
-            label: const Text('Harici Oynatıcı'),
+            label: Text(AppL10n.tr('ext_player')),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
           ),
           OutlinedButton.icon(
             onPressed: _download,
             icon: const Icon(Icons.download_rounded, color: kGold),
-            label: const Text('İndir'),
+            label: Text(AppL10n.tr('download')),
             style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14)),
           ),
         ]),
@@ -3133,7 +3137,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                   child: Row(children: [
                     const Icon(Icons.ondemand_video_rounded, size: 16, color: kGold),
                     const SizedBox(width: 8),
-                    const Expanded(child: Text('Yerleşik Fragman Oynatıcı', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
+                    Expanded(child: Text(AppL10n.tr('embedded_trailer'), style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600))),
                     TextButton.icon(
                       onPressed: _openYoutubeExternal,
                       icon: const Icon(Icons.open_in_new_rounded, size: 15),
@@ -3142,7 +3146,7 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
                     TextButton.icon(
                       onPressed: _stopTrailer,
                       icon: const Icon(Icons.close_rounded, size: 16, color: kLive),
-                      label: const Text('Kapat', style: TextStyle(color: kLive)),
+                      label: Text(AppL10n.tr('close'), style: const TextStyle(color: kLive)),
                     ),
                   ]),
                 ),
@@ -3152,31 +3156,31 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
           const SizedBox(height: 18),
         ],
         if (_loading)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: 10),
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 10),
             child: Row(children: [
-              SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: kCyan)),
-              SizedBox(width: 10),
-              Text('Film bilgileri ve fragman kontrol ediliyor…', style: TextStyle(color: kTextMuted, fontSize: 13)),
+              const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: kCyan)),
+              const SizedBox(width: 10),
+              Text(AppL10n.tr('checking_movie_info'), style: const TextStyle(color: kTextMuted, fontSize: 13)),
             ]),
           )
         else ...[
           if (d?.overview.isNotEmpty == true) ...[
-            const Text('ÖZET', style: TextStyle(color: kCyan, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
+            Text(AppL10n.tr('plot_summary'), style: const TextStyle(color: kCyan, fontSize: 11.5, fontWeight: FontWeight.w700, letterSpacing: 1)),
             const SizedBox(height: 6),
             Text(d!.overview, style: const TextStyle(color: kTextSoft, fontSize: 14, height: 1.55)),
           ] else
-            const Text(
-              'Bu film için sunucudan özet açıklaması gelmedi. İsterseniz yukarıdan YouTube fragmanına bakabilir veya doğrudan izleyebilirsiniz.',
-              style: TextStyle(color: kTextMuted, fontSize: 13, height: 1.45),
+            Text(
+              AppL10n.tr('epg_no_desc'),
+              style: const TextStyle(color: kTextMuted, fontSize: 13, height: 1.45),
             ),
           if (d?.director.isNotEmpty == true) ...[
             const SizedBox(height: 16),
-            Text('Yönetmen: ${d!.director}', style: const TextStyle(color: kText, fontSize: 13.5, fontWeight: FontWeight.w600)),
+            Text(AppL10n.tr('director_lbl', {'name': d!.director}), style: const TextStyle(color: kText, fontSize: 13.5, fontWeight: FontWeight.w600)),
           ],
           if (d?.cast.isNotEmpty == true) ...[
             const SizedBox(height: 8),
-            Text('Oyuncular: ${d!.cast}', style: const TextStyle(color: kTextSoft, fontSize: 13, height: 1.45)),
+            Text(d!.cast, style: const TextStyle(color: kTextSoft, fontSize: 13, height: 1.45)),
           ],
         ],
       ],
@@ -3313,7 +3317,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
         title: Text(it.name, maxLines: 1, overflow: TextOverflow.ellipsis),
         actions: [
           IconButton(
-            tooltip: it.watch ? 'Listemden çıkar' : 'Listeme ekle',
+            tooltip: AppL10n.tr(it.watch ? 'remove_watchlist' : 'add_watchlist'),
             icon: Icon(it.watch ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: it.watch ? kLive : Colors.white),
             onPressed: () {
               setState(() => it.watch = !it.watch);
@@ -3352,7 +3356,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator(color: accent));
               final data = snap.data ?? {};
-              if (snap.hasError || data.isEmpty) return const Center(child: Text('Bölümler alınamadı.'));
+              if (snap.hasError || data.isEmpty) return Center(child: Text(AppL10n.tr('episodes_load_err')));
               final seasons = data.keys.toList()..sort();
               final activeSeason = (_selectedSeason != null && data.containsKey(_selectedSeason)) ? _selectedSeason! : seasons.first;
               final eps = data[activeSeason] ?? const <Episode>[];
@@ -3385,7 +3389,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                           child: Row(children: [
                             Expanded(
                               child: Text(
-                                'Sezon $sn',
+                                AppL10n.tr('season_lbl', {'n': '$sn'}),
                                 style: TextStyle(
                                   fontSize: 14.5,
                                   fontWeight: FontWeight.w800,
@@ -3394,7 +3398,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                               ),
                             ),
                             Text(
-                              '$count bölüm',
+                              AppL10n.tr('episodes_count', {'n': '$count'}),
                               style: TextStyle(fontSize: 11.5, color: sel ? const Color(0xFF334155) : kTextMuted),
                             ),
                           ]),
@@ -3498,7 +3502,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                 ),
                                 IconButton(
                                   icon: const Icon(Icons.download_outlined, color: kGold, size: 20),
-                                  tooltip: 'Bölümü indir',
+                                  tooltip: AppL10n.tr('download_episode'),
                                   onPressed: () {
                                     widget.state.media.startDownload(PlayItem(
                                       title: '${it.name} S${activeSeason.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
@@ -3508,7 +3512,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                       poster: it.poster,
                                       userAgent: ua,
                                     ));
-                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('İndiriliyor: ${e.title}')));
+                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('downloading_item', {'name': e.title}))));
                                   },
                                 ),
                               ]),
@@ -3528,7 +3532,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                       Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: ChoiceChip(
-                          label: Text('Sezon $sn'),
+                          label: Text(AppL10n.tr('season_lbl', {'n': '$sn'})),
                           selected: sn == activeSeason,
                           onSelected: (_) => setState(() => _selectedSeason = sn),
                         ),
@@ -3553,7 +3557,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
                         ),
                         onPressed: eps.isEmpty ? null : () => _playEpisode(context, data, activeSeason, 0),
                         icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text('S$activeSeason · B1 İzle', style: const TextStyle(fontWeight: FontWeight.w800)),
+                        label: Text(AppL10n.tr('watch_s_e1', {'s': '$activeSeason'}), style: const TextStyle(fontWeight: FontWeight.w800)),
                       ),
                     ),
                     Expanded(child: FocusTraversalGroup(child: seasonList)),
@@ -3580,12 +3584,12 @@ class LibraryView extends StatefulWidget {
 
 class _LibraryViewState extends State<LibraryView> {
   int _tab = 0;
-  static const _tabs = [
-    (Icons.play_circle_outline_rounded, 'Devam Et'),
-    (Icons.bookmark_outline_rounded, 'İzleme Listesi'),
-    (Icons.favorite_outline_rounded, 'Favori Kanallar'),
-    (Icons.download_done_rounded, 'İndirilenler'),
-    (Icons.fiber_manual_record_outlined, 'Kayıtlarım (DVR)'),
+  static List<(IconData, String)> get _tabs => [
+    (Icons.play_circle_outline_rounded, AppL10n.tr('lib_continue')),
+    (Icons.bookmark_outline_rounded, AppL10n.tr('lib_watchlist')),
+    (Icons.favorite_outline_rounded, AppL10n.tr('lib_favorites')),
+    (Icons.download_done_rounded, AppL10n.tr('lib_downloads')),
+    (Icons.fiber_manual_record_outlined, AppL10n.tr('lib_recordings')),
   ];
 
   @override
@@ -3697,7 +3701,7 @@ class _ContinueListState extends State<_ContinueList> {
 
   @override
   Widget build(BuildContext context) {
-    if (list.isEmpty) return const Center(child: Text('Yarım bıraktığınız film ya da bölüm yok.'));
+    if (list.isEmpty) return Center(child: Text(AppL10n.tr('empty_continue')));
     return ListView(children: [
       for (final h in list)
         ListTile(
@@ -3761,7 +3765,7 @@ class _DownloadsTabState extends State<_DownloadsTab> {
   Widget build(BuildContext context) {
     final active = s.media.activeDownloads.values.toList();
     if (active.isEmpty && list.isEmpty) {
-      return const Center(child: Text('Henüz çevrimdışı indirme yok. Film veya bölüm sayfasından indirebilirsiniz.'));
+      return Center(child: Text(AppL10n.tr('empty_downloads')));
     }
     return ListView(padding: const EdgeInsets.all(12), children: [
       for (final a in active)
@@ -3843,7 +3847,7 @@ class _RecordingsTabState extends State<_RecordingsTab> {
   Widget build(BuildContext context) {
     final active = s.media.activeRecordings.values.toList();
     if (active.isEmpty && list.isEmpty) {
-      return const Center(child: Text('Henüz DVR kaydı yok. Oynatıcıdan veya TV Rehberinden kayıt başlatabilirsiniz.'));
+      return Center(child: Text(AppL10n.tr('empty_recordings')));
     }
     return ListView(padding: const EdgeInsets.all(12), children: [
       for (final a in active)
@@ -3855,7 +3859,7 @@ class _RecordingsTabState extends State<_RecordingsTab> {
             trailing: FilledButton(
               style: FilledButton.styleFrom(backgroundColor: kLive, foregroundColor: Colors.white),
               onPressed: () => s.media.stopRecording(a.id),
-              child: const Text('Durdur'),
+              child: Text(AppL10n.tr('stop')),
             ),
           ),
         ),

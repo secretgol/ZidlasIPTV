@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'db.dart';
 import 'epg.dart';
+import 'l10n.dart';
 import 'm3u.dart';
 import 'media_manager.dart';
 import 'models.dart';
@@ -53,7 +54,7 @@ class AppState extends ChangeNotifier {
   Set<String> hiddenHomeRows = {};
   Map<String, Map<String, String>> trackPrefs = {};
   Set<String> watchedKeys = {};
-  String appLang = 'tr'; // 'tr' | 'en' | 'de' | 'fr' | 'ar'
+  String appLang = 'en'; // 'en' | 'tr' | 'de' | 'es' | 'pt' | 'fr' | 'it' | 'nl' | 'ru' | 'ar'
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
   String playerEngine = 'exo'; // 'exo' (Android Media3/ExoPlayer) | 'mpv' (libmpv)
   String tmdbApiKey = '';
@@ -82,6 +83,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
+    appLang = _prefs.getString('app_lang') ?? 'en';
+    AppL10n.setCurrent(appLang);
     media.urlResolver = resolvePlayUrl;
     media.addListener(_onMediaChanged);
 
@@ -91,8 +94,9 @@ class AppState extends ChangeNotifier {
       sources = [];
     }
     final seededFreeTr = _prefs.getBool('seeded_free_tr') ?? false;
-    // Google Play Store sürümünde hazır kanal listesi eklenmez (%100 boş BYO oynatıcı)
-    if (!kIsPlayStore && !seededFreeTr && sources.isEmpty) {
+    // Play Store veya İngilizce/uluslararası açılışta hazır TR kanal listesi otomatik eklenmez;
+    // yalnızca Türkçe kurulumlarda ücretsiz TR kanalları otomatik yüklenir (diğer dillerde Ayarlar'dan eklenebilir).
+    if (!kIsPlayStore && !seededFreeTr && sources.isEmpty && appLang == 'tr') {
       const freeSrc = Source(
         id: kFreeTrSourceId,
         name: kFreeTrSourceName,
@@ -113,7 +117,7 @@ class AppState extends ChangeNotifier {
     } catch (_) {
       profiles = [];
     }
-    if (profiles.isEmpty) profiles = [const Profile(id: 'p1', name: 'Ana')];
+    if (profiles.isEmpty) profiles = [const Profile(id: 'p1', name: 'Main')];
     final pid = _prefs.getString('profile');
     profile = profiles.where((x) => x.id == pid).firstOrNull ?? profiles.first;
 
@@ -121,7 +125,7 @@ class AppState extends ChangeNotifier {
     mergeVodSources = _prefs.getBool('merge_vod_sources') ?? false;
     showSportsOverlay = _prefs.getBool('show_sports_overlay') ?? false;
     autoEpg = _prefs.getBool('auto_epg') ?? true;
-    epgRegion = _prefs.getString('epg_region') ?? 'tr';
+    epgRegion = _prefs.getString('epg_region') ?? (appLang == 'tr' ? 'tr' : 'us');
     playerVolume = (_prefs.getDouble('player_volume') ?? 100.0).clamp(0.0, 100.0);
     themeId = _prefs.getString('theme_id') ?? 'tvos_glass';
     if (themeId == 'ipvio') themeId = 'tvos_glass';
@@ -159,7 +163,6 @@ class AppState extends ChangeNotifier {
       trackPrefs = {};
     }
     watchedKeys = (_prefs.getStringList('watched_keys') ?? const []).toSet();
-    appLang = _prefs.getString('app_lang') ?? 'tr';
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
     playerEngine = _prefs.getString('player_engine') ?? 'exo';
     tmdbApiKey = _prefs.getString('tmdb_key') ?? '';
@@ -253,34 +256,34 @@ class AppState extends ChangeNotifier {
 
   /// Kullanıcının kendi WebDAV hesabına favoriler/ayarlar/listeler yedeğini yükler.
   Future<String> pushWebDavSync({bool includeSecrets = false}) async {
-    if (webdavUrl.isEmpty) return 'Önce WebDAV sunucu adresini girin.';
+    if (webdavUrl.isEmpty) return AppL10n.tr('webdav_err_url');
     try {
       final target = Uri.parse('$webdavUrl/zidlas_sync.json');
       final body = await exportBackupJsonV2(includeSecrets: includeSecrets);
       final r = await http.put(target, headers: _webDavHeaders(), body: body).timeout(const Duration(seconds: 20));
       if (r.statusCode >= 200 && r.statusCode < 300) {
-        return 'Kişisel bulutunuza (WebDAV) başarıyla yedeklendi.';
+        return AppL10n.tr('webdav_push_ok');
       }
-      return 'WebDAV yükleme hatası (HTTP ${r.statusCode})';
+      return AppL10n.tr('webdav_push_err', {'code': '${r.statusCode}'});
     } catch (e) {
-      return 'WebDAV bağlantı hatası: ${sanitizeError(e)}';
+      return AppL10n.tr('webdav_conn_err', {'err': sanitizeError(e)});
     }
   }
 
   /// Kullanıcının kendi WebDAV hesabından `zidlas_sync.json` yedeğini indirip geri yükler.
   Future<String> pullWebDavSync() async {
-    if (webdavUrl.isEmpty) return 'Önce WebDAV sunucu adresini girin.';
+    if (webdavUrl.isEmpty) return AppL10n.tr('webdav_err_url');
     try {
       final target = Uri.parse('$webdavUrl/zidlas_sync.json');
       final r = await http.get(target, headers: _webDavHeaders()).timeout(const Duration(seconds: 20));
       if (r.statusCode >= 200 && r.statusCode < 300) {
         await importBackupJson(utf8.decode(r.bodyBytes, allowMalformed: true));
-        return 'Kişisel bulutunuzdan (WebDAV) başarıyla senkronize edildi.';
+        return AppL10n.tr('webdav_pull_ok');
       }
-      if (r.statusCode == 404) return 'Bulutta henüz zidlas_sync.json dosyası yok; önce Gönder yapın.';
-      return 'WebDAV indirme hatası (HTTP ${r.statusCode})';
+      if (r.statusCode == 404) return AppL10n.tr('webdav_pull_404');
+      return AppL10n.tr('webdav_pull_err', {'code': '${r.statusCode}'});
     } catch (e) {
-      return 'WebDAV bağlantı hatası: ${sanitizeError(e)}';
+      return AppL10n.tr('webdav_conn_err', {'err': sanitizeError(e)});
     }
   }
 
@@ -472,8 +475,9 @@ class AppState extends ChangeNotifier {
   }
 
   Future<void> setAppLang(String lang) async {
-    appLang = lang;
-    await _prefs.setString('app_lang', lang);
+    AppL10n.setCurrent(lang);
+    appLang = AppL10n.currentLang;
+    await _prefs.setString('app_lang', appLang);
     notifyListeners();
   }
 
@@ -701,7 +705,7 @@ class AppState extends ChangeNotifier {
 
   /// Cihazı (MAC + 256-bit X-Device-Token) panele güvenli şekilde kaydedip 6 haneli Cihaz Anahtarı alır.
   Future<String> registerDeviceWithMacPanel() async {
-    if (macPanelUrl.isEmpty) return 'Önce MAC Panel adresini girin.';
+    if (macPanelUrl.isEmpty) return AppL10n.tr('mac_err_empty');
     try {
       final r = await http
           .post(
@@ -718,17 +722,17 @@ class AppState extends ChangeNotifier {
           await _prefs.setString('device_key', dk);
           notifyListeners();
         }
-        return 'Cihaz güvenli olarak kaydedildi${dk.isNotEmpty ? ' (Anahtar: $dk)' : ''}.';
+        return AppL10n.tr('mac_reg_ok', {'key': dk.isNotEmpty ? ' ($dk)' : ''});
       }
       return (j is Map && j['error'] != null) ? '${j['error']}' : 'HTTP ${r.statusCode}';
     } catch (e) {
-      return 'Kayıt başarısız: ${sanitizeError(e)}';
+      return AppL10n.tr('mac_reg_fail', {'err': sanitizeError(e)});
     }
   }
 
   /// `/pair` akışı için panelden 6 haneli tek kullanımlık eşleştirme kodu üretir.
   Future<({String pin, String error})> startCloudPairing() async {
-    if (macPanelUrl.isEmpty) return (pin: '', error: 'MAC Panel adresi tanımlı değil.');
+    if (macPanelUrl.isEmpty) return (pin: '', error: AppL10n.tr('mac_err_empty'));
     try {
       final r = await http
           .post(
@@ -750,7 +754,7 @@ class AppState extends ChangeNotifier {
   /// Admin MAC Yönetim Panelinden bu cihazın MAC adresine atanmış listeleri çeker (X-Device-Token doğrulamalı).
   Future<String> syncFromMacPanel({bool silent = false}) async {
     if (macPanelUrl.isEmpty) {
-      return silent ? '' : 'MAC Yönetim Sunucusu adresi tanımlı değil. Ayarlardan girebilirsiniz.';
+      return silent ? '' : AppL10n.tr('mac_err_empty');
     }
     try {
       final uri = Uri.parse('$macPanelUrl/api/device/${Uri.encodeComponent(deviceMac)}');
@@ -772,7 +776,7 @@ class AppState extends ChangeNotifier {
         return '';
       }
       final rawList = (j is Map && j['sources'] is List) ? j['sources'] as List : const [];
-      if (rawList.isEmpty) return silent ? '' : 'Bu MAC adresine henüz liste atanmamış.';
+      if (rawList.isEmpty) return silent ? '' : 'No playlist assigned to this MAC address yet.';
 
       final incoming = [for (final x in rawList) if (x is Map) Source.fromJson(Map<String, dynamic>.from(x))];
       sources.removeWhere((x) => x.id.startsWith('mac_'));
@@ -786,13 +790,13 @@ class AppState extends ChangeNotifier {
       await _prefs.setString('active', active!.id);
       dataVersion++;
       vodVersion++;
-      syncNotice = 'MAC panelinden ${incoming.length} yayın listesi otomatik yüklendi!';
+      syncNotice = AppL10n.tr('mac_sync_loaded', {'n': '${incoming.length}'});
       notifyListeners();
       unawaited(refresh(active!));
       return syncNotice!;
     } catch (e) {
       if (silent) return '';
-      return 'Panel bağlantısı kurulamadı: ${sanitizeError(e)}';
+      return AppL10n.tr('mac_sync_fail', {'err': sanitizeError(e)});
     }
   }
 
@@ -923,7 +927,7 @@ class AppState extends ChangeNotifier {
         list = await loadJellyfinChannels(s);
       } else if (s.type == 'local_m3u') {
         final f = File(s.url);
-        if (!await f.exists()) throw Exception('Dosya bulunamadı: ${s.url}');
+        if (!await f.exists()) throw Exception(AppL10n.tr('file_not_found', {'path': s.url}));
         final bytes = await f.readAsBytes();
         final res = await compute(parseM3uBytes, bytes);
         list = res.channels;
@@ -987,7 +991,7 @@ class AppState extends ChangeNotifier {
       dataVersion++;
       notifyListeners();
     } catch (e) {
-      error = 'Playlist yüklenemedi: ${sanitizeError(e)}';
+      error = AppL10n.tr('playlist_load_err', {'err': sanitizeError(e)});
       loading = false;
       notifyListeners();
       return;
@@ -996,7 +1000,7 @@ class AppState extends ChangeNotifier {
       if (s.type == 'xtream' || s.type == 'jellyfin') await _loadVod(s);
       if (s.type == 'stalker') {
         try {
-          vodStatus = 'Filmler yükleniyor…';
+          vodStatus = AppL10n.tr('loading_movies');
           notifyListeners();
           final stMovies = await loadStalkerMovies(s);
           if (stMovies.isNotEmpty) {
@@ -1038,7 +1042,7 @@ class AppState extends ChangeNotifier {
     var failed = false;
     for (final kind in ['movie', 'series']) {
       try {
-        vodStatus = kind == 'movie' ? 'Filmler yükleniyor…' : 'Diziler yükleniyor…';
+        vodStatus = kind == 'movie' ? AppL10n.tr('loading_movies') : AppL10n.tr('loading_series');
         notifyListeners();
         final list = s.type == 'jellyfin' ? await loadJellyfinItems(s, kind) : await loadXtreamItems(s, kind);
         await Db.replaceItems(s.id, kind, list);
@@ -1048,28 +1052,28 @@ class AppState extends ChangeNotifier {
         failed = true;
       }
     }
-    vodStatus = failed ? 'Film/dizi listesi kısmen alınamadı' : '';
+    vodStatus = failed ? AppL10n.tr('vod_partial_err') : '';
     notifyListeners();
   }
 
   Future<bool> _loadEpg(Source s, String url) async {
-    epgStatus = 'Rehber indiriliyor…';
+    epgStatus = AppL10n.tr('epg_downloading');
     notifyListeners();
     try {
       final r = await http.get(Uri.parse(url), headers: {'User-Agent': s.effectiveUa}).timeout(const Duration(minutes: 3));
       if (r.statusCode < 200 || r.statusCode >= 300) throw Exception('HTTP ${r.statusCode}');
-      epgStatus = 'Rehber işleniyor…';
+      epgStatus = AppL10n.tr('epg_processing');
       notifyListeners();
       final parsed = await compute(parseXmltvInput, EpgParseInput(r.bodyBytes, s.epgOffsetMin));
-      if (parsed.progs.isEmpty) throw Exception('Boş EPG');
+      if (parsed.progs.isEmpty) throw Exception('Empty EPG');
       await Db.replaceEpg(s.id, parsed.channels, parsed.progs);
       await _prefs.setInt('last_epg_${s.id}', DateTime.now().millisecondsSinceEpoch);
-      epgStatus = 'Rehber güncel (${parsed.progs.length} program)';
+      epgStatus = AppL10n.tr('epg_updated', {'n': '${parsed.progs.length}'});
       dataVersion++;
       notifyListeners();
       return true;
     } catch (e) {
-      epgStatus = 'Rehber yüklenemedi';
+      epgStatus = AppL10n.tr('epg_failed');
       notifyListeners();
       return false;
     }

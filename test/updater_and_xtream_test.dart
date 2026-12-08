@@ -154,45 +154,59 @@ invalid line
     test('kIsPlayStore defaults to false in standard builds', () {
       expect(kIsPlayStore, isFalse);
     });
+
+    test('cleanXtreamBaseUrl strips endpoints, queries, and adds http scheme cleanly', () {
+      expect(cleanXtreamBaseUrl('http://tv.example.com:8080/get.php?username=u&password=p'), 'http://tv.example.com:8080');
+      expect(cleanXtreamBaseUrl('https://xtream.host/sub/player_api.php?username=a&password=b'), 'https://xtream.host/sub');
+      expect(cleanXtreamBaseUrl('myhost.net:8000/'), 'http://myhost.net:8000');
+      expect(cleanXtreamBaseUrl('  '), '');
+    });
   });
 
   group('Multi-Language Localization (10 Global Languages)', () {
-    test('supports 10 global languages including ES, PT, DE, EN, IT, NL, RU, FR, AR, TR', () {
+    test('defaults to English first and supports all 10 global languages', () {
+      expect(AppL10n.currentLang, 'en');
+      expect(AppL10n.supported.first.$1, 'en');
       final codes = AppL10n.supported.map((e) => e.$1).toSet();
-      expect(codes.length, greaterThanOrEqualTo(10));
-      for (final c in ['tr', 'en', 'de', 'es', 'pt', 'fr', 'it', 'nl', 'ru', 'ar']) {
+      expect(codes.length, 10);
+      for (final c in ['en', 'tr', 'de', 'es', 'pt', 'fr', 'it', 'nl', 'ru', 'ar']) {
         expect(codes.contains(c), isTrue, reason: 'Missing language $c');
       }
     });
 
-    test('TR, EN, DE, ES, PT have complete core Settings & Stalker keys', () {
-      const requiredKeys = [
-        'settings',
-        'sources_title',
-        'add_source',
-        'select',
-        'active',
-        'source_activated',
-        'appearance_title',
-        'player_title',
-        'epg_title',
-      ];
-      for (final lang in ['tr', 'en', 'de', 'es', 'pt', 'fr', 'it', 'nl', 'ru', 'ar']) {
-        for (final k in requiredKeys) {
-          final val = AppL10n.t(lang, k);
-          expect(val, isNot(equals(k)), reason: 'Untranslated key $k for $lang');
+    test('detectSystemLang normalizes locale tags and falls back to English', () {
+      expect(AppL10n.detectSystemLang('en-US'), 'en');
+      expect(AppL10n.detectSystemLang('tr_TR'), 'tr');
+      expect(AppL10n.detectSystemLang('de-DE'), 'de');
+      expect(AppL10n.detectSystemLang('ar_SA'), 'ar');
+      expect(AppL10n.detectSystemLang('ja-JP'), 'en');
+      expect(AppL10n.detectSystemLang(''), 'en');
+    });
+
+    test('all 10 languages have 100% key parity with English and non-empty values', () {
+      final enKeys = AppL10n.keysFor('en');
+      expect(enKeys.length, greaterThan(500));
+      for (final entry in AppL10n.supported) {
+        final lang = entry.$1;
+        final langKeys = AppL10n.keysFor(lang);
+        final missing = enKeys.difference(langKeys);
+        final extra = langKeys.difference(enKeys);
+        expect(missing, isEmpty, reason: '$lang missing keys: $missing');
+        expect(extra, isEmpty, reason: '$lang extra keys: $extra');
+        for (final k in enKeys) {
+          expect(AppL10n.t(lang, k).trim(), isNotEmpty, reason: 'Empty value for $lang.$k');
         }
       }
     });
 
-    test('non-Turkish languages fall back to English instead of Turkish', () {
-      // 'mac_enable_sync' is defined in en/de/es/pt/tr; fr falls back to English
-      expect(AppL10n.t('fr', 'mac_enable_sync'), equals(AppL10n.t('en', 'mac_enable_sync')));
+    test('unknown key falls back cleanly without throwing', () {
+      expect(AppL10n.t('fr', 'non_existent_key_xyz'), equals('non_existent_key_xyz'));
     });
   });
 
   group('TV Remote Quick Keyboard (TvSearchPad)', () {
-    testWidgets('TvSearchPad types letters, space, backspace, and clear without OS IME', (tester) async {
+    testWidgets('TvSearchPad types letters, backspace, and clear in English and Turkish', (tester) async {
+      AppL10n.setCurrent('en');
       final ctrl = TextEditingController();
       var latest = '';
       await tester.pumpWidget(MaterialApp(
@@ -215,9 +229,27 @@ invalid line
       await tester.pump();
       expect(ctrl.text, 'a');
 
+      await tester.tap(find.text('CLEAR'));
+      await tester.pump();
+      expect(ctrl.text, '');
+
+      AppL10n.setCurrent('tr');
+      await tester.pumpWidget(MaterialApp(
+        home: Scaffold(
+          body: TvSearchPad(
+            controller: ctrl,
+            onChanged: (v) => latest = v,
+          ),
+        ),
+      ));
+      await tester.tap(find.text('B'));
+      await tester.pump();
+      expect(ctrl.text, 'b');
       await tester.tap(find.text('TEMİZLE'));
       await tester.pump();
       expect(ctrl.text, '');
+
+      AppL10n.setCurrent('en');
       ctrl.dispose();
     });
   });

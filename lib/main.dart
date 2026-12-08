@@ -105,7 +105,10 @@ class _ZidlasRootAppState extends State<_ZidlasRootApp> {
         final mq = MediaQuery.of(context);
         return MediaQuery(
           data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
-          child: child ?? const SizedBox.shrink(),
+          child: Directionality(
+            textDirection: AppL10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
+            child: child ?? const SizedBox.shrink(),
+          ),
         );
       },
       // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
@@ -150,7 +153,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _playlistSwitcher(AppState s) {
     if (s.sources.isEmpty) return const SizedBox.shrink();
     return PopupMenuButton<Source>(
-      tooltip: 'Playlist değiştir',
+      tooltip: AppL10n.t(s.appLang, 'switch_playlist'),
       onSelected: s.select,
       itemBuilder: (_) => [
         for (final src in s.sources)
@@ -547,13 +550,13 @@ class _HomeScreenState extends State<HomeScreen> {
             MaterialBanner(
               backgroundColor: kPanel,
               leading: const Icon(Icons.system_update_alt_rounded, color: kGold),
-              content: Text('Yeni sürüm mevcut: ${upd.tag} (Zıdlas IPTV)'),
+              content: Text(AppL10n.t(s.appLang, 'new_ver_banner', {'tag': upd.tag})),
               actions: [
                 TextButton(
                   onPressed: () => showUpdateDialog(context, upd),
-                  child: const Text('Güncelle', style: TextStyle(color: kCyan, fontWeight: FontWeight.w700)),
+                  child: Text(AppL10n.t(s.appLang, 'update_btn'), style: const TextStyle(color: kCyan, fontWeight: FontWeight.w700)),
                 ),
-                TextButton(onPressed: s.dismissUpdate, child: const Text('Kapat')),
+                TextButton(onPressed: s.dismissUpdate, child: Text(AppL10n.t(s.appLang, 'close'))),
               ],
             ),
           if (notice != null)
@@ -562,14 +565,14 @@ class _HomeScreenState extends State<HomeScreen> {
               leading: const Icon(Icons.cloud_done_rounded, color: kCyan),
               content: Text(notice),
               actions: [
-                TextButton(onPressed: s.dismissSyncNotice, child: const Text('Tamam', style: TextStyle(color: kCyan))),
+                TextButton(onPressed: s.dismissSyncNotice, child: Text(AppL10n.t(s.appLang, 'ok'), style: const TextStyle(color: kCyan))),
               ],
             ),
           if (rem != null)
             MaterialBanner(
               backgroundColor: kPanel,
               leading: const Icon(Icons.notifications_active_rounded, color: kGold),
-              content: Text('Başlıyor: ${rem.title} (${rem.channelName})'),
+              content: Text(AppL10n.t(s.appLang, 'starting_banner', {'title': rem.title, 'chan': rem.channelName})),
               actions: [
                 TextButton(
                   onPressed: () {
@@ -584,9 +587,9 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     );
                   },
-                  child: const Text('İzle', style: TextStyle(color: kCyan)),
+                  child: Text(AppL10n.t(s.appLang, 'watch_btn'), style: const TextStyle(color: kCyan)),
                 ),
-                TextButton(onPressed: s.dismissReminder, child: const Text('Kapat')),
+                TextButton(onPressed: s.dismissReminder, child: Text(AppL10n.t(s.appLang, 'close'))),
               ],
             ),
           Expanded(child: pages),
@@ -608,9 +611,9 @@ class _HomeScreenState extends State<HomeScreen> {
               if (_lastBackPress == null || now.difference(_lastBackPress!) > const Duration(seconds: 2)) {
                 _lastBackPress = now;
                 ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Çıkmak için Geri tuşuna tekrar basın'),
-                    duration: Duration(seconds: 2),
+                  SnackBar(
+                    content: Text(AppL10n.t(s.appLang, 'press_back_exit')),
+                    duration: const Duration(seconds: 2),
                   ),
                 );
                 return;
@@ -628,9 +631,9 @@ class _HomeScreenState extends State<HomeScreen> {
                     ]),
                     actions: [
                       _playlistSwitcher(s),
-                      IconButton(icon: const Icon(Icons.sports_soccer_rounded), tooltip: 'Spor Merkezi', onPressed: () => setState(() => tab = 8)),
-                      IconButton(icon: const Icon(Icons.search_rounded), tooltip: 'Ara', onPressed: () => setState(() => tab = 1)),
-                      IconButton(icon: const Icon(Icons.video_library_outlined), tooltip: 'Kitaplık', onPressed: () => setState(() => tab = 6)),
+                      IconButton(icon: const Icon(Icons.sports_soccer_rounded), tooltip: AppL10n.t(s.appLang, 'sports'), onPressed: () => setState(() => tab = 8)),
+                      IconButton(icon: const Icon(Icons.search_rounded), tooltip: AppL10n.t(s.appLang, 'search'), onPressed: () => setState(() => tab = 1)),
+                      IconButton(icon: const Icon(Icons.video_library_outlined), tooltip: AppL10n.t(s.appLang, 'library'), onPressed: () => setState(() => tab = 6)),
                     ],
                   ),
             body: SafeArea(
@@ -661,12 +664,12 @@ class _HomeScreenState extends State<HomeScreen> {
                 : NavigationBar(
                     selectedIndex: mobileNavIdx >= 0 ? mobileNavIdx : 0,
                     onDestinationSelected: (i) => setState(() => tab = _mobileTabIndices[i]),
-                    destinations: const [
-                      NavigationDestination(icon: Icon(Icons.home_rounded), label: 'Ana Sayfa'),
-                      NavigationDestination(icon: Icon(Icons.live_tv_rounded), label: 'Canlı'),
-                      NavigationDestination(icon: Icon(Icons.movie_outlined), label: 'Filmler'),
-                      NavigationDestination(icon: Icon(Icons.tv_outlined), label: 'Diziler'),
-                      NavigationDestination(icon: Icon(Icons.settings_outlined), label: 'Ayarlar'),
+                    destinations: [
+                      NavigationDestination(icon: const Icon(Icons.home_rounded), label: AppL10n.t(s.appLang, 'home')),
+                      NavigationDestination(icon: const Icon(Icons.live_tv_rounded), label: AppL10n.t(s.appLang, 'live_short')),
+                      NavigationDestination(icon: const Icon(Icons.movie_outlined), label: AppL10n.t(s.appLang, 'movies')),
+                      NavigationDestination(icon: const Icon(Icons.tv_outlined), label: AppL10n.t(s.appLang, 'series')),
+                      NavigationDestination(icon: const Icon(Icons.settings_outlined), label: AppL10n.t(s.appLang, 'settings')),
                     ],
                   ),
             ),

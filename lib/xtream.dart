@@ -5,7 +5,7 @@ import 'package:http/http.dart' as http;
 import 'models.dart';
 import 'util.dart';
 
-String _base(Source s) => s.url.replaceAll(RegExp(r'/+$'), '');
+String _base(Source s) => cleanXtreamBaseUrl(s.url);
 String _api(Source s) =>
     '${_base(s)}/player_api.php?username=${Uri.encodeComponent(s.user)}&password=${Uri.encodeComponent(s.pass)}';
 const _t = Duration(seconds: 90);
@@ -122,7 +122,7 @@ Future<Map<int, List<Episode>>> fetchEpisodes(Source s, MediaItem series) async 
           final sn = (x['s'] as int?) ?? 1;
           final ep = (x['e'] as int?) ?? 1;
           out.putIfAbsent(sn, () => []).add(Episode(
-                title: '${x['t'] ?? 'Bölüm $ep'}',
+                title: '${x['t'] ?? 'Episode $ep'}',
                 url: '${x['u'] ?? ''}',
                 season: sn,
                 number: ep,
@@ -154,7 +154,7 @@ Future<Map<int, List<Episode>>> fetchEpisodes(Source s, MediaItem series) async 
     final dur = '${info['duration'] ?? ''}'.trim();
     final rt = '${info['rating'] ?? ''}'.trim();
     out.putIfAbsent(season, () => []).add(Episode(
-          title: '${e['title'] ?? 'Bölüm $n'}',
+          title: '${e['title'] ?? 'Episode $n'}',
           url: '${_base(s)}/series/$user/$pass/${e['id']}.$ext',
           season: season,
           number: n,
@@ -202,7 +202,7 @@ Future<List<Channel>> loadJellyfinChannels(Source s) async {
           sourceId: s.id,
           name: '${x['Name'] ?? ''}',
           url: '$base/Videos/${x['Id']}/stream?static=true&api_key=$key',
-          group: 'Jellyfin Canlı TV',
+          group: 'Jellyfin Live TV',
           logo: '$base/Items/${x['Id']}/Images/Primary?api_key=$key',
           epgId: '${x['Id'] ?? ''}'.toLowerCase(),
         )
@@ -249,7 +249,7 @@ Future<Map<int, List<Episode>>> _fetchJellyfinEpisodes(Source s, MediaItem serie
     final sn = (x['ParentIndexNumber'] as int?) ?? 1;
     final ep = (x['IndexNumber'] as int?) ?? 0;
     out.putIfAbsent(sn, () => []).add(Episode(
-          title: '${x['Name'] ?? 'Bölüm $ep'}',
+          title: '${x['Name'] ?? 'Episode $ep'}',
           url: '$base/Videos/${x['Id']}/stream?static=true&api_key=$key',
           season: sn,
           number: ep,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:media_kit_video/media_kit_video.dart';
 import 'db.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'player.dart';
 import 'store.dart';
@@ -169,7 +170,7 @@ class _EpgGridViewState extends State<EpgGridView> {
     if (src == null) return;
     final url = xtreamCatchupUrl(src, c, p);
     if (url == null) {
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Bu kanal için catch-up bilgisi yok.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('epg_no_catchup'))));
       return;
     }
     _previewPlayer?.pause();
@@ -195,14 +196,14 @@ class _EpgGridViewState extends State<EpgGridView> {
     await Db.addReminder(s.profile.id, c.displayName, c.url, p);
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Hatırlatıcı eklendi: ${p.title} (${hm(p.start)})')),
+        SnackBar(content: Text('${AppL10n.tr('reminder_added', {'title': p.title})} (${hm(p.start)})')),
       );
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    if (s.sources.isEmpty) return const Center(child: Text('Ayarlar sekmesinden bir playlist ekleyin.'));
+    if (s.sources.isEmpty) return Center(child: Text(AppL10n.tr('add_playlist_hint')));
     final wide = MediaQuery.of(context).size.width >= 900;
     if (!wide) {
       return ChannelsView(s, mode: ViewMode.guide);
@@ -240,12 +241,12 @@ class _EpgGridViewState extends State<EpgGridView> {
                     ])
                   : InkWell(
                       onTap: _selectedChan != null ? () => _openPreview(_selectedChan!) : null,
-                      child: const Column(
+                      child: Column(
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Icon(Icons.play_circle_outline_rounded, size: 42, color: kCyan),
-                          SizedBox(height: 6),
-                          Text('Önizleme için tıklayın', style: TextStyle(color: kTextMuted, fontSize: 12)),
+                          const Icon(Icons.play_circle_outline_rounded, size: 42, color: kCyan),
+                          const SizedBox(height: 6),
+                          Text(AppL10n.tr('epg_click_preview'), style: const TextStyle(color: kTextMuted, fontSize: 12)),
                         ],
                       ),
                     ),
@@ -255,7 +256,7 @@ class _EpgGridViewState extends State<EpgGridView> {
           // Sağ program detayları ve aksiyonlar
           Expanded(
             child: _selectedChan == null
-                ? const Center(child: Text('Program seçin', style: TextStyle(color: kTextMuted)))
+                ? Center(child: Text(AppL10n.tr('epg_select_prog'), style: const TextStyle(color: kTextMuted)))
                 : Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
                       Text(_selectedChan!.displayName, style: const TextStyle(color: kCyan, fontWeight: FontWeight.w700)),
@@ -268,7 +269,7 @@ class _EpgGridViewState extends State<EpgGridView> {
                     ]),
                     const SizedBox(height: 6),
                     Text(
-                      _selectedProg?.title ?? 'Program bilgisi yok',
+                      _selectedProg?.title ?? AppL10n.tr('epg_no_prog_info'),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: Theme.of(context).textTheme.titleLarge,
@@ -276,7 +277,7 @@ class _EpgGridViewState extends State<EpgGridView> {
                     const SizedBox(height: 4),
                     Expanded(
                       child: Text(
-                        _selectedProg?.desc.isNotEmpty == true ? _selectedProg!.desc : 'Açıklama bulunmuyor.',
+                        _selectedProg?.desc.isNotEmpty == true ? _selectedProg!.desc : AppL10n.tr('epg_no_desc'),
                         maxLines: 3,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(color: kTextSoft, fontSize: 13),
@@ -287,19 +288,19 @@ class _EpgGridViewState extends State<EpgGridView> {
                       FilledButton.icon(
                         onPressed: () => _playLive(_selectedChan!),
                         icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                        label: const Text('Canlı İzle'),
+                        label: Text(AppL10n.tr('epg_watch_live')),
                       ),
                       if (_selectedProg != null && _selectedProg!.stop <= now && _selectedChan!.streamId.isNotEmpty)
                         OutlinedButton.icon(
                           onPressed: () => _playCatchup(_selectedChan!, _selectedProg!),
                           icon: const Icon(Icons.history_rounded, size: 18),
-                          label: const Text('Catch-up İzle'),
+                          label: Text(AppL10n.tr('watch_catchup')),
                         ),
                       if (_selectedProg != null && _selectedProg!.start > now)
                         OutlinedButton.icon(
                           onPressed: () => _setReminder(_selectedChan!, _selectedProg!),
                           icon: const Icon(Icons.notifications_active_outlined, size: 18),
-                          label: const Text('Hatırlat'),
+                          label: Text(AppL10n.tr('epg_remind')),
                         ),
                       OutlinedButton.icon(
                         onPressed: () {
@@ -310,11 +311,11 @@ class _EpgGridViewState extends State<EpgGridView> {
                             userAgent: s.active?.effectiveUa ?? kUa,
                           );
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Kayıt başladı: ${_selectedChan!.displayName}')),
+                            SnackBar(content: Text(AppL10n.tr('rec_started', {'name': _selectedChan!.displayName}))),
                           );
                         },
                         icon: const Icon(Icons.fiber_manual_record, size: 16, color: kLive),
-                        label: const Text('Kaydet'),
+                        label: Text(AppL10n.tr('epg_record')),
                       ),
                     ]),
                   ]),
@@ -345,7 +346,7 @@ class _EpgGridViewState extends State<EpgGridView> {
             TextButton.icon(
               onPressed: _jumpToNow,
               icon: const Icon(Icons.schedule, size: 16, color: kCyan),
-              label: const Text('ŞİMDİ', style: TextStyle(color: kCyan, fontWeight: FontWeight.w700)),
+              label: Text(AppL10n.tr('epg_now_btn'), style: const TextStyle(color: kCyan, fontWeight: FontWeight.w700)),
             ),
         ]),
       ),
@@ -355,7 +356,7 @@ class _EpgGridViewState extends State<EpgGridView> {
         child: _busy
             ? const Center(child: CircularProgressIndicator(color: kCyan))
             : _channels.isEmpty
-                ? const Center(child: Text('EPG eşleşen kanal bulunamadı. Ayarlardan EPG adresini kontrol edin.'))
+                ? Center(child: Text(AppL10n.tr('epg_empty')))
                 : Row(children: [
                     // Sol sabit kanal sütunu
                     SizedBox(
@@ -369,7 +370,7 @@ class _EpgGridViewState extends State<EpgGridView> {
                             color: kPanel,
                             border: Border(bottom: BorderSide(color: kBorder), right: BorderSide(color: kBorder)),
                           ),
-                          child: const Text('KANALLAR', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
+                          child: Text(AppL10n.tr('epg_channels_hdr'), style: const TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700)),
                         ),
                         Expanded(
                           child: ListView.builder(

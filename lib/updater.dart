@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'l10n.dart';
 import 'theme.dart';
 import 'util.dart';
 
@@ -186,7 +187,7 @@ Future<UpdateInfo?> checkForUpdate() async {
     return UpdateInfo(
       version: latestVer,
       tag: tag,
-      notes: cleanNotes.isEmpty ? 'Yeni sürüm ($tag) indirmeye hazır.' : cleanNotes,
+      notes: cleanNotes.isEmpty ? AppL10n.tr('update_ready_notes', {'tag': tag}) : cleanNotes,
       downloadUrl: dlUrl.isNotEmpty ? dlUrl : pageUrl,
       fileName: fName,
       releasePageUrl: pageUrl,
@@ -235,10 +236,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
 
   Future<void> _verifySha256IfAvailable(File file, String fileName, String? shaUrl) async {
     if (shaUrl == null || shaUrl.isEmpty || fileName.isEmpty) return;
-    if (mounted) setState(() => _status = 'SHA-256 bütünlüğü doğrulanıyor…');
+    if (mounted) setState(() => _status = AppL10n.tr('update_verifying'));
     final r = await http.get(Uri.parse(shaUrl), headers: {'User-Agent': kUa}).timeout(const Duration(seconds: 15));
     if (r.statusCode != 200) {
-      throw const _Sha256MismatchException('SHA256SUMS.txt indirilemedi, güvenlik nedeniyle kurulum durduruldu.');
+      throw _Sha256MismatchException(AppL10n.tr('update_sha_fetch_err'));
     }
     final sums = parseSha256Sums(utf8.decode(r.bodyBytes, allowMalformed: true));
     final expected = sums[fileName];
@@ -248,7 +249,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       try {
         await file.delete();
       } catch (_) {}
-      throw const _Sha256MismatchException('SHA-256 doğrulaması başarısız! İndirilen dosya bozuk veya değiştirilmiş olabilir.');
+      throw _Sha256MismatchException(AppL10n.tr('update_sha_mismatch'));
     }
   }
 
@@ -260,7 +261,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       setState(() {
         _downloading = true;
         _progress = 0;
-        _status = 'Kurulum dosyası indiriliyor…';
+        _status = AppL10n.tr('update_dl_start');
       });
       final client = http.Client();
       _client = client;
@@ -284,14 +285,15 @@ class _UpdateDialogState extends State<_UpdateDialog> {
           if (mounted) {
             setState(() {
               _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
-              _status = 'İndiriliyor: ${formatBytes(received)}${total > 0 ? ' / ${formatBytes(total)}' : ''}';
+              final dl = '${formatBytes(received)}${total > 0 ? ' / ${formatBytes(total)}' : ''}';
+              _status = AppL10n.tr('update_downloading', {'dl': dl});
             });
           }
         }
         await sink.close();
         sink = null;
         await _verifySha256IfAvailable(file, info.fileName, info.sha256SumsUrl);
-        if (mounted) setState(() => _status = 'Doğrulandı. Güncelleme başlatılıyor…');
+        if (mounted) setState(() => _status = AppL10n.tr('update_verified_run'));
         await Process.start(
           file.path,
           const ['/S'],
@@ -303,7 +305,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         if (mounted) {
           setState(() {
             _downloading = false;
-            _status = 'Hata: $e';
+            _status = sanitizeError(e);
           });
         }
       } finally {
@@ -334,13 +336,16 @@ class _UpdateDialogState extends State<_UpdateDialog> {
       title: Row(children: [
         const Icon(Icons.system_update_alt_rounded, color: kCyan),
         const SizedBox(width: 10),
-        Expanded(child: Text('Yeni Sürüm: ${info.tag}')),
+        Expanded(child: Text('${AppL10n.tr('update_new_ver')}: ${info.tag}')),
       ]),
       content: SizedBox(
         width: 440,
         child: SingleChildScrollView(
           child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-            Text('Mevcut sürüm: v$kAppVersion → Yeni sürüm: ${info.tag}', style: const TextStyle(color: kGold, fontWeight: FontWeight.w700, fontSize: 13)),
+            Text(
+              AppL10n.tr('update_current_next', {'cur': kAppVersion, 'next': info.tag}),
+              style: const TextStyle(color: kGold, fontWeight: FontWeight.w700, fontSize: 13),
+            ),
             const SizedBox(height: 10),
             Text(info.notes, style: const TextStyle(color: kTextSoft, fontSize: 13, height: 1.45)),
             if (_downloading || _status.isNotEmpty) ...[
@@ -351,20 +356,27 @@ class _UpdateDialogState extends State<_UpdateDialog> {
             ],
             if (Platform.isIOS) ...[
               const SizedBox(height: 10),
-              const Text(
-                'Not: iOS güvenlik kuralları gereği yeni IPA dosyası Safari üzerinden indirilir ve Sideloadly / AltStore ile güncellenir.',
-                style: TextStyle(color: kTextMuted, fontSize: 11.5),
+              Text(
+                AppL10n.tr('update_ios_note'),
+                style: const TextStyle(color: kTextMuted, fontSize: 11.5),
+              ),
+            ],
+            if (Platform.isAndroid) ...[
+              const SizedBox(height: 10),
+              Text(
+                AppL10n.tr('update_android_note'),
+                style: const TextStyle(color: kTextMuted, fontSize: 11.5),
               ),
             ],
           ]),
         ),
       ),
       actions: [
-        if (!_downloading) TextButton(onPressed: () => Navigator.pop(context), child: const Text('Daha Sonra')),
+        if (!_downloading) TextButton(onPressed: () => Navigator.pop(context), child: Text(AppL10n.tr('update_later'))),
         FilledButton.icon(
           onPressed: _downloading ? null : _install,
           icon: const Icon(Icons.download_rounded, size: 18),
-          label: Text(Platform.isWindows ? 'İndir ve Güncelle' : 'Güncellemeyi İndir'),
+          label: Text(Platform.isWindows ? AppL10n.tr('update_install') : AppL10n.tr('update_download')),
         ),
       ],
     );

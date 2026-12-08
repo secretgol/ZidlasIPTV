@@ -2,8 +2,9 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
 import 'dart:typed_data';
+import 'l10n.dart';
 
-const kAppVersion = '1.6.5';
+const kAppVersion = '1.6.6';
 const kUa = 'VLC/3.0.20 LibVLC/3.0.20';
 const kDefaultMacPanelUrl = String.fromEnvironment('MAC_PANEL_URL', defaultValue: '');
 const kIsPlayStore = bool.fromEnvironment('PLAY_STORE', defaultValue: false);
@@ -183,6 +184,31 @@ String normalizeUrl(String raw) {
   return 'http://$u';
 }
 
+/// Normalizes an Xtream Codes host URL: trims whitespace, adds http:// if missing,
+/// and strips /get.php, /player_api.php, /xmltv.php, queries, and trailing slashes.
+String cleanXtreamBaseUrl(String raw) {
+  var u = normalizeUrl(raw);
+  if (u.isEmpty) return '';
+  final parsed = Uri.tryParse(u);
+  if (parsed != null && parsed.hasScheme && parsed.host.isNotEmpty) {
+    final lowerPath = parsed.path.toLowerCase();
+    for (final ep in ['/get.php', '/player_api.php', '/xmltv.php', '/panel_api.php']) {
+      final idx = lowerPath.indexOf(ep);
+      if (idx >= 0) {
+        final basePath = parsed.path.substring(0, idx).replaceAll(RegExp(r'/+$'), '');
+        final port = parsed.hasPort ? ':${parsed.port}' : '';
+        return '${parsed.scheme}://${parsed.host}$port$basePath';
+      }
+    }
+    if (parsed.hasQuery) {
+      final port = parsed.hasPort ? ':${parsed.port}' : '';
+      final cleanPath = parsed.path.replaceAll(RegExp(r'/+$'), '');
+      return '${parsed.scheme}://${parsed.host}$port$cleanPath';
+    }
+  }
+  return u.replaceAll(RegExp(r'/+$'), '');
+}
+
 /// Kanal adlarını eşleştirmek için sadeleştirir: ülke kodu, kalite etiketi, aksan ve noktalama gider.
 String normName(String s) {
   final b = StringBuffer();
@@ -246,7 +272,7 @@ String hm(int ts) {
   return '${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
 }
 
-const _days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
+const _dayKeys = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
 
 String dayLabel(int ts) {
   final d = DateTime.fromMillisecondsSinceEpoch(ts * 1000);
@@ -254,10 +280,10 @@ String dayLabel(int ts) {
   final today = DateTime(now.year, now.month, now.day);
   final target = DateTime(d.year, d.month, d.day);
   final diff = target.difference(today).inDays;
-  if (diff == 0) return 'Bugün';
-  if (diff == 1) return 'Yarın';
-  if (diff == -1) return 'Dün';
-  return '${_days[d.weekday - 1]} ${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
+  if (diff == 0) return AppL10n.tr('today');
+  if (diff == 1) return AppL10n.tr('tomorrow');
+  if (diff == -1) return AppL10n.tr('yesterday');
+  return '${AppL10n.tr(_dayKeys[d.weekday - 1])} ${d.day.toString().padLeft(2, '0')}.${d.month.toString().padLeft(2, '0')}';
 }
 
 String formatDuration(int seconds) {

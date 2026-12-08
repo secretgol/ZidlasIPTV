@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'db.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
@@ -111,10 +112,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
   Widget _topHeaderBar() {
     final now = DateTime.now();
-    const days = ['Pzt', 'Sal', 'Çar', 'Per', 'Cum', 'Cmt', 'Paz'];
-    const months = ['Oca', 'Şub', 'Mar', 'Nis', 'May', 'Haz', 'Tem', 'Ağu', 'Eyl', 'Eki', 'Kas', 'Ara'];
+    const dayKeys = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
+    const monKeys = ['mon_1', 'mon_2', 'mon_3', 'mon_4', 'mon_5', 'mon_6', 'mon_7', 'mon_8', 'mon_9', 'mon_10', 'mon_11', 'mon_12'];
     final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
-    final dateStr = '${days[now.weekday - 1]}, ${now.day} ${months[now.month - 1]}';
+    final dateStr = '${AppL10n.t(s.appLang, dayKeys[now.weekday - 1])}, ${now.day} ${AppL10n.t(s.appLang, monKeys[now.month - 1])}';
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
       child: Row(children: [
@@ -137,15 +138,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       border: focused ? Border.all(color: Colors.white, width: 2.5) : null,
                       boxShadow: focused ? [BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 12)] : null,
                     ),
-                    child: const Row(children: [
-                      Icon(Icons.search_rounded, color: Color(0xFF1F2430), size: 20),
-                      SizedBox(width: 10),
+                    child: Row(children: [
+                      const Icon(Icons.search_rounded, color: Color(0xFF1F2430), size: 20),
+                      const SizedBox(width: 10),
                       Expanded(
                         child: Text(
-                          'Kanal, film, dizi ara …',
+                          AppL10n.t(s.appLang, 'search_hint'),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(color: Color(0xFF4B5563), fontSize: 13.5, fontWeight: FontWeight.w500),
+                          style: const TextStyle(color: Color(0xFF4B5563), fontSize: 13.5, fontWeight: FontWeight.w500),
                         ),
                       ),
                     ]),
@@ -166,11 +167,11 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
   Widget _quickCategoryCards() {
     final cards = [
-      (Icons.live_tv_rounded, 'Canlı TV', '$_chanCount kanal', const Color(0xFF9A5B13), const Color(0xFF281909), 2),
-      (Icons.movie_outlined, 'Filmler', '$_movieCount film', const Color(0xFF1D4ED8), const Color(0xFF0E1B3B), 4),
-      (Icons.video_library_outlined, 'Diziler', '$_seriesCount dizi', const Color(0xFF6D28D9), const Color(0xFF20103D), 5),
-      (Icons.favorite_border_rounded, 'Favoriler', 'Senin seçimin', const Color(0xFFBE123C), const Color(0xFF330C17), 9),
-      (Icons.bookmark_border_rounded, 'Listem', '$_watchCount yapım', const Color(0xFF047857), const Color(0xFF082720), 6),
+      (Icons.live_tv_rounded, AppL10n.t(s.appLang, 'live'), AppL10n.t(s.appLang, 'count_channels', {'n': '$_chanCount'}), const Color(0xFF9A5B13), const Color(0xFF281909), 2),
+      (Icons.movie_outlined, AppL10n.t(s.appLang, 'movies'), AppL10n.t(s.appLang, 'count_movies', {'n': '$_movieCount'}), const Color(0xFF1D4ED8), const Color(0xFF0E1B3B), 4),
+      (Icons.video_library_outlined, AppL10n.t(s.appLang, 'series'), AppL10n.t(s.appLang, 'count_series', {'n': '$_seriesCount'}), const Color(0xFF6D28D9), const Color(0xFF20103D), 5),
+      (Icons.favorite_border_rounded, AppL10n.t(s.appLang, 'favorites'), AppL10n.t(s.appLang, 'your_picks'), const Color(0xFFBE123C), const Color(0xFF330C17), 9),
+      (Icons.bookmark_border_rounded, AppL10n.t(s.appLang, 'watchlist'), AppL10n.t(s.appLang, 'count_items', {'n': '$_watchCount'}), const Color(0xFF047857), const Color(0xFF082720), 6),
     ];
     return SizedBox(
       height: 78,
@@ -253,30 +254,30 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         if (heroMovie.cat.isNotEmpty) heroMovie.cat,
         if (heroMovie.rating.isNotEmpty && heroMovie.rating != '0') '★ ${heroMovie.rating}',
       ].join('  •  ');
-      subtitle = meta.isNotEmpty ? meta : 'Öne Çıkan Yapım · 4K HDR';
-      badge = heroMovie.kind == 'series' ? 'ÖNE ÇIKAN DİZİ' : 'ÖNE ÇIKAN FİLM';
+      subtitle = meta.isNotEmpty ? meta : AppL10n.t(s.appLang, 'featured_item');
+      badge = heroMovie.kind == 'series' ? AppL10n.t(s.appLang, 'featured_series') : AppL10n.t(s.appLang, 'featured_movie');
       imageUrl = heroMovie.poster;
       onPlay = () => _openMedia(heroMovie);
       onWatchlist = () async {
         await s.toggleWatch(heroMovie.key);
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('${heroMovie.name} — Listem güncellendi'), duration: const Duration(seconds: 2)),
+            SnackBar(content: Text(AppL10n.t(s.appLang, 'watchlist_updated', {'name': heroMovie.name})), duration: const Duration(seconds: 2)),
           );
         }
       };
     } else if (hasHistory) {
       final h = history.first;
       title = h.title;
-      subtitle = 'Kaldığınız yerden devam edin · ${formatDuration(h.pos)} / ${formatDuration(h.dur)}';
-      badge = 'DEVAM ET';
+      subtitle = AppL10n.t(s.appLang, 'continue_from', {'pos': formatDuration(h.pos), 'dur': formatDuration(h.dur)});
+      badge = AppL10n.t(s.appLang, 'continue_badge');
       imageUrl = h.poster;
       onPlay = () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(s, h.toPlay())));
       onWatchlist = null;
     } else if (heroChan != null) {
       title = heroChan.displayName;
-      subtitle = heroChan.nowTitle.isNotEmpty ? 'Şu an: ${heroChan.nowTitle}' : heroChan.group;
-      badge = 'CANLI YAYIN';
+      subtitle = heroChan.nowTitle.isNotEmpty ? AppL10n.t(s.appLang, 'now_playing_prefix', {'title': heroChan.nowTitle}) : heroChan.group;
+      badge = AppL10n.t(s.appLang, 'live_broadcast');
       imageUrl = heroChan.logo;
       onPlay = () => _playChannel(heroChan, favs.isNotEmpty ? favs : liveSample, 0);
       onWatchlist = null;
@@ -296,23 +297,24 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const TagPill('ZIDLAS IPTV', color: Color(0x26D9BC84), textColor: kGold),
           const SizedBox(height: 12),
-          Text('Kendi IPTV Merkeziniz', style: Theme.of(context).textTheme.headlineMedium),
+          Text(AppL10n.t(s.appLang, 'your_iptv_hub'), style: Theme.of(context).textTheme.headlineMedium),
           const SizedBox(height: 6),
-          const Text(
-            'M3U, Xtream Codes, yerel dosya veya Jellyfin/Emby kaynağınızı ekleyerek Canlı TV, 14 günlük Rehber, Çoklu İzleme ve VOD dünyasına başlayın.',
-            style: TextStyle(color: kTextSoft, height: 1.45),
+          Text(
+            AppL10n.t(s.appLang, 'home_empty_desc'),
+            style: const TextStyle(color: kTextSoft, height: 1.45),
           ),
           const SizedBox(height: 18),
           Wrap(spacing: 10, runSpacing: 8, children: [
-            FilledButton.icon(
-              onPressed: () => s.addFreeNationalSource(),
-              icon: const Icon(Icons.live_tv_rounded),
-              label: const Text('Ücretsiz Ulusal TV Yükle (TR)'),
-            ),
+            if (!kIsPlayStore)
+              FilledButton.icon(
+                onPressed: () => s.addFreeNationalSource(),
+                icon: const Icon(Icons.live_tv_rounded),
+                label: Text(AppL10n.t(s.appLang, 'free_tr_load_btn')),
+              ),
             OutlinedButton.icon(
               onPressed: () => widget.onNavigateTab(7),
               icon: const Icon(Icons.add),
-              label: const Text('Kendi Hattımı Ekle'),
+              label: Text(AppL10n.t(s.appLang, 'add_my_source')),
             ),
           ]),
         ]),
@@ -404,7 +406,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                     ),
                     onPressed: onPlay,
                     icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(hasHistory ? 'Devam Et' : 'İzle', style: const TextStyle(fontWeight: FontWeight.w800)),
+                    label: Text(hasHistory ? AppL10n.t(s.appLang, 'lib_continue') : AppL10n.t(s.appLang, 'watch_btn'), style: const TextStyle(fontWeight: FontWeight.w800)),
                   ),
                   if (onWatchlist != null)
                     OutlinedButton.icon(
@@ -416,13 +418,13 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                       ),
                       onPressed: onWatchlist,
                       icon: const Icon(Icons.add_rounded, size: 18),
-                      label: const Text('Listem', style: TextStyle(fontWeight: FontWeight.w700)),
+                      label: Text(AppL10n.t(s.appLang, 'watchlist'), style: const TextStyle(fontWeight: FontWeight.w700)),
                     )
                   else
                     OutlinedButton.icon(
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
                       icon: const Icon(Icons.grid_view_rounded, size: 18),
-                      label: const Text('Çoklu İzleme'),
+                      label: Text(AppL10n.t(s.appLang, 'multiview')),
                     ),
                 ]),
               ],
@@ -435,14 +437,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
   Widget _simpleModeLauncher() {
     final items = [
-      (Icons.live_tv_rounded, 'Canlı TV', '$_chanCount kanal', const Color(0xFF0EA5E9), 2),
-      (Icons.movie_rounded, 'Filmler', '$_movieCount film', const Color(0xFF6366F1), 4),
-      (Icons.tv_rounded, 'Diziler', '$_seriesCount dizi', const Color(0xFF8B5CF6), 5),
-      (Icons.sports_soccer_rounded, 'Spor Merkezi', 'Canlı skor & maçlar', const Color(0xFF10B981), 8),
-      (Icons.favorite_rounded, 'Favoriler', 'Seçtiğim kanallar', const Color(0xFFEF4444), 9),
-      (Icons.search_rounded, 'Arama', 'Kanal, film, dizi bul', const Color(0xFFF59E0B), 1),
-      (Icons.calendar_view_day_rounded, 'TV Rehberi', 'Yayın akışı (EPG)', const Color(0xFF14B8A6), 3),
-      (Icons.settings_rounded, 'Ayarlar', 'Tema & playlist', const Color(0xFF64748B), 7),
+      (Icons.live_tv_rounded, AppL10n.t(s.appLang, 'live'), AppL10n.t(s.appLang, 'count_channels', {'n': '$_chanCount'}), const Color(0xFF0EA5E9), 2),
+      (Icons.movie_rounded, AppL10n.t(s.appLang, 'movies'), AppL10n.t(s.appLang, 'count_movies', {'n': '$_movieCount'}), const Color(0xFF6366F1), 4),
+      (Icons.tv_rounded, AppL10n.t(s.appLang, 'series'), AppL10n.t(s.appLang, 'count_series', {'n': '$_seriesCount'}), const Color(0xFF8B5CF6), 5),
+      (Icons.sports_soccer_rounded, AppL10n.t(s.appLang, 'sports'), AppL10n.t(s.appLang, 'simple_live_scores'), const Color(0xFF10B981), 8),
+      (Icons.favorite_rounded, AppL10n.t(s.appLang, 'favorites'), AppL10n.t(s.appLang, 'simple_fav_chans'), const Color(0xFFEF4444), 9),
+      (Icons.search_rounded, AppL10n.t(s.appLang, 'search'), AppL10n.t(s.appLang, 'simple_find_media'), const Color(0xFFF59E0B), 1),
+      (Icons.calendar_view_day_rounded, AppL10n.t(s.appLang, 'guide'), AppL10n.t(s.appLang, 'simple_epg_flow'), const Color(0xFF14B8A6), 3),
+      (Icons.settings_rounded, AppL10n.t(s.appLang, 'settings'), AppL10n.t(s.appLang, 'simple_theme_pl'), const Color(0xFF64748B), 7),
     ];
     return LayoutBuilder(builder: (_, constraints) {
       final w = constraints.maxWidth;
@@ -512,7 +514,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           if (onMore != null)
             TextButton(
               onPressed: onMore,
-              child: const Text('Tümü', style: TextStyle(color: kCyan)),
+              child: Text(AppL10n.t(s.appLang, 'all'), style: const TextStyle(color: kCyan)),
             ),
         ]),
       );
@@ -528,7 +530,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         _heroSpotlight(),
         if (s.sidebarSide != 'top') _quickCategoryCards(),
         if (!hidden.contains('continue') && history.isNotEmpty) ...[
-          _sectionHeader('İzlemeye Devam Et', onMore: () => widget.onNavigateTab(6)),
+          _sectionHeader(AppL10n.t(s.appLang, 'continue_watching'), onMore: () => widget.onNavigateTab(6)),
           SizedBox(
             height: 146,
             child: ListView.separated(
@@ -598,11 +600,11 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           ),
         ],
         if (!hidden.contains('top10') && top10.isNotEmpty) ...[
-          _sectionHeader('Öne Çıkan Top 10', onMore: () => widget.onNavigateTab(4)),
+          _sectionHeader(AppL10n.t(s.appLang, 'featured_top10'), onMore: () => widget.onNavigateTab(4)),
           _posterRail(top10, showRank: true),
         ],
         if (!hidden.contains('live') && (favs.isNotEmpty || liveSample.isNotEmpty)) ...[
-          _sectionHeader(favs.isNotEmpty ? 'Favori Kanallar' : 'Canlı Kanallar', onMore: () => widget.onNavigateTab(2)),
+          _sectionHeader(AppL10n.t(s.appLang, favs.isNotEmpty ? 'fav_channels' : 'live_channels'), onMore: () => widget.onNavigateTab(2)),
           SizedBox(
             height: 104,
             child: ListView.separated(
@@ -666,15 +668,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           ),
         ],
         if (!hidden.contains('because') && recommended.isNotEmpty) ...[
-          _sectionHeader('İzlediklerinize Göre', onMore: () => widget.onNavigateTab(4)),
+          _sectionHeader(AppL10n.t(s.appLang, 'recommended_for_you'), onMore: () => widget.onNavigateTab(4)),
           _posterRail(recommended),
         ],
         if (!hidden.contains('movies') && movies.isNotEmpty) ...[
-          _sectionHeader('Filmler', onMore: () => widget.onNavigateTab(4)),
+          _sectionHeader(AppL10n.t(s.appLang, 'movies'), onMore: () => widget.onNavigateTab(4)),
           _posterRail(movies),
         ],
         if (!hidden.contains('series') && series.isNotEmpty) ...[
-          _sectionHeader('Diziler', onMore: () => widget.onNavigateTab(5)),
+          _sectionHeader(AppL10n.t(s.appLang, 'series'), onMore: () => widget.onNavigateTab(5)),
           _posterRail(series),
         ],
       ],
@@ -917,7 +919,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
                                   child: Container(
                                     padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                                     decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.72), borderRadius: BorderRadius.circular(6)),
-                                    child: Text(it.kind == 'series' ? 'DİZİ' : 'FİLM', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
+                                    child: Text(it.kind == 'series' ? AppL10n.t(s.appLang, 'series_badge') : AppL10n.t(s.appLang, 'movie_badge'), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
                                   ),
                                 ),
                                 if (is4k)
@@ -964,7 +966,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
               autofocus: false,
               decoration: InputDecoration(
                 prefixIcon: const Icon(Icons.search_rounded, color: kCyan),
-                hintText: 'Kanal, film, dizi veya TV programı ara…',
+                hintText: AppL10n.t(s.appLang, 'search_all_hint'),
                 suffixIcon: _ctrl.text.isNotEmpty
                     ? IconButton(
                         icon: const Icon(Icons.clear_rounded, size: 18),
@@ -1003,7 +1005,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
                     Icon(Icons.keyboard_alt_outlined, size: 18, color: foc ? const Color(0xFF0A0F1D) : Colors.white),
                     const SizedBox(width: 8),
                     Text(
-                      _showTvPad ? 'Tuş Takımını Gizle' : 'Kumanda Klavyesi',
+                      _showTvPad ? AppL10n.t(s.appLang, 'pad_hide') : AppL10n.t(s.appLang, 'pad_show'),
                       style: TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w800,
@@ -1061,7 +1063,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
               Padding(
                 padding: const EdgeInsets.all(18),
                 child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisAlignment: MainAxisAlignment.end, children: [
-                  TagPill(hero.kind == 'series' ? 'DİZİ' : 'FİLM', color: kGold.withValues(alpha: 0.2), textColor: kGold),
+                  TagPill(AppL10n.t(s.appLang, hero.kind == 'series' ? 'series_badge' : 'movie_badge'), color: kGold.withValues(alpha: 0.2), textColor: kGold),
                   const SizedBox(height: 6),
                   Text(hero.name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w900, color: Colors.white)),
                   const SizedBox(height: 8),
@@ -1070,13 +1072,13 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
                       style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0A0F1D)),
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => hero.kind == 'series' ? SeriesScreen(s, hero) : MovieDetailScreen(s, hero))),
                       icon: const Icon(Icons.info_outline_rounded, size: 17),
-                      label: const Text('Detaylar', style: TextStyle(fontWeight: FontWeight.w800)),
+                      label: Text(AppL10n.t(s.appLang, 'details'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                     const SizedBox(width: 8),
                     OutlinedButton.icon(
                       onPressed: () => s.toggleWatch(hero.key),
                       icon: const Icon(Icons.add_rounded, size: 17),
-                      label: const Text('Listem'),
+                      label: Text(AppL10n.t(s.appLang, 'watchlist')),
                     ),
                   ]),
                 ]),
@@ -1089,31 +1091,31 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
             scrollDirection: Axis.horizontal,
             padding: const EdgeInsets.symmetric(horizontal: 20),
             children: [
-              _filterTile('all', Icons.apps_rounded, 'Tümü', total),
+              _filterTile('all', Icons.apps_rounded, AppL10n.t(s.appLang, 'all'), total),
               const SizedBox(width: 8),
-              _filterTile('movie', Icons.movie_outlined, 'Filmler', _movies.length),
+              _filterTile('movie', Icons.movie_outlined, AppL10n.t(s.appLang, 'movies'), _movies.length),
               const SizedBox(width: 8),
-              _filterTile('series', Icons.tv_outlined, 'Diziler', _series.length),
+              _filterTile('series', Icons.tv_outlined, AppL10n.t(s.appLang, 'series'), _series.length),
               const SizedBox(width: 8),
-              _filterTile('live', Icons.live_tv_rounded, 'Canlı TV', _chans.length),
+              _filterTile('live', Icons.live_tv_rounded, AppL10n.t(s.appLang, 'live'), _chans.length),
               const SizedBox(width: 8),
-              _filterTile('epg', Icons.calendar_view_day_rounded, 'TV Rehberi', _progs.length),
+              _filterTile('epg', Icons.calendar_view_day_rounded, AppL10n.t(s.appLang, 'guide'), _progs.length),
             ],
           ),
         ),
       ],
       Expanded(
         child: _ctrl.text.trim().isEmpty
-            ? const Center(child: Text('Aramak için yukarıya yazın.', style: TextStyle(color: kTextMuted)))
+            ? Center(child: Text(AppL10n.t(s.appLang, 'type_to_search'), style: const TextStyle(color: kTextMuted)))
             : empty && !_busy
-                ? const Center(child: Text('Sonuç bulunamadı.', style: TextStyle(color: kTextMuted)))
+                ? Center(child: Text(AppL10n.t(s.appLang, 'no_results'), style: const TextStyle(color: kTextMuted)))
                 : ListView(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
                     children: [
-                      if ((_filter == 'all' || _filter == 'movie') && _movies.isNotEmpty) _vodSearchRow('Filmler', _movies),
-                      if ((_filter == 'all' || _filter == 'series') && _series.isNotEmpty) _vodSearchRow('Diziler', _series),
+                      if ((_filter == 'all' || _filter == 'movie') && _movies.isNotEmpty) _vodSearchRow(AppL10n.t(s.appLang, 'movies'), _movies),
+                      if ((_filter == 'all' || _filter == 'series') && _series.isNotEmpty) _vodSearchRow(AppL10n.t(s.appLang, 'series'), _series),
                       if ((_filter == 'all' || _filter == 'live') && _chans.isNotEmpty) ...[
-                        _hdr('Canlı Kanallar (${_chans.length})'),
+                        _hdr('${AppL10n.t(s.appLang, 'live_channels')} (${_chans.length})'),
                         for (var i = 0; i < _chans.length; i++)
                           ListTile(
                             leading: ChannelLogo(_chans[i].logo),
@@ -1133,7 +1135,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
                           ),
                       ],
                       if ((_filter == 'all' || _filter == 'epg') && _progs.isNotEmpty) ...[
-                        _hdr('TV Rehberi Programları (${_progs.length})'),
+                        _hdr('${AppL10n.t(s.appLang, 'epg_programmes')} (${_progs.length})'),
                         for (final r in _progs)
                           ListTile(
                             leading: Text(hm(r['start'] as int), style: const TextStyle(color: kCyan, fontWeight: FontWeight.w700)),

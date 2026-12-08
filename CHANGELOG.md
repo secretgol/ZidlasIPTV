@@ -1,5 +1,11 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.6
+### Global English Default, 100% 10-Language UI Localization & Google TV Xtream Add Fix
+- **English Default Launch Language:** New installations now start cleanly in **English (`en`)** by default (instead of Turkish), with `'Main'` default profile and without auto-seeding Turkish-only channels on non-Turkish launches; Turkish national free channels remain auto-seeded for Turkish (`tr`) or available one-tap in Settings.
+- **100% Full-App Multi-Language Localization (589 Keys × 10 Languages + Arabic RTL):** Completed native translations across **English, Turkish, German, Spanish, Portuguese, French, Italian, Dutch, Russian, and Arabic** (with dynamic `Directionality` RTL layout for Arabic) across every screen — Home, Channels, Live TV, Player Controls/Audio/Subtitles, EPG Guide, Movies/Series, Library, Multiview, Sports Hub, Updater, and Settings.
+- **Google TV / Android TV Xtream Add Fix:** `_editSource` now auto-parses full pasted URLs (`get.php`, `player_api.php`, `xmltv.php`), normalizes base URLs cleanly (`cleanXtreamBaseUrl`), uses `Wrap` + `textInputAction` to prevent TV dialog overflow/D-pad traps, surfaces explicit validation errors when Server URL or Xtream credentials are missing, and offers a one-click **"Send via Phone QR"** shortcut at the top of the Add Source dialog.
+
 ## v1.6.5
 ### Motor Kararlılığı, Stalker/HLS DVR, Yedekleme v2 & TV Odak/Arayüz İyileştirmeleri
 - **Çift Motor & Oynatıcı Kararlılığı:** ExoPlayer listener'ı artık `initialize()` sonrası bağlanır, kayıtlı ses/sessiz durumu oynatma başlangıcında her iki motora (`ExoPlayer` & `libmpv`) uygulanır, `libmpv` dinleyicileri ExoPlayer aktifken hayalet olayları yok sayar ve canlı MPEG-TS Timeshift sarma (`±10 sn` / `±1 dk`) tam çalışır.

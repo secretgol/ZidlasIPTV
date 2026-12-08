@@ -141,6 +141,7 @@ class SettingsView extends StatelessWidget {
     String contentMode = existing?.contentMode ?? 'all';
     int refreshH = existing?.refreshHours ?? 12;
     int epgOff = existing?.epgOffsetMin ?? 0;
+    String? errMsg;
 
     final ok = await showDialog<bool>(
       context: context,
@@ -151,6 +152,20 @@ class SettingsView extends StatelessWidget {
             width: 440,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (existing == null) ...[
+                  SizedBox(
+                    width: double.infinity,
+                    child: OutlinedButton.icon(
+                      onPressed: () {
+                        Navigator.pop(ctx, false);
+                        _showQrPairDialog(context);
+                      },
+                      icon: const Icon(Icons.qr_code_scanner_rounded, size: 18, color: kGold),
+                      label: Text(_t('qr_pair_hint'), style: const TextStyle(fontSize: 12.5)),
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                ],
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final t in [
                     ('m3u', 'M3U URL'),
@@ -164,6 +179,7 @@ class SettingsView extends StatelessWidget {
                       selected: type == t.$1,
                       onSelected: (_) => set(() {
                         type = t.$1;
+                        errMsg = null;
                         if (type == 'stalker' && user.text.trim().isEmpty) {
                           user.text = s.deviceMac;
                         }
@@ -171,37 +187,48 @@ class SettingsView extends StatelessWidget {
                     ),
                 ]),
                 const SizedBox(height: 12),
-                TextField(controller: name, decoration: InputDecoration(labelText: _t('src_name'))),
+                TextField(
+                  controller: name,
+                  textInputAction: TextInputAction.next,
+                  decoration: InputDecoration(labelText: _t('src_name')),
+                ),
                 const SizedBox(height: 10),
                 TextField(
                   controller: url,
+                  keyboardType: TextInputType.url,
+                  textInputAction: TextInputAction.next,
                   onChanged: (val) {
-                    final uri = Uri.tryParse(val.trim());
+                    if (errMsg != null) set(() => errMsg = null);
+                    final trimmed = val.trim();
+                    final uri = Uri.tryParse(trimmed);
+                    final pth = uri?.path.toLowerCase() ?? '';
                     if (uri != null &&
-                        uri.path.toLowerCase().contains('get.php') &&
-                        uri.queryParameters.containsKey('username') &&
-                        uri.queryParameters.containsKey('password')) {
-                      final hostUrl = '${uri.scheme}://${uri.host}${uri.hasPort ? ':${uri.port}' : ''}';
+                        (pth.contains('get.php') || pth.contains('player_api.php') || pth.contains('xmltv.php'))) {
+                      final hostUrl = cleanXtreamBaseUrl(trimmed);
                       set(() {
                         type = 'xtream';
                         url.text = hostUrl;
-                        user.text = uri.queryParameters['username'] ?? '';
-                        pass.text = uri.queryParameters['password'] ?? '';
+                        if ((uri.queryParameters['username'] ?? '').isNotEmpty) {
+                          user.text = uri.queryParameters['username']!;
+                        }
+                        if ((uri.queryParameters['password'] ?? '').isNotEmpty) {
+                          pass.text = uri.queryParameters['password']!;
+                        }
                       });
                     }
                   },
                   decoration: InputDecoration(
                     labelText: switch (type) {
-                      'm3u' => 'M3U bağlantısı (http://...)',
-                      'local_m3u' => 'Dosya yolu (C:\\...\\liste.m3u)',
-                      'stalker' => 'Portal adresi (http://portal.site/c)',
-                      'jellyfin' => 'Sunucu adresi (http://host:8096)',
-                      _ => 'Sunucu (http://host:port)',
+                      'm3u' => _t('src_url_m3u'),
+                      'local_m3u' => _t('src_url_local'),
+                      'stalker' => _t('src_url_portal'),
+                      'jellyfin' => _t('src_url_jellyfin'),
+                      _ => _t('src_url_xtream'),
                     },
                     suffixIcon: type == 'local_m3u'
                         ? IconButton(
                             icon: const Icon(Icons.folder_open_rounded, color: kCyan),
-                            tooltip: 'Dosya Seç',
+                            tooltip: _t('src_pick_file'),
                             onPressed: () async {
                               const tg = XTypeGroup(label: 'M3U Playlist', extensions: ['m3u', 'm3u8', 'txt']);
                               final f = await openFile(acceptedTypeGroups: const [tg]);
@@ -217,6 +244,7 @@ class SettingsView extends StatelessWidget {
                               }
                               set(() {
                                 url.text = chosenPath;
+                                errMsg = null;
                                 if (name.text.trim().isEmpty) {
                                   name.text = p.basenameWithoutExtension(f.name);
                                 }
@@ -232,7 +260,7 @@ class SettingsView extends StatelessWidget {
                     alignment: Alignment.centerLeft,
                     child: OutlinedButton.icon(
                       icon: const Icon(Icons.folder_open_rounded, size: 18, color: kCyan),
-                      label: const Text('Bilgisayardan / Cihazdan Dosya Seç'),
+                      label: Text(_t('src_pick_file_btn')),
                       onPressed: () async {
                         const tg = XTypeGroup(label: 'M3U Playlist', extensions: ['m3u', 'm3u8', 'txt']);
                         final f = await openFile(acceptedTypeGroups: const [tg]);
@@ -248,6 +276,7 @@ class SettingsView extends StatelessWidget {
                         }
                         set(() {
                           url.text = chosenPath;
+                          errMsg = null;
                           if (name.text.trim().isEmpty) {
                             name.text = p.basenameWithoutExtension(f.name);
                           }
@@ -260,6 +289,7 @@ class SettingsView extends StatelessWidget {
                   const SizedBox(height: 10),
                   TextField(
                     controller: user,
+                    textInputAction: TextInputAction.next,
                     decoration: InputDecoration(
                       labelText: _t('src_mac_addr'),
                       suffixIcon: IconButton(
@@ -274,9 +304,24 @@ class SettingsView extends StatelessWidget {
                 ],
                 if (type == 'xtream') ...[
                   const SizedBox(height: 10),
-                  TextField(controller: user, decoration: InputDecoration(labelText: _t('src_user'))),
+                  TextField(
+                    controller: user,
+                    textInputAction: TextInputAction.next,
+                    onChanged: (_) {
+                      if (errMsg != null) set(() => errMsg = null);
+                    },
+                    decoration: InputDecoration(labelText: _t('src_user')),
+                  ),
                   const SizedBox(height: 10),
-                  TextField(controller: pass, obscureText: true, decoration: InputDecoration(labelText: _t('src_pass'))),
+                  TextField(
+                    controller: pass,
+                    obscureText: true,
+                    textInputAction: TextInputAction.done,
+                    onChanged: (_) {
+                      if (errMsg != null) set(() => errMsg = null);
+                    },
+                    decoration: InputDecoration(labelText: _t('src_pass')),
+                  ),
                 ],
                 if (type == 'jellyfin') ...[
                   const SizedBox(height: 10),
@@ -287,37 +332,36 @@ class SettingsView extends StatelessWidget {
                 const SizedBox(height: 10),
                 TextField(controller: ua, decoration: InputDecoration(labelText: _t('src_ua_opt'))),
                 const SizedBox(height: 12),
-                Row(children: [
-                  const Text('İçerik:', style: TextStyle(color: kTextSoft, fontSize: 13)),
-                  const SizedBox(width: 8),
-                  for (final cm in [('all', 'Tümü'), ('live', 'Sadece Canlı'), ('vod', 'Sadece Film/Dizi')])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text(cm.$2),
-                        selected: contentMode == cm.$1,
-                        onSelected: (_) => set(() => contentMode = cm.$1),
-                      ),
+                Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(_t('src_content_lbl'), style: const TextStyle(color: kTextSoft, fontSize: 13)),
+                  for (final cm in [
+                    ('all', _t('src_mode_all')),
+                    ('live', _t('src_mode_live')),
+                    ('vod', _t('src_mode_vod')),
+                  ])
+                    ChoiceChip(
+                      label: Text(cm.$2),
+                      selected: contentMode == cm.$1,
+                      onSelected: (_) => set(() => contentMode = cm.$1),
                     ),
                 ]),
                 const SizedBox(height: 8),
-                Row(children: [
-                  const Text('Yenileme:', style: TextStyle(color: kTextSoft, fontSize: 13)),
-                  const SizedBox(width: 8),
+                Wrap(spacing: 6, runSpacing: 6, crossAxisAlignment: WrapCrossAlignment.center, children: [
+                  Text(_t('src_refresh_lbl'), style: const TextStyle(color: kTextSoft, fontSize: 13)),
                   for (final h in [6, 12, 24])
-                    Padding(
-                      padding: const EdgeInsets.only(right: 6),
-                      child: ChoiceChip(
-                        label: Text('${h}s'),
-                        selected: refreshH == h,
-                        onSelected: (_) => set(() => refreshH = h),
-                      ),
+                    ChoiceChip(
+                      label: Text('${h}h'),
+                      selected: refreshH == h,
+                      onSelected: (_) => set(() => refreshH = h),
                     ),
                 ]),
                 const SizedBox(height: 8),
                 Row(children: [
                   Expanded(
-                    child: Text('EPG Offset: ${epgOff >= 0 ? '+$epgOff' : '$epgOff'} min', style: const TextStyle(color: kTextSoft, fontSize: 12.5)),
+                    child: Text(
+                      _t('src_epg_offset', {'off': epgOff >= 0 ? '+$epgOff' : '$epgOff'}),
+                      style: const TextStyle(color: kTextSoft, fontSize: 12.5),
+                    ),
                   ),
                   IconButton(
                     visualDensity: VisualDensity.compact,
@@ -334,13 +378,37 @@ class SettingsView extends StatelessWidget {
                     onPressed: () => set(() => epgOff = (epgOff + 30).clamp(-180, 180)),
                   ),
                 ]),
+                if (errMsg != null) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                    decoration: BoxDecoration(
+                      color: kLive.withValues(alpha: 0.14),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: kLive.withValues(alpha: 0.6)),
+                    ),
+                    child: Text(errMsg!, style: const TextStyle(color: kLive, fontSize: 12, fontWeight: FontWeight.w600)),
+                  ),
+                ],
               ]),
             ),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('cancel'))),
             FilledButton(
-              onPressed: () => Navigator.pop(ctx, true),
+              onPressed: () {
+                final trimmedUrl = url.text.trim();
+                if (trimmedUrl.isEmpty) {
+                  set(() => errMsg = _t('src_err_url'));
+                  return;
+                }
+                if (type == 'xtream' && (user.text.trim().isEmpty || pass.text.trim().isEmpty)) {
+                  set(() => errMsg = _t('src_err_xtream'));
+                  return;
+                }
+                Navigator.pop(ctx, true);
+              },
               child: Text(existing == null ? _t('add') : _t('save')),
             ),
           ],
@@ -349,7 +417,11 @@ class SettingsView extends StatelessWidget {
     );
 
     final sName = name.text.trim();
-    final sUrl = type == 'local_m3u' ? url.text.trim() : normalizeUrl(url.text);
+    final sUrl = switch (type) {
+      'local_m3u' => url.text.trim(),
+      'xtream' => cleanXtreamBaseUrl(url.text),
+      _ => normalizeUrl(url.text),
+    };
     final sUser = type == 'stalker' ? normalizeMac(user.text) : user.text.trim();
     final sPass = pass.text.trim();
     final sEpg = normalizeUrl(epg.text);
@@ -400,7 +472,7 @@ class SettingsView extends StatelessWidget {
               if (ctx.mounted) Navigator.pop(ctx);
               await s.addSource(src);
               if (context.mounted) {
-                _snack(context, 'Telefondan yayın alındı ve yükleniyor: ${src.name}');
+                _snack(context, AppL10n.t(s.appLang, 'qr_received', {'name': src.name}));
               }
             }).then((ok) {
               if (ctx.mounted) setLocal(() {});
@@ -411,10 +483,10 @@ class SettingsView extends StatelessWidget {
               ? 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${Uri.encodeComponent(srv.url)}'
               : '';
           return AlertDialog(
-            title: const Row(children: [
-              Icon(Icons.qr_code_scanner_rounded, color: kGold),
-              SizedBox(width: 10),
-              Expanded(child: Text('Yerel Ağdan QR ile Ekle')),
+            title: Row(children: [
+              const Icon(Icons.qr_code_scanner_rounded, color: kGold),
+              const SizedBox(width: 10),
+              Expanded(child: Text(_t('qr_local_title'))),
             ]),
             content: Column(mainAxisSize: MainAxisSize.min, children: [
               if (!ready)
@@ -441,7 +513,7 @@ class SettingsView extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: 12),
-                const Text('4 HANELİ DOĞRULAMA KODU', style: TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
+                Text(_t('qr_pin_label'), style: const TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
                 const SizedBox(height: 4),
                 Container(
                   padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
@@ -458,15 +530,15 @@ class SettingsView extends StatelessWidget {
                 const SizedBox(height: 8),
                 Text(srv.url, style: const TextStyle(color: kCyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
                 const SizedBox(height: 6),
-                const Text(
-                  'Aynı Wi-Fi ağındaki telefonunuzla QR kodu okutun (veya adresi tarayıcıya yazın), 4 haneli kodu ve yayın bilgilerinizi girip gönderin.',
+                Text(
+                  _t('qr_scan_hint'),
                   textAlign: TextAlign.center,
-                  style: TextStyle(color: kTextSoft, fontSize: 12),
+                  style: const TextStyle(color: kTextSoft, fontSize: 12),
                 ),
               ],
             ]),
             actions: [
-              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close'))),
             ],
           );
         },
@@ -482,15 +554,15 @@ class SettingsView extends StatelessWidget {
     final val = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('SubDL Altyazı API Anahtarı'),
+        title: Text(_t('subdl_key')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'subdl.com üzerinden ücretsiz API anahtarı (isteğe bağlı)'),
+          decoration: InputDecoration(hintText: _t('subdl_hint')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(_t('save'))),
         ],
       ),
     );
@@ -503,17 +575,17 @@ class SettingsView extends StatelessWidget {
     final val = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('TMDB API Anahtarı'),
+        title: Text(_t('tmdb_key')),
         content: TextField(
           controller: ctrl,
-          decoration: const InputDecoration(
+          decoration: InputDecoration(
             labelText: 'API Key (v3)',
-            hintText: 'Film/dizi özet ve puanları için isteğe bağlı',
+            hintText: _t('tmdb_hint'),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: const Text('Kaydet')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text), child: Text(_t('save'))),
         ],
       ),
     );
@@ -537,25 +609,25 @@ class SettingsView extends StatelessWidget {
                 qrUrl,
                 width: 220,
                 height: 220,
-                errorBuilder: (_, __, ___) => const SizedBox(
+                errorBuilder: (_, __, ___) => SizedBox(
                   width: 220,
                   height: 220,
-                  child: Center(child: Text('QR yüklenemedi', style: TextStyle(color: Colors.black))),
+                  child: Center(child: Text(_t('qr_load_err'), style: const TextStyle(color: Colors.black))),
                 ),
               ),
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Telefon kameranızla okutabilirsiniz.', style: TextStyle(color: kTextSoft, fontSize: 12.5)),
+          Text(_t('qr_scan_hint'), style: const TextStyle(color: kTextSoft, fontSize: 12.5)),
           const SizedBox(height: 4),
           SelectableText(url, style: const TextStyle(color: kCyan, fontSize: 12)),
         ]),
         actions: [
           TextButton(
             onPressed: () => launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication),
-            child: const Text('Tarayıcıda Aç'),
+            child: Text(_t('open_in_browser')),
           ),
-          FilledButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+          FilledButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close'))),
         ],
       ),
     );
@@ -566,18 +638,18 @@ class SettingsView extends StatelessWidget {
     final raw = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Yedek İçe Aktar (JSON)'),
+        title: Text(_t('backup_import_dialog')),
         content: SizedBox(
           width: 440,
           child: TextField(
             controller: ctrl,
             maxLines: 8,
-            decoration: const InputDecoration(hintText: 'Dışa aktarılan JSON yedeğini buraya yapıştırın…'),
+            decoration: InputDecoration(hintText: _t('backup_paste_hint')),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('İçe Aktar')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(_t('import_btn'))),
         ],
       ),
     );
@@ -585,9 +657,9 @@ class SettingsView extends StatelessWidget {
     if (raw == null || raw.isEmpty) return;
     try {
       await s.importBackupJson(raw);
-      if (context.mounted) _snack(context, 'Yedek başarıyla yüklendi.');
+      if (context.mounted) _snack(context, _t('backup_loaded'));
     } catch (e) {
-      if (context.mounted) _snack(context, 'Geçersiz yedek verisi: $e');
+      if (context.mounted) _snack(context, AppL10n.t(s.appLang, 'backup_invalid', {'err': sanitizeError(e)}));
     }
   }
 
@@ -601,12 +673,12 @@ class SettingsView extends StatelessWidget {
         _snack(
           context,
           res.imported > 0
-              ? '${res.imported} içerik İzleme Listenize eklendi (${res.parsed} başlık tarandı).'
-              : '${res.parsed} başlık tarandı ancak mevcut arşivinizde eşleşen bulunamadı.',
+              ? AppL10n.t(s.appLang, 'watchlist_imported', {'imp': '${res.imported}', 'parsed': '${res.parsed}'})
+              : AppL10n.t(s.appLang, 'watchlist_none_matched', {'parsed': '${res.parsed}'}),
         );
       }
     } catch (e) {
-      if (context.mounted) _snack(context, 'Dosya okunamadı: $e');
+      if (context.mounted) _snack(context, AppL10n.t(s.appLang, 'file_read_err', {'err': sanitizeError(e)}));
     }
   }
 
@@ -891,7 +963,7 @@ class SettingsView extends StatelessWidget {
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(color: kCyan.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: kCyan)),
                       child: Column(children: [
-                        const Text('6 Haneli Eşleştirme Kodu (5 dk geçerli)', style: TextStyle(fontSize: 11.5, color: kTextSoft)),
+                        Text(_t('mac_pin_title'), style: const TextStyle(fontSize: 11.5, color: kTextSoft)),
                         const SizedBox(height: 4),
                         SelectableText(pairPin, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 6, color: kGold)),
                       ]),
@@ -1081,12 +1153,12 @@ class SettingsView extends StatelessWidget {
                 const SizedBox(height: 6),
                 Wrap(spacing: 6, runSpacing: 6, children: [
                   for (final r in [
-                    ('continue', 'İzlemeye Devam Et'),
-                    ('top10', 'Top 10'),
-                    ('because', 'İzlediklerinize Göre'),
-                    ('live', 'Canlı Favoriler'),
-                    ('movies', 'Yeni Filmler'),
-                    ('series', 'Yeni Diziler'),
+                    ('continue', _t('row_continue')),
+                    ('top10', _t('row_top10')),
+                    ('because', _t('row_because')),
+                    ('live', _t('row_live')),
+                    ('movies', _t('row_movies')),
+                    ('series', _t('row_series')),
                   ])
                     FilterChip(
                       label: Text(r.$2, style: const TextStyle(fontSize: 11.5)),
@@ -1259,28 +1331,28 @@ class SettingsView extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Kişisel Bulut (WebDAV) Senkronizasyonu'),
+          title: Text(_t('webdav_title')),
           content: SizedBox(
             width: 440,
             child: SingleChildScrollView(
               child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
-                const Text(
-                  'Nextcloud, Yandex Disk, Koofr veya kendi NAS WebDAV hesabınızı bağlayarak cihazlarınız arasında (PC / TV / Telefon) kendi bulutunuzda eşitleme yapın.',
-                  style: TextStyle(fontSize: 12, color: kTextSoft),
+                Text(
+                  _t('webdav_desc'),
+                  style: const TextStyle(fontSize: 12, color: kTextSoft),
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: urlCtrl, decoration: const InputDecoration(labelText: 'WebDAV Klasör URL (https://...)')),
+                TextField(controller: urlCtrl, decoration: InputDecoration(labelText: _t('webdav_url'))),
                 const SizedBox(height: 8),
-                TextField(controller: userCtrl, decoration: const InputDecoration(labelText: 'Kullanıcı Adı')),
+                TextField(controller: userCtrl, decoration: InputDecoration(labelText: _t('webdav_user'))),
                 const SizedBox(height: 8),
-                TextField(controller: passCtrl, obscureText: true, decoration: const InputDecoration(labelText: 'Uygulama Şifresi')),
+                TextField(controller: passCtrl, obscureText: true, decoration: InputDecoration(labelText: _t('webdav_pass'))),
                 const SizedBox(height: 6),
                 CheckboxListTile(
                   contentPadding: EdgeInsets.zero,
                   dense: true,
                   value: includeSecrets,
                   onChanged: (v) => setLocal(() => includeSecrets = v ?? false),
-                  title: const Text('Playlist şifrelerini ve API anahtarlarını dahil et', style: TextStyle(fontSize: 12)),
+                  title: Text(_t('include_secrets'), style: const TextStyle(fontSize: 12)),
                 ),
                 const SizedBox(height: 10),
                 Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1291,7 +1363,7 @@ class SettingsView extends StatelessWidget {
                       if (context.mounted) _snack(context, msg);
                     },
                     icon: const Icon(Icons.cloud_upload_rounded, size: 17),
-                    label: const Text('Buluta Gönder'),
+                    label: Text(_t('webdav_push')),
                   ),
                   OutlinedButton.icon(
                     onPressed: () async {
@@ -1300,20 +1372,20 @@ class SettingsView extends StatelessWidget {
                       if (context.mounted) _snack(context, msg);
                     },
                     icon: const Icon(Icons.cloud_download_rounded, size: 17),
-                    label: const Text('Buluttan Çek'),
+                    label: Text(_t('webdav_pull')),
                   ),
                 ]),
               ]),
             ),
           ),
           actions: [
-            TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+            TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close'))),
             FilledButton(
               onPressed: () async {
                 await s.setWebDavConfig(urlCtrl.text, userCtrl.text, passCtrl.text);
                 if (ctx.mounted) Navigator.pop(ctx);
               },
-              child: const Text('Kaydet'),
+              child: Text(_t('save')),
             ),
           ],
         ),
@@ -1330,7 +1402,7 @@ class SettingsView extends StatelessWidget {
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) => AlertDialog(
-          title: const Text('Yedekleme & Liste İçe Aktarma'),
+          title: Text(_t('backup_import_title')),
           content: SizedBox(
             width: 440,
             child: SingleChildScrollView(
@@ -1338,8 +1410,8 @@ class SettingsView extends StatelessWidget {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.cloud_sync_rounded, color: kCyan),
-                  title: const Text('Kişisel Bulut Senkronizasyonu (WebDAV)'),
-                  subtitle: Text(s.webdavUrl.isEmpty ? 'Nextcloud / Yandex / Koofr / NAS bağla' : s.webdavUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  title: Text(_t('webdav_short')),
+                  subtitle: Text(s.webdavUrl.isEmpty ? _t('webdav_sub') : s.webdavUrl, maxLines: 1, overflow: TextOverflow.ellipsis),
                   onTap: () {
                     Navigator.pop(ctx);
                     _showWebDavDialog(context);
@@ -1349,8 +1421,8 @@ class SettingsView extends StatelessWidget {
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.playlist_add_check_rounded, color: kGold),
-                  title: const Text('Trakt / Letterboxd / MyAnimeList İçe Aktar'),
-                  subtitle: const Text('JSON, CSV veya XML izleme listenizi arşivle eşleştirir'),
+                  title: Text(_t('watchlist_import_title')),
+                  subtitle: Text(_t('watchlist_import_sub')),
                   onTap: () {
                     Navigator.pop(ctx);
                     _importWatchlistFile(context);
@@ -1362,47 +1434,47 @@ class SettingsView extends StatelessWidget {
                   dense: true,
                   value: includeSecrets,
                   onChanged: (v) => setLocal(() => includeSecrets = v ?? false),
-                  title: const Text('Playlist şifrelerini ve API anahtarlarını dahil et', style: TextStyle(fontSize: 12)),
+                  title: Text(_t('include_secrets'), style: const TextStyle(fontSize: 12)),
                 ),
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.copy_all_rounded, color: kCyan),
-                  title: const Text('Yedeği panoya kopyala (JSON v2)'),
+                  title: Text(_t('backup_copy_json')),
                   onTap: () async {
                     final txt = await s.exportBackupJsonV2(includeSecrets: includeSecrets);
                     await Clipboard.setData(ClipboardData(text: txt));
-                    if (context.mounted) _snack(context, 'Yedek JSON panoya kopyalandı.');
+                    if (context.mounted) _snack(context, _t('backup_copied'));
                   },
                 ),
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.save_alt_rounded, color: kGold),
-                  title: const Text('Yedeği dosyaya kaydet'),
+                  title: Text(_t('backup_save_file')),
                   onTap: () async {
                     final path = await s.saveBackupFile(includeSecrets: includeSecrets);
-                    if (context.mounted) _snack(context, 'Kaydedildi: $path');
+                    if (context.mounted) _snack(context, AppL10n.t(s.appLang, 'saved_to', {'path': path}));
                   },
                 ),
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.folder_open_rounded, color: kOk),
-                  title: const Text('Yedek dosyasından içe aktar (.json)'),
+                  title: Text(_t('backup_import_file')),
                   onTap: () async {
-                    const tg = XTypeGroup(label: 'JSON Yedek', extensions: ['json']);
+                    const tg = XTypeGroup(label: 'JSON', extensions: ['json']);
                     final f = await openFile(acceptedTypeGroups: const [tg]);
                     if (f == null) return;
                     try {
                       await s.importBackupJson(await f.readAsString());
-                      if (context.mounted) _snack(context, 'Yedek başarıyla yüklendi.');
+                      if (context.mounted) _snack(context, _t('backup_loaded'));
                     } catch (e) {
-                      if (context.mounted) _snack(context, 'Geçersiz yedek dosyası: $e');
+                      if (context.mounted) _snack(context, AppL10n.t(s.appLang, 'backup_invalid', {'err': sanitizeError(e)}));
                     }
                   },
                 ),
                 ListTile(
                   dense: true,
                   leading: const Icon(Icons.upload_rounded, color: kOk),
-                  title: const Text('Yedek içe aktar (JSON yapıştır)'),
+                  title: Text(_t('backup_paste_json')),
                   onTap: () {
                     Navigator.pop(ctx);
                     _importBackup(context);
@@ -1411,7 +1483,7 @@ class SettingsView extends StatelessWidget {
               ]),
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
         ),
       ),
     );
@@ -1430,7 +1502,7 @@ class SettingsView extends StatelessWidget {
               ListTile(
                 dense: true,
                 leading: const Icon(Icons.system_update_alt_rounded, color: kCyan),
-                title: Text(s.availableUpdate != null ? 'Yeni sürüm: ${s.availableUpdate!.tag}' : 'Güncelleme Kontrolü'),
+                title: Text(s.availableUpdate != null ? '${_t('update_new_ver')}: ${s.availableUpdate!.tag}' : _t('update_check')),
                 subtitle: const Text('GitHub Releases'),
                 trailing: FilledButton(
                   onPressed: () async {
@@ -1439,35 +1511,35 @@ class SettingsView extends StatelessWidget {
                       if (ctx.mounted) Navigator.pop(ctx);
                       if (context.mounted) await showUpdateDialog(context, info);
                     } else if (context.mounted) {
-                      _snack(context, 'Zıdlas IPTV güncel (v$kAppVersion).');
+                      _snack(context, AppL10n.t(s.appLang, 'up_to_date', {'ver': kAppVersion}));
                     }
                   },
-                  child: const Text('Kontrol Et'),
+                  child: Text(_t('check_btn')),
                 ),
               ),
               const Divider(height: 1),
             ],
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               child: Text(
-                'Sorumluluk Reddi: Zıdlas IPTV (GNU GPLv3) hiçbir TV kanalı, film veya medya içeriği sağlamaz. Yalnızca kullanıcının kendi yasal M3U / Xtream / Jellyfin kaynaklarını oynatır.',
-                style: TextStyle(fontSize: 11.5, color: kTextMuted, height: 1.4),
+                _t('disclaimer_short'),
+                style: const TextStyle(fontSize: 11.5, color: kTextMuted, height: 1.4),
               ),
             ),
             ListTile(
               dense: true,
               leading: const Icon(Icons.star_rounded, color: kGold),
-              title: const Text('GitHub\'da Yıldız Ver'),
+              title: Text(_t('star_github')),
               onTap: () => launchUrl(Uri.parse('https://github.com/$kGithubRepo'), mode: LaunchMode.externalApplication),
               trailing: IconButton(
                 icon: const Icon(Icons.qr_code_2_rounded, color: kCyan),
-                onPressed: () => _showQrDialog(context, 'GitHub\'da Yıldız Ver', 'https://github.com/$kGithubRepo'),
+                onPressed: () => _showQrDialog(context, _t('star_github'), 'https://github.com/$kGithubRepo'),
               ),
             ),
             ListTile(
               dense: true,
               leading: const Icon(Icons.coffee_rounded, color: kGold),
-              title: const Text('Kahve Ismarla (Buy Me a Coffee)'),
+              title: Text(_t('buy_coffee')),
               onTap: () => launchUrl(Uri.parse('https://buymeacoffee.com/secretgol'), mode: LaunchMode.externalApplication),
               trailing: IconButton(
                 icon: const Icon(Icons.qr_code_2_rounded, color: kCyan),
@@ -1487,7 +1559,7 @@ class SettingsView extends StatelessWidget {
           ]),
           ),
         ),
-        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat'))],
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
       ),
     );
   }
@@ -1500,8 +1572,8 @@ class SettingsView extends StatelessWidget {
         Card(
           child: ListTile(
             leading: const Icon(Icons.child_care, color: kCyan),
-            title: Text('Profil: ${s.profile.name}'),
-            subtitle: const Text('Çocuk profili · Değiştirmek için dokunun'),
+            title: Text('${_t('profile')}: ${s.profile.name}'),
+            subtitle: Text(_t('kids_tap_switch')),
             trailing: const Icon(Icons.lock_outline),
             onTap: () => _switch(context),
           ),
@@ -1509,8 +1581,8 @@ class SettingsView extends StatelessWidget {
       ]);
     }
 
-    final themeName = kAppThemes.where((t) => t.id == s.themeId).firstOrNull?.name ?? 'tvOS Cam';
-    final langName = AppL10n.supported.where((l) => l.$1 == s.appLang).firstOrNull?.$2 ?? 'Türkçe';
+    final themeName = kAppThemes.where((t) => t.id == s.themeId).firstOrNull?.name ?? 'tvOS Glass';
+    final langName = AppL10n.supported.where((l) => l.$1 == s.appLang).firstOrNull?.$2 ?? 'English';
     final engineLabel = switch (s.playerEngine) { 'mpv' => 'libmpv', 'vlc' => 'VLC', _ => 'ExoPlayer' };
     final hwLabel = switch (s.hwdecMode) { 'auto' => 'HW', 'no' => 'SW', _ => _t('auto') };
 

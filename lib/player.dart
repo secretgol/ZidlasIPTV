@@ -12,6 +12,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:video_player/video_player.dart';
 import 'db.dart';
+import 'l10n.dart';
 import 'models.dart';
 import 'sports.dart';
 import 'store.dart';
@@ -171,52 +172,52 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   bool _pausedByLifecycle = false;
   int _reconnectAttempts = 0;
 
-  static const _langNames = {
-    'tur': 'Türkçe',
-    'tr': 'Türkçe',
-    'eng': 'İngilizce',
-    'en': 'İngilizce',
-    'deu': 'Almanca',
-    'ger': 'Almanca',
-    'de': 'Almanca',
-    'fra': 'Fransızca',
-    'fre': 'Fransızca',
-    'fr': 'Fransızca',
-    'spa': 'İspanyolca',
-    'es': 'İspanyolca',
-    'ita': 'İtalyanca',
-    'it': 'İtalyanca',
-    'rus': 'Rusça',
-    'ru': 'Rusça',
-    'ara': 'Arapça',
-    'ar': 'Arapça',
-    'por': 'Portekizce',
-    'pt': 'Portekizce',
-    'jpn': 'Japonca',
-    'ja': 'Japonca',
-    'kor': 'Korece',
-    'ko': 'Korece',
-    'zho': 'Çince',
-    'chi': 'Çince',
-    'zh': 'Çince',
-    'nld': 'Felemenkçe',
-    'dut': 'Felemenkçe',
-    'nl': 'Felemenkçe',
-    'pol': 'Lehçe',
-    'pl': 'Lehçe',
-    'hin': 'Hintçe',
-    'hi': 'Hintçe',
-    'kur': 'Kürtçe',
-    'ku': 'Kürtçe',
-    'aze': 'Azerice',
-    'az': 'Azerice',
-    'und': 'Belirsiz',
+  static const _langKeys = {
+    'tur': 'lang_tr',
+    'tr': 'lang_tr',
+    'eng': 'lang_en',
+    'en': 'lang_en',
+    'deu': 'lang_de',
+    'ger': 'lang_de',
+    'de': 'lang_de',
+    'fra': 'lang_fr',
+    'fre': 'lang_fr',
+    'fr': 'lang_fr',
+    'spa': 'lang_es',
+    'es': 'lang_es',
+    'ita': 'lang_it',
+    'it': 'lang_it',
+    'rus': 'lang_ru',
+    'ru': 'lang_ru',
+    'ara': 'lang_ar',
+    'ar': 'lang_ar',
+    'por': 'lang_pt',
+    'pt': 'lang_pt',
+    'jpn': 'lang_ja',
+    'ja': 'lang_ja',
+    'kor': 'lang_ko',
+    'ko': 'lang_ko',
+    'zho': 'lang_zh',
+    'chi': 'lang_zh',
+    'zh': 'lang_zh',
+    'nld': 'lang_nl',
+    'dut': 'lang_nl',
+    'nl': 'lang_nl',
+    'pol': 'lang_pl',
+    'pl': 'lang_pl',
+    'hin': 'lang_hi',
+    'hi': 'lang_hi',
+    'kur': 'lang_ku',
+    'ku': 'lang_ku',
+    'aze': 'lang_az',
+    'az': 'lang_az',
+    'und': 'lang_und',
   };
 
   String _friendlyError(Object e) {
     final s = sanitizeError(e);
     if (s.toLowerCase().contains('failed to open')) {
-      return 'Yayın sunucusu bağlantıyı kabul etmedi (aynı hat başka cihazda açık olabilir veya kanal geçici kapalı).';
+      return AppL10n.tr('err_conn_refused');
     }
     return s;
   }
@@ -563,7 +564,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       try {
         url = await widget.state.resolvePlayUrl(rawUrl);
       } catch (e) {
-        if (mounted) setState(() => _error = 'MAC Portal bağlantı hatası: ${sanitizeError(e)}');
+        if (mounted) setState(() => _error = AppL10n.tr('err_mac_conn', {'err': sanitizeError(e)}));
         return;
       }
     }
@@ -580,7 +581,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final ok = await launchUrl(Uri.parse(url), mode: LaunchMode.externalApplication);
       if (mounted) {
         if (!ok) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Harici VLC açılamadı, dahili oynatıcı kullanılıyor.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('err_vlc_fallback'))));
         } else {
           Navigator.pop(context);
           return;
@@ -786,7 +787,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final mm = widget.state.media;
     if (mm.isRecordingChannel(_cur.title)) {
       mm.stopRecordingForChannel(_cur.title);
-      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Kayıt durduruldu.')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('rec_stopped'))));
     } else {
       final url = _cur.variants.isNotEmpty ? _cur.variants[_variantIdx].url : _cur.url;
       mm.startRecording(
@@ -795,7 +796,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         title: _cur.subtitle.isNotEmpty ? '${_cur.title} - ${_cur.subtitle}' : _cur.title,
         userAgent: _cur.userAgent,
       );
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Kayıt başladı: ${_cur.title}')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('rec_started', {'name': _cur.title}))));
     }
     setState(() {});
     _bumpHud();
@@ -805,7 +806,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final key = widget.state.subdlApiKey.trim();
     if (key.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Çevrimiçi altyazı aramak için Ayarlar → SubDL API Anahtarı girin.')),
+        SnackBar(content: Text(AppL10n.tr('subdl_no_key'))),
       );
       return;
     }
@@ -819,14 +820,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
       final list = (j is Map && j['subtitles'] is List) ? j['subtitles'] as List : const [];
       if (list.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Çevrimiçi altyazı bulunamadı.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('sub_not_found'))));
         return;
       }
       if (!mounted) return;
       final picked = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('Altyazı Sonuçları (${list.length})'),
+          title: Text(AppL10n.tr('sub_results', {'n': '${list.length}'})),
           content: SizedBox(
             width: 420,
             height: 340,
@@ -834,7 +835,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               itemCount: list.length,
               itemBuilder: (_, i) {
                 final x = list[i] as Map;
-                final release = '${x['release_name'] ?? x['name'] ?? 'Altyazı ${i + 1}'}';
+                final release = '${x['release_name'] ?? x['name'] ?? '${AppL10n.tr('subtitles')} ${i + 1}'}';
                 final lang = '${x['lang'] ?? ''}'.toUpperCase();
                 final dl = '${x['url'] ?? ''}';
                 final fullUrl = dl.startsWith('http') ? dl : 'https://dl.subdl.com$dl';
@@ -847,7 +848,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               },
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('cancel')))],
         ),
       );
       if (picked != null && picked.isNotEmpty) {
@@ -867,12 +868,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
         await player.setSubtitleTrack(SubtitleTrack.uri(trackUri));
         await widget.state.saveTrackPref(_cur.key, subUrl: trackUri);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı yüklendi ve kaydedildi.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('sub_loaded_saved'))));
         }
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Altyazı araması başarısız oldu.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('sub_search_fail'))));
       }
     }
   }
@@ -882,7 +883,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (query.isEmpty) return;
     try {
       final headers = <String, String>{
-        'User-Agent': 'ZidlasIPTV v1.6.0',
+        'User-Agent': 'ZidlasIPTV v1.6.6',
         'Accept': 'application/json',
         if (widget.state.openSubtitlesApiKey.isNotEmpty) 'Api-Key': widget.state.openSubtitlesApiKey,
       };
@@ -892,20 +893,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       final r = await http.get(uri, headers: headers).timeout(const Duration(seconds: 12));
       if (r.statusCode != 200 || !mounted) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles yanıt vermedi; SubDL deneyebilirsiniz.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('os_no_resp'))));
         }
         return;
       }
       final raw = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
       final list = raw is List ? raw : const [];
       if (list.isEmpty) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles üzerinde altyazı bulunamadı.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('os_not_found'))));
         return;
       }
       final picked = await showDialog<String>(
         context: context,
         builder: (ctx) => AlertDialog(
-          title: Text('OpenSubtitles Sonuçları (${list.length})'),
+          title: Text(AppL10n.tr('os_results', {'n': '${list.length}'})),
           content: SizedBox(
             width: 440,
             height: 340,
@@ -913,7 +914,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               itemCount: list.length.clamp(0, 30),
               itemBuilder: (_, i) {
                 final x = list[i] as Map;
-                final release = '${x['SubFileName'] ?? x['MovieReleaseName'] ?? 'Altyazı ${i + 1}'}';
+                final release = '${x['SubFileName'] ?? x['MovieReleaseName'] ?? '${AppL10n.tr('subtitles')} ${i + 1}'}';
                 final lang = '${x['ISO639'] ?? x['LanguageName'] ?? ''}'.toUpperCase();
                 final dl = '${x['SubDownloadLink'] ?? ''}'.replaceAll('.gz', '');
                 return ListTile(
@@ -925,19 +926,19 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               },
             ),
           ),
-          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal'))],
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('cancel')))],
         ),
       );
       if (picked != null && picked.isNotEmpty) {
         await player.setSubtitleTrack(SubtitleTrack.uri(picked));
         await widget.state.saveTrackPref(_cur.key, subUrl: picked);
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles altyazısı yüklendi.')));
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('os_loaded'))));
         }
       }
     } catch (_) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('OpenSubtitles araması başarısız oldu.')));
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('os_search_fail'))));
       }
     }
   }
@@ -947,15 +948,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     final url = await showDialog<String>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Harici Altyazı URL'),
+        title: Text(AppL10n.tr('ext_sub_url')),
         content: TextField(
           controller: ctrl,
           autofocus: true,
-          decoration: const InputDecoration(hintText: 'https://.../altyazi.srt veya .vtt'),
+          decoration: InputDecoration(hintText: AppL10n.tr('ext_sub_hint')),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('İptal')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: const Text('Yükle')),
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('cancel'))),
+          FilledButton(onPressed: () => Navigator.pop(ctx, ctrl.text.trim()), child: Text(AppL10n.tr('load'))),
         ],
       ),
     );
@@ -993,13 +994,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   String _langLabel(String? lang) {
     if (lang == null || lang.trim().isEmpty) return '';
-    final key = lang.trim().toLowerCase();
-    return _langNames[key] ?? lang.toUpperCase();
+    final k = _langKeys[lang.trim().toLowerCase()];
+    return k != null ? AppL10n.tr(k) : lang.toUpperCase();
   }
 
   String _name(String? title, String? lang, String id) {
-    if (id == 'auto') return 'Otomatik';
-    if (id == 'no') return 'Kapalı';
+    if (id == 'auto') return AppL10n.tr('auto');
+    if (id == 'no') return AppL10n.tr('off');
     final l = _langLabel(lang);
     final t = (title ?? '').trim();
     if (t.isNotEmpty && l.isNotEmpty && !t.toLowerCase().contains(l.toLowerCase())) {
@@ -1007,7 +1008,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
     if (l.isNotEmpty) return l;
     if (t.isNotEmpty) return t;
-    return 'Parça $id';
+    return AppL10n.tr('track_n', {'id': id});
   }
 
   Widget _tvSheetTile({
@@ -1139,8 +1140,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               Row(children: [
                 const Icon(Icons.speed_rounded, color: kCyan),
                 const SizedBox(width: 8),
-                const Expanded(child: Text('Oynatma Hızı', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                Expanded(child: Text(AppL10n.tr('playback_speed'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
               ]),
               const SizedBox(height: 10),
               Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1177,21 +1178,21 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ? Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Row(children: [
-                        Icon(Icons.audiotrack_rounded, color: kCyan),
-                        SizedBox(width: 8),
-                        Expanded(child: Text('Ses Dili & Ses Ayarları', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                      Row(children: [
+                        const Icon(Icons.audiotrack_rounded, color: kCyan),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(AppL10n.tr('audio_settings_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
                       ]),
                       const SizedBox(height: 12),
-                      const Text(
-                        'Canlı yayında çoklu ses parçası, ses dengeleme ve senkron ayarı için gelişmiş libmpv motoruna geçebilirsiniz.',
-                        style: TextStyle(color: kTextSoft, fontSize: 13),
+                      Text(
+                        AppL10n.tr('exo_audio_hint'),
+                        style: const TextStyle(color: kTextSoft, fontSize: 13),
                       ),
                       const SizedBox(height: 14),
                       _tvSheetTile(
                         autofocus: true,
                         icon: Icons.swap_horiz_rounded,
-                        title: 'Çoklu Ses / Altyazı İçin libmpv Motoruna Geç',
+                        title: AppL10n.tr('switch_mpv_audio'),
                         onTap: () {
                           Navigator.pop(ctx);
                           setState(() => _exoFailed = true);
@@ -1200,7 +1201,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       ),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                        child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
                       ),
                     ]),
                   )
@@ -1219,10 +1220,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             child: Row(children: [
                               const Icon(Icons.audiotrack_rounded, color: kCyan),
                               const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text('Ses Dili / Ses Parçaları', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kCyan)),
+                              Expanded(
+                                child: Text(AppL10n.tr('audio_tracks'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kCyan)),
                               ),
-                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
                             ]),
                           ),
                           const Divider(height: 12),
@@ -1240,14 +1241,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               },
                             ),
                           const Divider(height: 18),
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                            child: Text('Ses Dengeleme', style: TextStyle(fontWeight: FontWeight.bold, color: kGold, fontSize: 13.5)),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: Text(AppL10n.tr('audio_leveling'), style: const TextStyle(fontWeight: FontWeight.bold, color: kGold, fontSize: 13.5)),
                           ),
                           Padding(
                             padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                             child: Wrap(spacing: 8, runSpacing: 8, children: [
-                              for (final m in [('default', 'Varsayılan'), ('speech', 'Net Konuşma'), ('night', 'Gece Modu')])
+                              for (final m in [('default', AppL10n.tr('lvl_default')), ('speech', AppL10n.tr('lvl_speech')), ('night', AppL10n.tr('lvl_night'))])
                                 _tvChoiceBtn(
                                   label: m.$2,
                                   selected: _audioMode == m.$1,
@@ -1263,8 +1264,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             icon: Icons.speaker_group_rounded,
                             iconColor: kGold,
                             selected: widget.state.bluetoothDownmix,
-                            title: 'Bluetooth / Stereo Downmix (AC3 · E-AC3 · DTS)',
-                            subtitle: widget.state.bluetoothDownmix ? 'Açık (2.0 Stereo)' : 'Kapalı (Orijinal Çok Kanallı)',
+                            title: AppL10n.tr('bt_downmix_title'),
+                            subtitle: AppL10n.tr(widget.state.bluetoothDownmix ? 'bt_downmix_on' : 'bt_downmix_off'),
                             onTap: () async {
                               final v = !widget.state.bluetoothDownmix;
                               await widget.state.setBluetoothDownmix(v);
@@ -1279,7 +1280,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             child: Row(children: [
                               Expanded(
                                 child: Text(
-                                  'Ses Senkronu: ${widget.state.audioDelayMs >= 0 ? '+${widget.state.audioDelayMs}' : '${widget.state.audioDelayMs}'} ms',
+                                  AppL10n.tr('audio_sync_lbl', {
+                                    'ms': widget.state.audioDelayMs >= 0 ? '+${widget.state.audioDelayMs}' : '${widget.state.audioDelayMs}',
+                                  }),
                                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                                 ),
                               ),
@@ -1294,7 +1297,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               ),
                               const SizedBox(width: 6),
                               _tvChoiceBtn(
-                                label: 'Sıfırla',
+                                label: AppL10n.tr('reset'),
                                 selected: widget.state.audioDelayMs == 0,
                                 onTap: () async {
                                   await widget.state.setAudioDelayMs(0);
@@ -1338,16 +1341,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ? Padding(
                     padding: const EdgeInsets.all(20),
                     child: Column(mainAxisSize: MainAxisSize.min, children: [
-                      const Row(children: [
-                        Icon(Icons.subtitles_rounded, color: kCyan),
-                        SizedBox(width: 8),
-                        Expanded(child: Text('Altyazı Seçimi', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                      Row(children: [
+                        const Icon(Icons.subtitles_rounded, color: kCyan),
+                        const SizedBox(width: 8),
+                        Expanded(child: Text(AppL10n.tr('sub_select_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
                       ]),
                       const SizedBox(height: 12),
                       _tvSheetTile(
                         autofocus: true,
                         icon: Icons.swap_horiz_rounded,
-                        title: 'Altyazı Desteği İçin libmpv Motoruna Geç',
+                        title: AppL10n.tr('switch_mpv_sub'),
                         onTap: () {
                           Navigator.pop(ctx);
                           setState(() => _exoFailed = true);
@@ -1356,7 +1359,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       ),
                       Align(
                         alignment: Alignment.centerRight,
-                        child: TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                        child: TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
                       ),
                     ]),
                   )
@@ -1375,10 +1378,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             child: Row(children: [
                               const Icon(Icons.subtitles_rounded, color: kCyan),
                               const SizedBox(width: 8),
-                              const Expanded(
-                                child: Text('Altyazı Seçimi & Boyut / Senkron', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kCyan)),
+                              Expanded(
+                                child: Text(AppL10n.tr('sub_sync_dialog_title'), style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 16, color: kCyan)),
                               ),
-                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
                             ]),
                           ),
                           const Divider(height: 12),
@@ -1398,7 +1401,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           const Divider(height: 14),
                           _tvSheetTile(
                             icon: Icons.search_rounded,
-                            title: 'Çevrimiçi Altyazı Ara (SubDL · TR/EN)',
+                            title: AppL10n.tr('search_subdl_btn'),
                             onTap: () {
                               Navigator.pop(ctx);
                               _searchOnlineSubtitles();
@@ -1407,7 +1410,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           _tvSheetTile(
                             icon: Icons.closed_caption_outlined,
                             iconColor: kGold,
-                            title: 'Çevrimiçi Altyazı Ara (OpenSubtitles · TR/EN)',
+                            title: AppL10n.tr('search_os_btn'),
                             onTap: () {
                               Navigator.pop(ctx);
                               _searchOpenSubtitles();
@@ -1416,21 +1419,26 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           _tvSheetTile(
                             icon: Icons.link_rounded,
                             iconColor: kGold,
-                            title: 'Harici Altyazı URL Ekle (.srt / .vtt)',
+                            title: AppL10n.tr('add_ext_sub_btn'),
                             onTap: () {
                               Navigator.pop(ctx);
                               _addExternalSubtitle();
                             },
                           ),
                           const Divider(height: 16),
-                          const Padding(
-                            padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                            child: Text('Altyazı Boyutu', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan, fontSize: 13.5)),
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                            child: Text(AppL10n.tr('sub_size_lbl'), style: const TextStyle(fontWeight: FontWeight.bold, color: kCyan, fontSize: 13.5)),
                           ),
                           Padding(
                             padding: const EdgeInsets.symmetric(horizontal: 16),
                             child: Wrap(spacing: 8, runSpacing: 8, children: [
-                              for (final opt in [(0.75, 'Küçük'), (1.0, 'Normal'), (1.35, 'Büyük'), (1.65, 'Çok Büyük')])
+                              for (final opt in [
+                                (0.75, AppL10n.tr('size_small')),
+                                (1.0, AppL10n.tr('size_normal')),
+                                (1.35, AppL10n.tr('size_large')),
+                                (1.65, AppL10n.tr('size_xlarge')),
+                              ])
                                 _tvChoiceBtn(
                                   label: opt.$2,
                                   selected: (_subScale - opt.$1).abs() < 0.05,
@@ -1448,7 +1456,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             child: Row(children: [
                               Expanded(
                                 child: Text(
-                                  'Altyazı Senkronu: ${_subDelay >= 0 ? '+${_subDelay.toStringAsFixed(1)}' : _subDelay.toStringAsFixed(1)} sn',
+                                  AppL10n.tr('sub_sync_lbl', {
+                                    'sec': _subDelay >= 0 ? '+${_subDelay.toStringAsFixed(1)}' : _subDelay.toStringAsFixed(1),
+                                  }),
                                   style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
                                 ),
                               ),
@@ -1463,7 +1473,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               ),
                               const SizedBox(width: 6),
                               _tvChoiceBtn(
-                                label: 'Sıfırla',
+                                label: AppL10n.tr('reset'),
                                 selected: _subDelay.abs() < 0.05,
                                 onTap: () async {
                                   setState(() => _subDelay = 0.0);
@@ -1511,15 +1521,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 child: Row(children: [
                   const Icon(Icons.tune_rounded, color: kCyan),
                   const SizedBox(width: 8),
-                  const Expanded(child: Text('Oynatıcı Seçenekleri', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
-                  TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Kapat')),
+                  Expanded(child: Text(AppL10n.tr('player_opts_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
+                  TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
                 ]),
               ),
               const Divider(height: 12),
               if (_cur.variants.length > 1) ...[
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 4, 16, 8),
-                  child: Text('Kalite / Kaynak Varyantı', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+                  child: Text(AppL10n.tr('quality_variant'), style: const TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -1540,7 +1550,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               _tvSheetTile(
                 autofocus: true,
                 icon: Icons.audiotrack_rounded,
-                title: 'Ses Dili / Ses Parçaları & Senkron',
+                title: AppL10n.tr('audio_tracks_sync'),
                 onTap: () {
                   Navigator.pop(ctx);
                   _showAudioSheet();
@@ -1548,7 +1558,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ),
               _tvSheetTile(
                 icon: Icons.subtitles_rounded,
-                title: 'Altyazılar & Boyut / Senkron',
+                title: AppL10n.tr('subs_size_sync'),
                 onTap: () {
                   Navigator.pop(ctx);
                   _showSubtitleSheet();
@@ -1557,7 +1567,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               if (!_cur.isLive)
                 _tvSheetTile(
                   icon: Icons.speed_rounded,
-                  title: 'Oynatma Hızı (${_rate}x)',
+                  title: AppL10n.tr('playback_speed_val', {'rate': '$_rate'}),
                   onTap: () {
                     Navigator.pop(ctx);
                     _showSpeedSheet();
@@ -1566,8 +1576,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               if (_cur.isLive && _cur.zapList.length > 1)
                 _tvSheetTile(
                   icon: Icons.picture_in_picture_alt_rounded,
-                  title: _pipChannel != null ? 'PiP Kapat (${_pipChannel!.displayName})' : 'İkinci Yayın (PiP Pencere)',
-                  subtitle: 'Köşede ikinci bir canlı kanalı sessiz takip et',
+                  title: _pipChannel != null ? AppL10n.tr('pip_close', {'name': _pipChannel!.displayName}) : AppL10n.tr('pip_open'),
+                  subtitle: AppL10n.tr('pip_sub'),
                   onTap: () async {
                     Navigator.pop(ctx);
                     if (_pipChannel != null) {
@@ -1577,7 +1587,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     final picked = await showDialog<Channel>(
                       context: context,
                       builder: (dCtx) => AlertDialog(
-                        title: const Text('İkinci Yayın (PiP) Kanal Seç'),
+                        title: Text(AppL10n.tr('pip_pick_chan')),
                         content: SizedBox(
                           width: 380,
                           height: 360,
@@ -1594,7 +1604,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                             },
                           ),
                         ),
-                        actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: const Text('İptal'))],
+                        actions: [TextButton(onPressed: () => Navigator.pop(dCtx), child: Text(AppL10n.tr('cancel')))],
                       ),
                     );
                     if (picked != null) await _startPipChannel(picked);
@@ -1603,26 +1613,26 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               _tvSheetTile(
                 icon: Icons.open_in_new_rounded,
                 iconColor: kGold,
-                title: 'Harici Oynatıcıda Aç (VLC / MX Player)',
+                title: AppL10n.tr('open_ext_player'),
                 onTap: () async {
                   Navigator.pop(ctx);
                   final u = _cur.variants.isNotEmpty ? _cur.variants[_variantIdx].url : _cur.url;
                   final ok = await launchUrl(Uri.parse(u), mode: LaunchMode.externalApplication);
                   if (!ok && mounted) {
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Harici oynatıcı açılamadı.')));
+                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('open_ext_fail'))));
                   }
                 },
               ),
               if (Platform.isAndroid && _cur.isLive) ...[
                 const Divider(height: 18),
-                const Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                  child: Text('Canlı TV Oynatıcı Motoru', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                  child: Text(AppL10n.tr('live_engine_lbl'), style: const TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
                 ),
                 Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Wrap(spacing: 8, runSpacing: 8, children: [
-                    for (final e in [('exo', 'ExoPlayer (Önerilen)'), ('mpv', 'libmpv')])
+                    for (final e in [('exo', AppL10n.tr('exo_rec')), ('mpv', 'libmpv')])
                       _tvChoiceBtn(
                         label: e.$2,
                         selected: widget.state.playerEngine == e.$1,
@@ -1637,14 +1647,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ),
               ],
               const Divider(height: 18),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text('Video Çözücü (Donanım Hızlandırma)', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(AppL10n.tr('video_decoder'), style: const TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [
-                  for (final h in [('auto-safe', 'Otomatik'), ('auto', 'Donanım (HW)'), ('no', 'Yazılım (SW)')])
+                  for (final h in [('auto-safe', AppL10n.tr('auto')), ('auto', AppL10n.tr('hwdec_hw')), ('no', AppL10n.tr('hwdec_sw'))])
                     _tvChoiceBtn(
                       label: h.$2,
                       selected: widget.state.hwdecMode == h.$1,
@@ -1657,16 +1667,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ]),
               ),
               const Divider(height: 18),
-              const Padding(
-                padding: EdgeInsets.fromLTRB(16, 0, 16, 8),
-                child: Text('Uyku Zamanlayıcı', style: TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+                child: Text(AppL10n.tr('sleep_timer'), style: const TextStyle(fontWeight: FontWeight.bold, color: kCyan)),
               ),
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 16),
                 child: Wrap(spacing: 8, runSpacing: 8, children: [
                   for (final m in [0, 15, 30, 60, 90])
                     _tvChoiceBtn(
-                      label: m == 0 ? 'Kapalı' : '$m dk',
+                      label: m == 0 ? AppL10n.tr('off') : '$m m',
                       selected: _sleepMinutes == m,
                       onTap: () {
                         _setSleepTimer(m);
@@ -1793,7 +1803,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 const Icon(Icons.live_tv_rounded, color: kCyan, size: 18),
                 const SizedBox(width: 8),
                 Expanded(
-                  child: Text('Hızlı Kanal Listesi (${list.length})', style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
+                  child: Text(AppL10n.tr('quick_chan_list', {'n': '${list.length}'}), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13.5)),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded, size: 20),
@@ -2050,7 +2060,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         borderRadius: BorderRadius.circular(6),
                       ),
                       child: Text(
-                        isAtLive ? '● CANLI' : '-${formatDuration(behindSec)}',
+                        isAtLive ? '● ${AppL10n.tr('live_badge')}' : '-${formatDuration(behindSec)}',
                         style: TextStyle(
                           color: isAtLive ? kLive : kGold,
                           fontSize: 11,
@@ -2098,7 +2108,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     ),
                     if (!isAtLive)
                       _tvBarPill(
-                        label: 'Canlıya Dön',
+                        label: AppL10n.tr('return_live'),
                         active: true,
                         onPressed: () {
                           if (canScrub) {
@@ -2169,13 +2179,13 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       _tvBarIcon(
                         icon: Icons.list_rounded,
                         iconColor: _showChannelDrawer ? kCyan : Colors.white,
-                        tooltip: 'Hızlı Kanal Listesi',
+                        tooltip: AppL10n.tr('quick_chan_btn'),
                         onPressed: () => setState(() => _showChannelDrawer = !_showChannelDrawer),
                       ),
                       const SizedBox(width: 6),
                       _tvBarIcon(
                         icon: Icons.skip_previous_rounded,
-                        tooltip: 'Önceki kanal',
+                        tooltip: AppL10n.tr('prev_chan'),
                         onPressed: () => _zap(-1),
                       ),
                       const SizedBox(width: 6),
@@ -2183,14 +2193,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     if (!_cur.isLive) ...[
                       _tvBarIcon(
                         icon: Icons.fast_rewind_rounded,
-                        tooltip: '1 dk geri',
+                        tooltip: AppL10n.tr('seek_back_1m'),
                         onPressed: () => _seekBy(-60),
                       ),
                       const SizedBox(width: 6),
                     ],
                     _tvBarIcon(
                       icon: Icons.replay_10_rounded,
-                      tooltip: '10 sn geri',
+                      tooltip: AppL10n.tr('seek_back_10s'),
                       onPressed: () => _seekBy(-10),
                     ),
                     const SizedBox(width: 8),
@@ -2199,20 +2209,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       primary: true,
                       iconSize: 27,
                       icon: _playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-                      tooltip: _playing ? 'Durdur' : 'Oynat',
+                      tooltip: AppL10n.tr(_playing ? 'pause_btn' : 'play_btn'),
                       onPressed: _togglePlayPause,
                     ),
                     if (!_cur.isLive) ...[
                       const SizedBox(width: 8),
                       _tvBarIcon(
                         icon: Icons.forward_10_rounded,
-                        tooltip: '10 sn ileri',
+                        tooltip: AppL10n.tr('seek_fwd_10s'),
                         onPressed: () => _seekBy(10),
                       ),
                       const SizedBox(width: 6),
                       _tvBarIcon(
                         icon: Icons.fast_forward_rounded,
-                        tooltip: '1 dk ileri',
+                        tooltip: AppL10n.tr('seek_fwd_1m'),
                         onPressed: () => _seekBy(60),
                       ),
                     ],
@@ -2220,7 +2230,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       const SizedBox(width: 6),
                       _tvBarIcon(
                         icon: Icons.skip_next_rounded,
-                        tooltip: 'Sonraki kanal',
+                        tooltip: AppL10n.tr('next_chan'),
                         onPressed: () => _zap(1),
                       ),
                     ],
@@ -2240,14 +2250,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               : (_volume < 50 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
                           iconColor: _muted ? kLive : kCyan,
                           iconSize: 19,
-                          tooltip: _muted ? 'Sesi aç' : 'Sessiz',
+                          tooltip: AppL10n.tr(_muted ? 'unmute_btn' : 'mute_btn'),
                           onPressed: _toggleMute,
                         ),
                         const SizedBox(width: 4),
                         _tvBarIcon(
                           icon: Icons.remove_rounded,
                           iconSize: 18,
-                          tooltip: 'Sesi kıs (-10%)',
+                          tooltip: AppL10n.tr('vol_down_btn'),
                           onPressed: () => _adjustVolume(-10),
                         ),
                         ExcludeFocus(
@@ -2278,7 +2288,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         _tvBarIcon(
                           icon: Icons.add_rounded,
                           iconSize: 18,
-                          tooltip: 'Sesi aç (+10%)',
+                          tooltip: AppL10n.tr('vol_up_btn'),
                           onPressed: () => _adjustVolume(10),
                         ),
                         Padding(
@@ -2295,7 +2305,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     _tvBarPill(
                       icon: Icons.audiotrack_rounded,
                       iconColor: realAudioCount > 1 ? kGold : kCyan,
-                      label: realAudioCount > 1 ? 'Ses / Dil ($realAudioCount)' : 'Ses / Dil',
+                      label: realAudioCount > 1 ? '${AppL10n.tr('audio_lang')} ($realAudioCount)' : AppL10n.tr('audio_lang'),
                       onPressed: _showAudioSheet,
                     ),
                     const SizedBox(width: 6),
@@ -2303,7 +2313,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     _tvBarPill(
                       icon: Icons.subtitles_rounded,
                       iconColor: realSubCount > 0 ? kGold : kCyan,
-                      label: realSubCount > 0 ? 'Altyazı ($realSubCount)' : 'Altyazı',
+                      label: realSubCount > 0 ? '${AppL10n.tr('subtitles')} ($realSubCount)' : AppL10n.tr('subtitles'),
                       onPressed: _showSubtitleSheet,
                     ),
                     if (!_cur.isLive) ...[
@@ -2331,7 +2341,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         icon: Icons.sports_soccer_rounded,
                         iconColor: widget.state.showSportsOverlay ? kCyan : kTextSoft,
                         active: widget.state.showSportsOverlay,
-                        label: 'Skorlar',
+                        label: AppL10n.tr('scores_btn'),
                         onPressed: () {
                           widget.state.setShowSportsOverlay(!widget.state.showSportsOverlay);
                           setState(() {});
@@ -2341,20 +2351,20 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       _tvBarIcon(
                         icon: isRec ? Icons.stop_circle : Icons.fiber_manual_record,
                         iconColor: isRec ? kLive : Colors.white,
-                        tooltip: isRec ? 'Kaydı durdur' : 'Canlı kaydet',
+                        tooltip: AppL10n.tr(isRec ? 'rec_stop_btn' : 'rec_live_btn'),
                         onPressed: _toggleRecord,
                       ),
                     ],
                     const SizedBox(width: 6),
                     _tvBarIcon(
                       icon: Icons.aspect_ratio_rounded,
-                      tooltip: 'En-boy oranı',
+                      tooltip: AppL10n.tr('aspect_btn'),
                       onPressed: _toggleFit,
                     ),
                     const SizedBox(width: 6),
                     _tvBarIcon(
                       icon: Icons.tune_rounded,
-                      tooltip: 'Diğer ayarlar (Uyku / Çözücü)',
+                      tooltip: AppL10n.tr('other_settings'),
                       onPressed: _showOptionsSheet,
                     ),
                   ]),
@@ -2443,7 +2453,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           child: Row(children: [
                             IconButton(
                               icon: const Icon(Icons.arrow_back_rounded),
-                              tooltip: 'Geri dön',
+                              tooltip: AppL10n.tr('back'),
                               onPressed: () => Navigator.pop(context),
                             ),
                             if (_cur.isLive) ...[const LiveBadge(), const SizedBox(width: 10)],
@@ -2463,10 +2473,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         if (_error != null)
                           MaterialBanner(
                             backgroundColor: kPanel,
-                            content: Text('Yayın hatası: $_error', maxLines: 2, overflow: TextOverflow.ellipsis),
+                            content: Text(AppL10n.tr('stream_error', {'err': '$_error'}), maxLines: 2, overflow: TextOverflow.ellipsis),
                             actions: [
-                              TextButton(onPressed: _retryFromStart, child: const Text('Tekrar dene', style: TextStyle(color: kCyan))),
-                              TextButton(onPressed: () => setState(() => _error = null), child: const Text('Kapat')),
+                              TextButton(onPressed: _retryFromStart, child: Text(AppL10n.tr('retry'), style: const TextStyle(color: kCyan))),
+                              TextButton(onPressed: () => setState(() => _error = null), child: Text(AppL10n.tr('close'))),
                             ],
                           ),
                       ]),
@@ -2518,7 +2528,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                           ),
                           const SizedBox(width: 10),
                           Text(
-                            _muted ? 'Sessiz' : 'Ses: %${_volume.round()}',
+                            _muted ? AppL10n.tr('mute_btn') : AppL10n.tr('vol_osd', {'v': '${_volume.round()}'}),
                             style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w800, color: Colors.white),
                           ),
                         ]),
@@ -2542,7 +2552,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         _seekBy(85);
                       },
                       icon: const Icon(Icons.skip_next_rounded, size: 20),
-                      label: const Text('Intro Atla (+85 sn)', style: TextStyle(fontWeight: FontWeight.w800)),
+                      label: Text(AppL10n.tr('skip_intro'), style: const TextStyle(fontWeight: FontWeight.w800)),
                     ),
                   ),
 
@@ -2561,7 +2571,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18)],
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Text('SONRAKİ BÖLÜM · $_nextCountdown sn', style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGold, letterSpacing: 0.6)),
+                        Text(AppL10n.tr('next_ep_cd', {'sec': '$_nextCountdown'}), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGold, letterSpacing: 0.6)),
                         const SizedBox(height: 4),
                         Text(_nextEpisodeItem!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white)),
                         const SizedBox(height: 10),
@@ -2571,7 +2581,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0A0F1D)),
                               onPressed: _playNextEpisode,
                               icon: const Icon(Icons.play_arrow_rounded, size: 18),
-                              label: const Text('Şimdi Geç', style: TextStyle(fontWeight: FontWeight.w800)),
+                              label: Text(AppL10n.tr('skip_now'), style: const TextStyle(fontWeight: FontWeight.w800)),
                             ),
                           ),
                           const SizedBox(width: 8),
@@ -2584,7 +2594,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                 _nextCountdown = 0;
                               });
                             },
-                            child: const Text('İptal'),
+                            child: Text(AppL10n.tr('cancel')),
                           ),
                         ]),
                       ]),

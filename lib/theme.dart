@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'l10n.dart';
 
 // Default palette: Zümrüt Gece — derin gece laciverti & zümrüt yeşili
 const kBg = Color(0xFF0B0E17);
@@ -265,8 +266,8 @@ ThemeData buildTheme([String themeId = 'tvos_glass', int customAccentHex = 0, St
 }
 
 class LiveBadge extends StatelessWidget {
-  final String text;
-  const LiveBadge({this.text = 'CANLI', super.key});
+  final String? text;
+  const LiveBadge({this.text, super.key});
 
   @override
   Widget build(BuildContext context) => Container(
@@ -283,7 +284,7 @@ class LiveBadge extends StatelessWidget {
           ),
           const SizedBox(width: 4),
           Text(
-            text,
+            text ?? AppL10n.tr('live_badge'),
             style: const TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w800, letterSpacing: 0.4),
           ),
         ]),
