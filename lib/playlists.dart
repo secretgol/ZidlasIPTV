@@ -150,8 +150,10 @@ class SettingsView extends StatelessWidget {
           title: Text(existing == null ? _t('add_source') : _t('edit_source')),
           content: SizedBox(
             width: 440,
-            child: SingleChildScrollView(
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
+            child: Column(mainAxisSize: MainAxisSize.min, children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, children: [
                 if (existing == null) ...[
                   SizedBox(
                     width: double.infinity,
@@ -378,21 +380,23 @@ class SettingsView extends StatelessWidget {
                     onPressed: () => set(() => epgOff = (epgOff + 30).clamp(-180, 180)),
                   ),
                 ]),
-                if (errMsg != null) ...[
-                  const SizedBox(height: 10),
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                    decoration: BoxDecoration(
-                      color: kLive.withValues(alpha: 0.14),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: kLive.withValues(alpha: 0.6)),
-                    ),
-                    child: Text(errMsg!, style: const TextStyle(color: kLive, fontSize: 12, fontWeight: FontWeight.w600)),
-                  ),
-                ],
               ]),
             ),
+            ),
+            if (errMsg != null) ...[
+              const SizedBox(height: 10),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                decoration: BoxDecoration(
+                  color: kLive.withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: kLive.withValues(alpha: 0.6)),
+                ),
+                child: Text(errMsg!, style: const TextStyle(color: kLive, fontSize: 12, fontWeight: FontWeight.w600)),
+              ),
+            ],
+            ]),
           ),
           actions: [
             TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(_t('cancel'))),

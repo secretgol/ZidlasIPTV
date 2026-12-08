@@ -55,9 +55,9 @@ class SportsService {
   static const leagues = <SportsLeague>[
     SportsLeague('tur.1', 'Süper Lig', 'https://site.api.espn.com/apis/site/v2/sports/soccer/tur.1/scoreboard',
         ['bein', 'spor', 'trt spor']),
-    SportsLeague('ucl', 'Şampiyonlar Ligi',
+    SportsLeague('ucl', 'UEFA Champions League',
         'https://site.api.espn.com/apis/site/v2/sports/soccer/uefa.champions/scoreboard', ['trt', 'tabii', 'exxen', 'spor']),
-    SportsLeague('eng.1', 'Premier Lig', 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard',
+    SportsLeague('eng.1', 'Premier League', 'https://site.api.espn.com/apis/site/v2/sports/soccer/eng.1/scoreboard',
         ['bein', 's sport', 'spor']),
     SportsLeague('esp.1', 'La Liga', 'https://site.api.espn.com/apis/site/v2/sports/soccer/esp.1/scoreboard',
         ['s sport', 'spor']),

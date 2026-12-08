@@ -39,8 +39,8 @@ class AppThemeSpec {
 const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
     id: 'tvos_glass',
-    name: 'tvOS Cam (Glass)',
-    subtitle: 'Buzlu cam üst menü, derin gece mavisi & beyaz odak parıltısı',
+    name: 'tvOS Glass',
+    subtitle: 'Frosted glass top bar, deep night blue & white focus glow',
     bg: Color(0xFF0A0F1D),
     panel: Color(0xFF131B2E),
     surface2: Color(0xFF1D2842),
@@ -49,8 +49,8 @@ const kAppThemes = <AppThemeSpec>[
   ),
   AppThemeSpec(
     id: 'emerald_night',
-    name: 'Zümrüt Gece',
-    subtitle: 'Derin gece laciverti & zümrüt yeşili',
+    name: 'Emerald Night',
+    subtitle: 'Deep midnight navy & emerald green',
     bg: Color(0xFF0B0E17),
     panel: Color(0xFF131826),
     surface2: Color(0xFF1E263B),
@@ -60,7 +60,7 @@ const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
     id: 'crimson',
     name: 'Crimson Cinema',
-    subtitle: 'Mat kömür & sinema kırmızısı',
+    subtitle: 'Matte charcoal & cinema crimson',
     bg: Color(0xFF0B0B0F),
     panel: Color(0xFF13131A),
     surface2: Color(0xFF20202D),
@@ -70,7 +70,7 @@ const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
     id: 'midnight',
     name: 'Midnight Indigo',
-    subtitle: 'Derin gece laciverti & indigo vurgu',
+    subtitle: 'Deep midnight navy & indigo accent',
     bg: Color(0xFF090B12),
     panel: Color(0xFF121624),
     surface2: Color(0xFF1B2135),
@@ -80,7 +80,7 @@ const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
     id: 'obsidian',
     name: 'Obsidian Cyan',
-    subtitle: 'Orijinal obsidyen siyah-lacivert & parlak cyan',
+    subtitle: 'Original obsidian dark navy & bright cyan',
     bg: Color(0xFF05060B),
     panel: Color(0xFF0C0E16),
     surface2: Color(0xFF171B2A),
@@ -90,15 +90,15 @@ const kAppThemes = <AppThemeSpec>[
 ];
 
 const kCustomAccentSwatches = <(String, int)>[
-  ('Tema Varsayılanı', 0),
-  ('Zümrüt Yeşil', 0xFF10B981),
-  ('Parlak Cyan', 0xFF22D3EE),
-  ('Altın Sarısı', 0xFFF59E0B),
-  ('Sinema Kırmızısı', 0xFFEF4444),
-  ('Ametist Mor', 0xFFA855F7),
-  ('Kobalt Mavi', 0xFF3B82F6),
-  ('Turuncu', 0xFFF97316),
-  ('Fuşya Pembe', 0xFFEC4899),
+  ('Theme Default', 0),
+  ('Emerald Green', 0xFF10B981),
+  ('Bright Cyan', 0xFF22D3EE),
+  ('Gold Amber', 0xFFF59E0B),
+  ('Cinema Red', 0xFFEF4444),
+  ('Amethyst Purple', 0xFFA855F7),
+  ('Cobalt Blue', 0xFF3B82F6),
+  ('Orange', 0xFFF97316),
+  ('Fuchsia Pink', 0xFFEC4899),
 ];
 
 AppThemeSpec themeSpecById(String id) =>
