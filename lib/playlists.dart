@@ -359,7 +359,7 @@ class SettingsView extends StatelessWidget {
                 Row(children: [
                   Expanded(
                     child: Text(
-                      _t('src_epg_offset', {'off': epgOff >= 0 ? '+$epgOff' : '$epgOff'}),
+                      AppL10n.t(s.appLang, 'src_epg_offset', {'off': epgOff >= 0 ? '+$epgOff' : '$epgOff'}),
                       style: const TextStyle(color: kTextSoft, fontSize: 12.5),
                     ),
                   ),
