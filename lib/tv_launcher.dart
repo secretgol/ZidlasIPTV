@@ -117,17 +117,20 @@ List<InstalledTvApp> buildDockApps(
   final byPkg = {for (final a in visible) a.packageName: a};
   final dock = <InstalledTvApp>[];
   final used = <String>{};
+  final usedLabels = <String>{};
 
   for (final pkg in pinned) {
     final app = byPkg[pkg];
     if (app != null && used.add(pkg)) {
       dock.add(app);
+      usedLabels.add(app.label.trim().toLowerCase());
     }
   }
   for (final app in visible) {
     if (dock.length >= maxAuto && pinned.isEmpty) break;
     if (dock.length >= maxAuto + pinned.length) break;
-    if (app.isTvApp && used.add(app.packageName)) {
+    final lbl = app.label.trim().toLowerCase();
+    if (app.isTvApp && usedLabels.add(lbl) && used.add(app.packageName)) {
       dock.add(app);
     }
   }

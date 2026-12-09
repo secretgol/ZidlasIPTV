@@ -288,7 +288,7 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                     badgeColor: kLive,
                     icon: Icons.live_tv_rounded,
                     title: recentLive != null ? recentLive.title : AppL10n.t(s.appLang, 'mini_live_preview'),
-                    subtitle: recentLive != null ? AppL10n.t(s.appLang, 'live_tv') : AppL10n.t(s.appLang, 'tap_watch_live'),
+                    subtitle: recentLive != null ? AppL10n.t(s.appLang, 'live_short') : AppL10n.t(s.appLang, 'tap_watch_live'),
                     onTap: () {
                       if (recentLive != null && recentLive.url.isNotEmpty) {
                         Navigator.push(
@@ -404,7 +404,7 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                         onTap: () => widget.onNavigateTab(5),
                       ),
                       _dockGlyphTile(
-                        label: AppL10n.t(s.appLang, 'epg_short'),
+                        label: AppL10n.t(s.appLang, 'epg'),
                         icon: Icons.calendar_view_day_rounded,
                         grad: const [Color(0xFFF59E0B), Color(0xFFB45309)],
                         onTap: () => widget.onNavigateTab(3),
@@ -717,8 +717,8 @@ Future<void> showAllAppsModal(BuildContext context, AppState s, {ValueChanged<in
           }).toList();
 
           final builtins = <(String label, IconData icon, int? tabIndex, VoidCallback? custom)>[
-            (AppL10n.t(s.appLang, 'live_tv'), Icons.live_tv_rounded, 2, null),
-            (AppL10n.t(s.appLang, 'epg_short'), Icons.calendar_view_day_rounded, 3, null),
+            (AppL10n.t(s.appLang, 'live_short'), Icons.live_tv_rounded, 2, null),
+            (AppL10n.t(s.appLang, 'epg'), Icons.calendar_view_day_rounded, 3, null),
             (
               AppL10n.t(s.appLang, 'multiview'),
               Icons.grid_view_rounded,
@@ -939,31 +939,31 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
         return Align(
           alignment: Alignment.centerRight,
           child: Padding(
-            padding: const EdgeInsets.all(20),
+            padding: const EdgeInsets.all(14),
             child: Material(
               color: Colors.transparent,
               child: Container(
                 width: 400,
-                constraints: const BoxConstraints(maxHeight: 620),
-                padding: const EdgeInsets.all(18),
-                decoration: liquidGlassBox(radius: 24, focused: false, accent: accent, fillAlpha: 0.90),
+                constraints: const BoxConstraints(maxHeight: 680),
+                padding: const EdgeInsets.all(14),
+                decoration: liquidGlassBox(radius: 22, focused: false, accent: accent, fillAlpha: 0.90),
                 child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
-                      Icon(Icons.tune_rounded, color: accent, size: 22),
-                      const SizedBox(width: 10),
+                      Icon(Icons.tune_rounded, color: accent, size: 20),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           AppL10n.t(s.appLang, 'control_center_title'),
-                          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
                         ),
                       ),
-                      IconButton(icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
+                      IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
                     ]),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                      decoration: liquidGlassBox(radius: 16, focused: s.launcherModeEnabled, accent: accent, fillAlpha: 0.45),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      decoration: liquidGlassBox(radius: 14, focused: s.launcherModeEnabled, accent: accent, fillAlpha: 0.45),
                       child: Row(children: [
                         Expanded(
                           child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -986,7 +986,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                         ),
                       ]),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 8),
                     Row(children: [
                       Expanded(
                         child: _ccTile(
@@ -998,7 +998,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                           onTap: s.cycleSleepTimer,
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _ccTile(
                           accent: accent,
@@ -1010,7 +1010,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                         ),
                       ),
                     ]),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Row(children: [
                       Expanded(
                         child: _ccTile(
@@ -1022,7 +1022,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                           onTap: () => TvLauncherBridge.openSystemSettings('wifi'),
                         ),
                       ),
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: _ccTile(
                           accent: accent,
@@ -1039,7 +1039,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                         ),
                       ),
                     ]),
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     _ccTile(
                       accent: accent,
                       icon: Icons.wb_sunny_outlined,
@@ -1049,14 +1049,15 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                       onTap: () => _showWeatherCityDialog(ctx, s),
                     ),
                     if (inputs.isNotEmpty) ...[
-                      const SizedBox(height: 12),
-                      Text(AppL10n.t(s.appLang, 'hdmi_inputs_title'), style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: kTextMuted)),
-                      const SizedBox(height: 6),
-                      Wrap(spacing: 8, runSpacing: 8, children: [
+                      const SizedBox(height: 8),
+                      Text(AppL10n.t(s.appLang, 'hdmi_inputs_title'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: kTextMuted)),
+                      const SizedBox(height: 4),
+                      Wrap(spacing: 6, runSpacing: 6, children: [
                         for (final inp in inputs)
                           ActionChip(
-                            avatar: const Icon(Icons.settings_input_hdmi_rounded, size: 15, color: kCyan),
-                            label: Text(inp.label),
+                            visualDensity: VisualDensity.compact,
+                            avatar: const Icon(Icons.settings_input_hdmi_rounded, size: 14, color: kCyan),
+                            label: Text(inp.label, style: const TextStyle(fontSize: 12)),
                             onPressed: () {
                               Navigator.pop(ctx);
                               TvLauncherBridge.launchTvInput(inp.id);
@@ -1064,7 +1065,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                           ),
                       ]),
                     ],
-                    const SizedBox(height: 14),
+                    const SizedBox(height: 10),
                     Row(children: [
                       Expanded(
                         child: OutlinedButton.icon(
@@ -1120,7 +1121,7 @@ Widget _ccTile({
       child: Builder(builder: (innerCtx) {
         final focused = Focus.of(innerCtx).hasFocus;
         return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
           decoration: liquidGlassBox(
             radius: 14,
             focused: focused,
