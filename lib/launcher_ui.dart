@@ -404,7 +404,7 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                         onTap: () => widget.onNavigateTab(5),
                       ),
                       _dockGlyphTile(
-                        label: AppL10n.t(s.appLang, 'epg'),
+                        label: AppL10n.t(s.appLang, 'guide'),
                         icon: Icons.calendar_view_day_rounded,
                         grad: const [Color(0xFFF59E0B), Color(0xFFB45309)],
                         onTap: () => widget.onNavigateTab(3),
@@ -718,7 +718,7 @@ Future<void> showAllAppsModal(BuildContext context, AppState s, {ValueChanged<in
 
           final builtins = <(String label, IconData icon, int? tabIndex, VoidCallback? custom)>[
             (AppL10n.t(s.appLang, 'live_short'), Icons.live_tv_rounded, 2, null),
-            (AppL10n.t(s.appLang, 'epg'), Icons.calendar_view_day_rounded, 3, null),
+            (AppL10n.t(s.appLang, 'guide'), Icons.calendar_view_day_rounded, 3, null),
             (
               AppL10n.t(s.appLang, 'multiview'),
               Icons.grid_view_rounded,
@@ -937,56 +937,87 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
         final scene = launcherSceneById(s.launcherSceneId);
 
         return Align(
-          alignment: Alignment.centerRight,
+          alignment: Alignment.topRight,
           child: Padding(
-            padding: const EdgeInsets.all(14),
+            padding: const EdgeInsets.fromLTRB(12, 56, 16, 12),
             child: Material(
               color: Colors.transparent,
               child: Container(
-                width: 400,
-                constraints: const BoxConstraints(maxHeight: 680),
-                padding: const EdgeInsets.all(14),
-                decoration: liquidGlassBox(radius: 22, focused: false, accent: accent, fillAlpha: 0.90),
+                width: 276,
+                constraints: const BoxConstraints(maxHeight: 440),
+                padding: const EdgeInsets.fromLTRB(11, 9, 11, 10),
+                decoration: liquidGlassBox(
+                  tint: const Color(0xFF0A1324),
+                  radius: 18,
+                  focused: false,
+                  accent: accent,
+                  fillAlpha: 0.92,
+                ),
                 child: SingleChildScrollView(
                   child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
                     Row(children: [
-                      Icon(Icons.tune_rounded, color: accent, size: 20),
-                      const SizedBox(width: 8),
+                      Icon(Icons.tune_rounded, color: accent, size: 15),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Text(
                           AppL10n.t(s.appLang, 'control_center_title'),
-                          style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800),
                         ),
                       ),
-                      IconButton(visualDensity: VisualDensity.compact, icon: const Icon(Icons.close_rounded), onPressed: () => Navigator.pop(ctx)),
-                    ]),
-                    const SizedBox(height: 8),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                      decoration: liquidGlassBox(radius: 14, focused: s.launcherModeEnabled, accent: accent, fillAlpha: 0.45),
-                      child: Row(children: [
-                        Expanded(
-                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                            Text(AppL10n.t(s.appLang, 'launcher_mode_title'), style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 14)),
-                            const SizedBox(height: 2),
-                            Text(AppL10n.t(s.appLang, 'launcher_mode_sub'), style: const TextStyle(fontSize: 11.5, color: kTextMuted)),
-                          ]),
+                      InkWell(
+                        borderRadius: BorderRadius.circular(8),
+                        onTap: () => Navigator.pop(ctx),
+                        child: const Padding(
+                          padding: EdgeInsets.all(4),
+                          child: Icon(Icons.close_rounded, size: 16, color: kTextSoft),
                         ),
-                        Switch(
-                          value: s.launcherModeEnabled,
-                          onChanged: (v) async {
-                            await s.setLauncherMode(v);
-                            if (launcherSupported) {
-                              await TvLauncherBridge.setLauncherEnabled(v);
-                            }
-                            if (v && !isLiquidGlassTheme(s.themeId)) {
-                              await s.setThemeId('liquid_glass');
-                            }
-                          },
+                      ),
+                    ]),
+                    const SizedBox(height: 7),
+                    Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                      decoration: liquidGlassBox(
+                        tint: const Color(0xFF101C32),
+                        radius: 12,
+                        focused: s.launcherModeEnabled,
+                        accent: accent,
+                        fillAlpha: 0.65,
+                      ),
+                      child: Row(children: [
+                        Icon(Icons.tv_rounded, size: 15, color: s.launcherModeEnabled ? accent : kTextSoft),
+                        const SizedBox(width: 7),
+                        Expanded(
+                          child: Text(
+                            AppL10n.t(s.appLang, 'launcher_mode_title'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
+                          ),
+                        ),
+                        SizedBox(
+                          height: 24,
+                          child: FittedBox(
+                            fit: BoxFit.contain,
+                            child: Switch(
+                              value: s.launcherModeEnabled,
+                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              onChanged: (v) async {
+                                await s.setLauncherMode(v);
+                                if (launcherSupported) {
+                                  await TvLauncherBridge.setLauncherEnabled(v);
+                                }
+                                if (v && !isLiquidGlassTheme(s.themeId)) {
+                                  await s.setThemeId('liquid_glass');
+                                }
+                              },
+                            ),
+                          ),
                         ),
                       ]),
                     ),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 7),
                     Row(children: [
                       Expanded(
                         child: _ccTile(
@@ -998,7 +1029,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                           onTap: s.cycleSleepTimer,
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: _ccTile(
                           accent: accent,
@@ -1010,7 +1041,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                         ),
                       ),
                     ]),
-                    const SizedBox(height: 8),
+                    const SizedBox(height: 6),
                     Row(children: [
                       Expanded(
                         child: _ccTile(
@@ -1022,7 +1053,7 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                           onTap: () => TvLauncherBridge.openSystemSettings('wifi'),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: _ccTile(
                           accent: accent,
@@ -1039,37 +1070,42 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                         ),
                       ),
                     ]),
-                    const SizedBox(height: 8),
-                    _ccTile(
+                    const SizedBox(height: 6),
+                    _ccMiniRow(
                       accent: accent,
                       icon: Icons.wb_sunny_outlined,
-                      title: AppL10n.t(s.appLang, 'weather_city_title'),
+                      label: AppL10n.t(s.appLang, 'weather_city_title'),
                       value: s.weatherCity.isEmpty ? AppL10n.t(s.appLang, 'none') : s.weatherCity,
                       active: s.weatherCity.isNotEmpty,
                       onTap: () => _showWeatherCityDialog(ctx, s),
                     ),
                     if (inputs.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Text(AppL10n.t(s.appLang, 'hdmi_inputs_title'), style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: kTextMuted)),
+                      const SizedBox(height: 7),
+                      Text(
+                        AppL10n.t(s.appLang, 'hdmi_inputs_title'),
+                        style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: Colors.white60),
+                      ),
                       const SizedBox(height: 4),
-                      Wrap(spacing: 6, runSpacing: 6, children: [
+                      Wrap(spacing: 5, runSpacing: 5, children: [
                         for (final inp in inputs)
-                          ActionChip(
-                            visualDensity: VisualDensity.compact,
-                            avatar: const Icon(Icons.settings_input_hdmi_rounded, size: 14, color: kCyan),
-                            label: Text(inp.label, style: const TextStyle(fontSize: 12)),
-                            onPressed: () {
+                          _ccInputChip(
+                            accent: accent,
+                            label: inp.label,
+                            onTap: () {
                               Navigator.pop(ctx);
                               TvLauncherBridge.launchTvInput(inp.id);
                             },
                           ),
                       ]),
                     ],
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     Row(children: [
                       Expanded(
-                        child: OutlinedButton.icon(
-                          onPressed: () {
+                        child: _ccMiniAction(
+                          accent: accent,
+                          icon: Icons.cleaning_services_rounded,
+                          label: AppL10n.t(s.appLang, 'memory_clean_btn'),
+                          onTap: () {
                             PaintingBinding.instance.imageCache.clear();
                             PaintingBinding.instance.imageCache.clearLiveImages();
                             Navigator.pop(ctx);
@@ -1077,20 +1113,20 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                               SnackBar(content: Text(AppL10n.t(s.appLang, 'memory_clean_done'))),
                             );
                           },
-                          icon: const Icon(Icons.cleaning_services_rounded, size: 16),
-                          label: Text(AppL10n.t(s.appLang, 'memory_clean_btn'), overflow: TextOverflow.ellipsis),
                         ),
                       ),
-                      const SizedBox(width: 8),
+                      const SizedBox(width: 6),
                       Expanded(
-                        child: FilledButton.icon(
-                          onPressed: () async {
+                        child: _ccMiniAction(
+                          accent: accent,
+                          tint: Color.lerp(const Color(0xFF101C32), accent, 0.34),
+                          icon: Icons.settings_rounded,
+                          label: AppL10n.t(s.appLang, 'system_settings_btn'),
+                          onTap: () async {
                             Navigator.pop(ctx);
                             final opened = await TvLauncherBridge.openSystemSettings();
                             if (!opened) onNavigateTab?.call(7);
                           },
-                          icon: const Icon(Icons.settings_rounded, size: 16),
-                          label: Text(AppL10n.t(s.appLang, 'system_settings_btn'), overflow: TextOverflow.ellipsis),
                         ),
                       ),
                     ]),
@@ -1105,6 +1141,38 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
   );
 }
 
+Widget _ccGlassButton({
+  required Color accent,
+  Color? tint,
+  required double radius,
+  required EdgeInsetsGeometry padding,
+  required double fillAlpha,
+  required VoidCallback onTap,
+  required Widget child,
+}) {
+  return StatefulBuilder(builder: (ctx, setLocal) {
+    return InkWell(
+      borderRadius: BorderRadius.circular(radius),
+      onFocusChange: (_) => setLocal(() {}),
+      onTap: onTap,
+      child: Builder(builder: (innerCtx) {
+        final focused = Focus.of(innerCtx).hasFocus;
+        return Container(
+          padding: padding,
+          decoration: liquidGlassBox(
+            tint: tint ?? const Color(0xFF101C32),
+            radius: radius,
+            focused: focused,
+            accent: accent,
+            fillAlpha: fillAlpha,
+          ),
+          child: child,
+        );
+      }),
+    );
+  });
+}
+
 Widget _ccTile({
   required Color accent,
   required IconData icon,
@@ -1113,34 +1181,103 @@ Widget _ccTile({
   required bool active,
   required VoidCallback onTap,
 }) {
-  return StatefulBuilder(builder: (ctx, setLocal) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(14),
-      onFocusChange: (_) => setLocal(() {}),
-      onTap: onTap,
-      child: Builder(builder: (innerCtx) {
-        final focused = Focus.of(innerCtx).hasFocus;
-        return Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          decoration: liquidGlassBox(
-            radius: 14,
-            focused: focused,
-            accent: accent,
-            fillAlpha: active ? 0.65 : 0.42,
-          ),
-          child: Row(children: [
-            Icon(icon, size: 20, color: active ? accent : kTextSoft),
-            const SizedBox(width: 10),
-            Expanded(
-              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, color: kTextMuted)),
-                const SizedBox(height: 2),
-                Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          ]),
-        );
-      }),
-    );
-  });
+  return _ccGlassButton(
+    accent: accent,
+    radius: 11,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+    fillAlpha: active ? 0.72 : 0.48,
+    onTap: onTap,
+    child: Row(children: [
+      Icon(icon, size: 15, color: active ? accent : kTextSoft),
+      const SizedBox(width: 7),
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 10, color: Colors.white70)),
+          const SizedBox(height: 1),
+          Text(value, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    ]),
+  );
+}
+
+Widget _ccMiniRow({
+  required Color accent,
+  required IconData icon,
+  required String label,
+  required String value,
+  required bool active,
+  required VoidCallback onTap,
+}) {
+  return _ccGlassButton(
+    accent: accent,
+    radius: 11,
+    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+    fillAlpha: active ? 0.70 : 0.48,
+    onTap: onTap,
+    child: Row(children: [
+      Icon(icon, size: 14, color: active ? accent : kTextSoft),
+      const SizedBox(width: 7),
+      Text(label, style: const TextStyle(fontSize: 10.5, color: Colors.white70)),
+      const Spacer(),
+      Flexible(
+        child: Text(
+          value,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
+        ),
+      ),
+      const SizedBox(width: 3),
+      const Icon(Icons.chevron_right_rounded, size: 14, color: Colors.white54),
+    ]),
+  );
+}
+
+Widget _ccInputChip({
+  required Color accent,
+  required String label,
+  required VoidCallback onTap,
+}) {
+  return _ccGlassButton(
+    accent: accent,
+    radius: 9,
+    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+    fillAlpha: 0.56,
+    onTap: onTap,
+    child: Row(mainAxisSize: MainAxisSize.min, children: [
+      const Icon(Icons.settings_input_hdmi_rounded, size: 12, color: kCyan),
+      const SizedBox(width: 4),
+      Text(label, style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700)),
+    ]),
+  );
+}
+
+Widget _ccMiniAction({
+  required Color accent,
+  Color? tint,
+  required IconData icon,
+  required String label,
+  required VoidCallback onTap,
+}) {
+  return _ccGlassButton(
+    accent: accent,
+    tint: tint,
+    radius: 10,
+    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+    fillAlpha: tint != null ? 0.78 : 0.52,
+    onTap: onTap,
+    child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+      Icon(icon, size: 13.5, color: tint != null ? Colors.white : kTextSoft),
+      const SizedBox(width: 5),
+      Flexible(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
+        ),
+      ),
+    ]),
+  );
 }
