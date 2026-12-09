@@ -12,6 +12,7 @@ import 'l10n.dart';
 import 'm3u.dart';
 import 'media_manager.dart';
 import 'models.dart';
+import 'secure_vault.dart';
 import 'stalker.dart';
 import 'theme.dart';
 import 'tv_launcher.dart';
@@ -100,7 +101,8 @@ class AppState extends ChangeNotifier {
     media.addListener(_onMediaChanged);
 
     try {
-      sources = [for (final j in jsonDecode(_prefs.getString('sources') ?? '[]')) Source.fromJson(j)];
+      final rawSources = await SecureVault.readPref(_prefs, 'sources', fallback: '[]');
+      sources = [for (final j in jsonDecode(rawSources)) Source.fromJson(j)];
     } catch (_) {
       sources = [];
     }
@@ -116,7 +118,7 @@ class AppState extends ChangeNotifier {
         refreshHours: 24,
       );
       sources = [freeSrc];
-      await _prefs.setString('sources', jsonEncode([for (final x in sources) x.toJson()]));
+      await _saveSources();
       await _prefs.setString('active', freeSrc.id);
       await _prefs.setBool('seeded_free_tr', true);
     }
@@ -159,10 +161,10 @@ class AppState extends ChangeNotifier {
     audioDelayMs = (_prefs.getInt('audio_delay_ms') ?? 0).clamp(-1000, 1000);
     webdavUrl = _prefs.getString('webdav_url') ?? '';
     webdavUser = _prefs.getString('webdav_user') ?? '';
-    webdavPass = _prefs.getString('webdav_pass') ?? '';
+    webdavPass = await SecureVault.readPref(_prefs, 'webdav_pass');
     timeshiftBufferMb = (_prefs.getInt('timeshift_buffer_mb') ?? 512).clamp(256, 2048);
     autoNextEpisode = _prefs.getBool('auto_next_episode') ?? true;
-    openSubtitlesApiKey = _prefs.getString('opensubtitles_key') ?? '';
+    openSubtitlesApiKey = await SecureVault.readPref(_prefs, 'opensubtitles_key');
     favoriteTeams = (_prefs.getStringList('favorite_teams') ?? const []).toSet();
     hiddenHomeRows = (_prefs.getStringList('hidden_home_rows') ?? const []).toSet();
     try {
@@ -182,8 +184,8 @@ class AppState extends ChangeNotifier {
     watchedKeys = (_prefs.getStringList('watched_keys') ?? const []).toSet();
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
     playerEngine = _prefs.getString('player_engine') ?? 'exo';
-    tmdbApiKey = _prefs.getString('tmdb_key') ?? '';
-    subdlApiKey = _prefs.getString('subdl_key') ?? '';
+    tmdbApiKey = await SecureVault.readPref(_prefs, 'tmdb_key');
+    subdlApiKey = await SecureVault.readPref(_prefs, 'subdl_key');
     hiddenCats = (_prefs.getStringList('hidden_cats') ?? const []).toSet();
     try {
       recentChannels = [
@@ -198,12 +200,12 @@ class AppState extends ChangeNotifier {
       deviceMac = generateDeviceMac();
       await _prefs.setString('device_mac', deviceMac);
     }
-    deviceToken = _prefs.getString('device_token') ?? '';
+    deviceToken = await SecureVault.readPref(_prefs, 'device_token');
     if (deviceToken.length < 32) {
       deviceToken = generateDeviceToken();
-      await _prefs.setString('device_token', deviceToken);
+      await SecureVault.writePref(_prefs, 'device_token', deviceToken);
     }
-    deviceKey = _prefs.getString('device_key') ?? '';
+    deviceKey = await SecureVault.readPref(_prefs, 'device_key');
     macPanelUrl = _prefs.getString('mac_panel_url') ?? '';
     if (macPanelUrl.isEmpty && kDefaultMacPanelUrl.isNotEmpty) {
       macPanelUrl = kDefaultMacPanelUrl;
@@ -259,7 +261,7 @@ class AppState extends ChangeNotifier {
     webdavPass = pass;
     await _prefs.setString('webdav_url', webdavUrl);
     await _prefs.setString('webdav_user', webdavUser);
-    await _prefs.setString('webdav_pass', webdavPass);
+    await SecureVault.writePref(_prefs, 'webdav_pass', webdavPass);
     notifyListeners();
   }
 
@@ -482,13 +484,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> setTmdbKey(String key) async {
     tmdbApiKey = key.trim();
-    await _prefs.setString('tmdb_key', tmdbApiKey);
+    await SecureVault.writePref(_prefs, 'tmdb_key', tmdbApiKey);
     notifyListeners();
   }
 
   Future<void> setSubdlKey(String key) async {
     subdlApiKey = key.trim();
-    await _prefs.setString('subdl_key', subdlApiKey);
+    await SecureVault.writePref(_prefs, 'subdl_key', subdlApiKey);
     notifyListeners();
   }
 
@@ -659,7 +661,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setOpenSubtitlesKey(String key) async {
     openSubtitlesApiKey = key.trim();
-    await _prefs.setString('opensubtitles_key', openSubtitlesApiKey);
+    await SecureVault.writePref(_prefs, 'opensubtitles_key', openSubtitlesApiKey);
     notifyListeners();
   }
 
@@ -823,7 +825,7 @@ class AppState extends ChangeNotifier {
         final dk = '${j['device_key'] ?? ''}'.trim();
         if (dk.isNotEmpty) {
           deviceKey = dk;
-          await _prefs.setString('device_key', dk);
+          await SecureVault.writePref(_prefs, 'device_key', dk);
           notifyListeners();
         }
         return AppL10n.tr('mac_reg_ok', {'key': dk.isNotEmpty ? ' ($dk)' : ''});
@@ -873,7 +875,7 @@ class AppState extends ChangeNotifier {
       }
       if (j is Map && j['device_key'] != null && '${j['device_key']}'.isNotEmpty) {
         deviceKey = '${j['device_key']}';
-        await _prefs.setString('device_key', deviceKey);
+        await SecureVault.writePref(_prefs, 'device_key', deviceKey);
       }
       final remoteUpdated = (j is Map && j['updated_at'] is int) ? j['updated_at'] as int : 0;
       if (silent && remoteUpdated > 0 && remoteUpdated == _lastMacSyncAt) {
@@ -909,8 +911,8 @@ class AppState extends ChangeNotifier {
     deviceToken = generateDeviceToken();
     deviceKey = '';
     await _prefs.setString('device_mac', deviceMac);
-    await _prefs.setString('device_token', deviceToken);
-    await _prefs.setString('device_key', '');
+    await SecureVault.writePref(_prefs, 'device_token', deviceToken);
+    await SecureVault.writePref(_prefs, 'device_key', '');
     notifyListeners();
     if (macSyncEnabled && macPanelUrl.isNotEmpty) {
       await registerDeviceWithMacPanel();
@@ -954,7 +956,7 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- Playlistler ----------
-  Future<void> _saveSources() => _prefs.setString('sources', jsonEncode([for (final s in sources) s.toJson()]));
+  Future<void> _saveSources() => SecureVault.writePref(_prefs, 'sources', jsonEncode([for (final s in sources) s.toJson()]));
 
   Future<void> addSource(Source s) async {
     sources.add(s);
