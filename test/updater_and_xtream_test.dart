@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_iptv/epg.dart';
 import 'package:open_iptv/l10n.dart';
+import 'package:open_iptv/theme.dart';
+import 'package:open_iptv/tv_launcher.dart';
 import 'package:open_iptv/updater.dart';
 import 'package:open_iptv/util.dart';
 import 'package:open_iptv/views.dart';
@@ -341,6 +343,32 @@ invalid line
       expect(isFreeCommunitySource('free_national_de', 'https://iptv-org.github.io/iptv/countries/de.m3u'), isTrue);
       expect(isFreeCommunitySource('custom_1', 'https://iptv-org.github.io/iptv/countries/fr.m3u'), isTrue);
       expect(isFreeCommunitySource('custom_2', 'https://example.com/my.m3u'), isFalse);
+    });
+  });
+
+  group('Liquid Glass Theme & TV Launcher Helpers', () {
+    test('kAppThemes includes Liquid Glass (tvOS 26) and helper predicates', () {
+      expect(kAppThemes.any((t) => t.id == 'liquid_glass'), isTrue);
+      expect(isGlassTheme('liquid_glass'), isTrue);
+      expect(isGlassTheme('tvos_glass'), isTrue);
+      expect(isGlassTheme('crimson'), isFalse);
+      expect(isLiquidGlassTheme('liquid_glass'), isTrue);
+      expect(isLiquidGlassTheme('tvos_glass'), isFalse);
+      expect(launcherSceneById('deep_cosmos').id, 'deep_cosmos');
+      expect(launcherSceneById('non_existent').id, kLauncherScenes.first.id);
+    });
+
+    test('InstalledTvApp.fromMap and buildDockApps honor pinned and hidden packages', () {
+      final apps = [
+        InstalledTvApp.fromMap({'packageName': 'com.yt', 'label': 'YouTube', 'isTvApp': true}),
+        InstalledTvApp.fromMap({'packageName': 'com.nf', 'label': 'Netflix', 'isTvApp': true}),
+        InstalledTvApp.fromMap({'packageName': 'com.prime', 'label': 'Prime', 'isTvApp': true}),
+        InstalledTvApp.fromMap({'packageName': 'com.util', 'label': 'Files', 'isTvApp': false}),
+      ];
+      final dock = buildDockApps(apps, ['com.util'], ['com.nf'], maxAuto: 2);
+      expect(dock.first.packageName, 'com.util');
+      expect(dock.any((a) => a.packageName == 'com.nf'), isFalse);
+      expect(dock.any((a) => a.packageName == 'com.yt'), isTrue);
     });
   });
 }

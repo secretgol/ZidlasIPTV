@@ -14,6 +14,8 @@ import 'm3u.dart';
 import 'media_manager.dart';
 import 'models.dart';
 import 'stalker.dart';
+import 'theme.dart';
+import 'tv_launcher.dart';
 import 'updater.dart';
 import 'util.dart';
 import 'xtream.dart';
@@ -56,6 +58,15 @@ class AppState extends ChangeNotifier {
   Map<String, Map<String, String>> trackPrefs = {};
   Set<String> watchedKeys = {};
   String appLang = 'en'; // 'en' | 'tr' | 'de' | 'es' | 'pt' | 'fr' | 'it' | 'nl' | 'ru' | 'ar'
+  bool launcherModeEnabled = false;
+  String launcherSceneId = 'alpine_aurora';
+  List<String> dockPinnedPackages = [];
+  List<String> hiddenAppPackages = [];
+  int nightDimLevel = 0; // 0 = off, 1 = warm dim, 2 = deep night
+  String weatherCity = '';
+  int sleepTimerMin = 0;
+  Timer? _sleepTimer;
+  VoidCallback? onSleepTimerExpired;
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
   String playerEngine = 'exo'; // 'exo' (Android Media3/ExoPlayer) | 'mpv' (libmpv)
   String tmdbApiKey = '';
@@ -134,7 +145,13 @@ class AppState extends ChangeNotifier {
     cardSize = _prefs.getString('card_size') ?? 'normal';
     gridColumns = (_prefs.getInt('grid_columns') ?? 6).clamp(4, 7);
     sidebarMode = _prefs.getString('sidebar_mode') ?? 'auto';
-    sidebarSide = _prefs.getString('sidebar_side') ?? (themeId == 'tvos_glass' ? 'top' : 'left');
+    sidebarSide = _prefs.getString('sidebar_side') ?? (isGlassTheme(themeId) ? 'top' : 'left');
+    launcherModeEnabled = _prefs.getBool('launcher_mode') ?? false;
+    launcherSceneId = _prefs.getString('launcher_scene') ?? 'alpine_aurora';
+    dockPinnedPackages = List<String>.from(_prefs.getStringList('dock_pinned') ?? const []);
+    hiddenAppPackages = List<String>.from(_prefs.getStringList('hidden_apps') ?? const []);
+    nightDimLevel = (_prefs.getInt('night_dim') ?? 0).clamp(0, 2);
+    weatherCity = _prefs.getString('weather_city') ?? '';
     fontStyle = _prefs.getString('font_style') ?? 'modern';
     textScale = (_prefs.getDouble('text_scale') ?? 1.0).clamp(0.85, 1.3);
     simpleMode = _prefs.getBool('simple_mode') ?? false;
@@ -479,6 +496,93 @@ class AppState extends ChangeNotifier {
     AppL10n.setCurrent(lang);
     appLang = AppL10n.currentLang;
     await _prefs.setString('app_lang', appLang);
+    notifyListeners();
+  }
+
+  Future<void> setLauncherMode(bool v) async {
+    launcherModeEnabled = v;
+    await _prefs.setBool('launcher_mode', v);
+    notifyListeners();
+  }
+
+  Future<void> setLauncherScene(String id) async {
+    launcherSceneId = launcherSceneById(id).id;
+    await _prefs.setString('launcher_scene', launcherSceneId);
+    notifyListeners();
+  }
+
+  Future<void> cycleLauncherScene() async {
+    final idx = kLauncherScenes.indexWhere((s) => s.id == launcherSceneId);
+    final next = kLauncherScenes[(idx + 1) % kLauncherScenes.length];
+    await setLauncherScene(next.id);
+  }
+
+  Future<void> togglePinApp(String pkg) async {
+    if (pkg.isEmpty) return;
+    if (dockPinnedPackages.contains(pkg)) {
+      dockPinnedPackages.remove(pkg);
+    } else {
+      hiddenAppPackages.remove(pkg);
+      dockPinnedPackages.add(pkg);
+    }
+    await _prefs.setStringList('dock_pinned', dockPinnedPackages);
+    await _prefs.setStringList('hidden_apps', hiddenAppPackages);
+    notifyListeners();
+  }
+
+  Future<void> toggleHideApp(String pkg) async {
+    if (pkg.isEmpty) return;
+    if (hiddenAppPackages.contains(pkg)) {
+      hiddenAppPackages.remove(pkg);
+    } else {
+      dockPinnedPackages.remove(pkg);
+      hiddenAppPackages.add(pkg);
+    }
+    await _prefs.setStringList('dock_pinned', dockPinnedPackages);
+    await _prefs.setStringList('hidden_apps', hiddenAppPackages);
+    notifyListeners();
+  }
+
+  Future<void> setNightDimLevel(int level) async {
+    nightDimLevel = level.clamp(0, 2);
+    await _prefs.setInt('night_dim', nightDimLevel);
+    notifyListeners();
+  }
+
+  Future<void> cycleNightDim() => setNightDimLevel((nightDimLevel + 1) % 3);
+
+  void setSleepTimer(int minutes) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    sleepTimerMin = minutes.clamp(0, 240);
+    if (sleepTimerMin > 0) {
+      _sleepTimer = Timer.periodic(const Duration(minutes: 1), (t) {
+        if (sleepTimerMin <= 1) {
+          t.cancel();
+          _sleepTimer = null;
+          sleepTimerMin = 0;
+          media.stop();
+          onSleepTimerExpired?.call();
+          syncNotice = AppL10n.tr('sleep_timer_triggered');
+          notifyListeners();
+        } else {
+          sleepTimerMin--;
+          notifyListeners();
+        }
+      });
+    }
+    notifyListeners();
+  }
+
+  void cycleSleepTimer() {
+    const steps = [0, 15, 30, 60, 90];
+    final idx = steps.indexWhere((m) => m > sleepTimerMin);
+    setSleepTimer(idx >= 0 ? steps[idx] : 0);
+  }
+
+  Future<void> setWeatherCity(String city) async {
+    weatherCity = city.trim();
+    await _prefs.setString('weather_city', weatherCity);
     notifyListeners();
   }
 
@@ -1266,5 +1370,11 @@ class AppState extends ChangeNotifier {
   void bumpMedia() {
     mediaVersion++;
     notifyListeners();
+  }
+
+  @override
+  void dispose() {
+    _sleepTimer?.cancel();
+    super.dispose();
   }
 }

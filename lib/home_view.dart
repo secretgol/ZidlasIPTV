@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'db.dart';
 import 'l10n.dart';
+import 'launcher_ui.dart';
 import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
@@ -241,7 +242,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     final hasHistory = history.isNotEmpty && activeHero == null;
     final heroMovie = activeHero ?? (movies.isNotEmpty ? movies.first : (series.isNotEmpty ? series.first : null));
     final heroChan = favs.isNotEmpty ? favs.first : (liveSample.isNotEmpty ? liveSample.first : null);
-    final isGlass = s.themeId == 'tvos_glass';
+    final isGlass = isGlassTheme(s.themeId);
 
     final String title;
     final String subtitle;
@@ -529,6 +530,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
   @override
   Widget build(BuildContext context) {
+    if (s.launcherModeEnabled) {
+      return LiquidGlassLauncherHome(
+        state: s,
+        history: history,
+        favs: favs,
+        onNavigateTab: widget.onNavigateTab,
+      );
+    }
     if (s.simpleMode) return _simpleModeLauncher();
     final hidden = s.hiddenHomeRows;
     return ListView(

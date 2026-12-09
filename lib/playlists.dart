@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'l10n.dart';
+import 'launcher_ui.dart';
 import 'local_pair.dart';
 import 'models.dart';
 import 'stalker.dart';
@@ -1731,6 +1732,16 @@ class SettingsView extends StatelessWidget {
         title: _t('appearance_title'),
         subtitle: '$themeName · ${s.cardSize == 'small' ? _t('card_small') : (s.cardSize == 'large' ? _t('card_large') : _t('card_normal'))}',
         onTap: () => _showThemeDialog(context),
+      ),
+      _bentoTile(
+        context: context,
+        icon: Icons.rocket_launch_rounded,
+        iconColor: const Color(0xFF56CCF2),
+        title: _t('launcher_mode_title'),
+        subtitle: _t('launcher_card_sub'),
+        badge: s.launcherModeEnabled ? _t('on') : _t('off'),
+        badgeActive: s.launcherModeEnabled,
+        onTap: () => showControlCenterDrawer(context, s),
       ),
       _bentoTile(
         context: context,

@@ -38,6 +38,16 @@ class AppThemeSpec {
 
 const kAppThemes = <AppThemeSpec>[
   AppThemeSpec(
+    id: 'liquid_glass',
+    name: 'Liquid Glass (tvOS 26)',
+    subtitle: 'Translucent refractive glass, twilight aurora & luminous focus rim',
+    bg: Color(0xFF070D19),
+    panel: Color(0xFF121C30),
+    surface2: Color(0xFF1C2A45),
+    accent: Color(0xFF56CCF2),
+    onAccent: Color(0xFF04131E),
+  ),
+  AppThemeSpec(
     id: 'tvos_glass',
     name: 'tvOS Glass',
     subtitle: 'Frosted glass top bar, deep night blue & white focus glow',
@@ -101,6 +111,44 @@ const kCustomAccentSwatches = <(String, int)>[
   ('Fuchsia Pink', 0xFFEC4899),
 ];
 
+bool isGlassTheme(String id) => id == 'tvos_glass' || id == 'liquid_glass';
+
+bool isLiquidGlassTheme(String id) => id == 'liquid_glass';
+
+BoxDecoration liquidGlassBox({
+  Color? tint,
+  double radius = 18,
+  bool focused = false,
+  Color? accent,
+  double fillAlpha = 0.54,
+}) {
+  final base = tint ?? const Color(0xFF142038);
+  final glow = accent ?? const Color(0xFF56CCF2);
+  return BoxDecoration(
+    gradient: LinearGradient(
+      begin: Alignment.topLeft,
+      end: Alignment.bottomRight,
+      colors: [
+        Colors.white.withValues(alpha: focused ? 0.22 : 0.13),
+        base.withValues(alpha: fillAlpha),
+      ],
+    ),
+    borderRadius: BorderRadius.circular(radius),
+    border: Border.all(
+      color: focused ? Colors.white : Colors.white.withValues(alpha: 0.24),
+      width: focused ? 2.4 : 1.1,
+    ),
+    boxShadow: focused
+        ? [
+            BoxShadow(color: glow.withValues(alpha: 0.45), blurRadius: 18, spreadRadius: 1),
+            BoxShadow(color: Colors.white.withValues(alpha: 0.28), blurRadius: 10),
+          ]
+        : [
+            BoxShadow(color: Colors.black.withValues(alpha: 0.30), blurRadius: 16, offset: const Offset(0, 6)),
+          ],
+  );
+}
+
 AppThemeSpec themeSpecById(String id) =>
     kAppThemes.where((t) => t.id == id).firstOrNull ?? kAppThemes.first;
 
@@ -113,7 +161,8 @@ ThemeData buildTheme([String themeId = 'tvos_glass', int customAccentHex = 0, St
   final onAccent = customAccentHex != 0
       ? (accent.computeLuminance() > 0.45 ? const Color(0xFF061310) : Colors.white)
       : spec.onAccent;
-  final isGlass = themeId == 'tvos_glass';
+  final isGlass = isGlassTheme(themeId);
+  final isLiquid = isLiquidGlassTheme(themeId);
   final fontFamily = fontStyle == 'cinema' ? 'serif' : null;
   final bodyWeight = fontStyle == 'bold' ? FontWeight.w600 : FontWeight.w400;
 
@@ -169,18 +218,18 @@ ThemeData buildTheme([String themeId = 'tvos_glass', int customAccentHex = 0, St
       ),
     ),
     cardTheme: CardThemeData(
-      color: isGlass ? panel.withValues(alpha: 0.78) : panel,
+      color: isLiquid ? panel.withValues(alpha: 0.62) : (isGlass ? panel.withValues(alpha: 0.78) : panel),
       elevation: 0,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(isGlass ? 18 : 14),
-        side: BorderSide(color: isGlass ? Colors.white.withValues(alpha: 0.14) : kBorder),
+        borderRadius: BorderRadius.circular(isLiquid ? 20 : (isGlass ? 18 : 14)),
+        side: BorderSide(color: isLiquid ? Colors.white.withValues(alpha: 0.22) : (isGlass ? Colors.white.withValues(alpha: 0.14) : kBorder)),
       ),
     ),
     dialogTheme: DialogThemeData(
-      backgroundColor: panel,
+      backgroundColor: isLiquid ? panel.withValues(alpha: 0.90) : panel,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(18),
-        side: const BorderSide(color: kBorder),
+        borderRadius: BorderRadius.circular(isLiquid ? 22 : 18),
+        side: BorderSide(color: isLiquid ? Colors.white.withValues(alpha: 0.24) : kBorder),
       ),
     ),
     bottomSheetTheme: BottomSheetThemeData(

@@ -6,6 +6,7 @@ import 'package:sqflite_common_ffi/sqflite_ffi.dart';
 import 'epg_view.dart';
 import 'home_view.dart';
 import 'l10n.dart';
+import 'launcher_ui.dart';
 import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
@@ -206,7 +207,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
-    final isGlass = s.themeId == 'tvos_glass';
+    final isGlass = isGlassTheme(s.themeId);
+    final isLiquid = isLiquidGlassTheme(s.themeId);
     return Container(
       height: 62,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -215,7 +217,7 @@ class _HomeScreenState extends State<HomeScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.96),
+            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: isLiquid ? 0.72 : 0.96),
             Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.0),
           ],
         ),
@@ -249,12 +251,14 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
-              ),
+              decoration: isLiquid
+                  ? liquidGlassBox(radius: 28, focused: false, accent: accent, fillAlpha: 0.62)
+                  : BoxDecoration(
+                      color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+                    ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -266,8 +270,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        // Sağ: Çoklu Görünüm + Saat
+        // Sağ: Tüm Uygulamalar + Kontrol Merkezi + Çoklu Görünüm + Saat
         Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            tooltip: AppL10n.t(s.appLang, 'all_apps_title'),
+            onPressed: () => showAllAppsModal(context, s, onNavigateTab: (i) => setState(() => tab = i)),
+            icon: const Icon(Icons.apps_rounded, size: 19, color: kTextSoft),
+          ),
+          IconButton(
+            tooltip: AppL10n.t(s.appLang, 'control_center_title'),
+            onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: (i) => setState(() => tab = i)),
+            icon: Icon(Icons.tune_rounded, size: 19, color: accent),
+          ),
           IconButton(
             tooltip: AppL10n.t(s.appLang, 'multiview'),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
@@ -620,59 +634,77 @@ class _HomeScreenState extends State<HomeScreen> {
               }
               SystemNavigator.pop();
             },
-            child: Scaffold(
-            appBar: wide
-                ? null
-                : AppBar(
-                    title: Row(children: [
-                      Container(width: 8, height: 8, decoration: const BoxDecoration(color: kGold, shape: BoxShape.circle)),
-                      const SizedBox(width: 8),
-                      const Text('Zıdlas IPTV'),
-                    ]),
-                    actions: [
-                      _playlistSwitcher(s),
-                      IconButton(icon: const Icon(Icons.sports_soccer_rounded), tooltip: AppL10n.t(s.appLang, 'sports'), onPressed: () => setState(() => tab = 8)),
-                      IconButton(icon: const Icon(Icons.search_rounded), tooltip: AppL10n.t(s.appLang, 'search'), onPressed: () => setState(() => tab = 1)),
-                      IconButton(icon: const Icon(Icons.video_library_outlined), tooltip: AppL10n.t(s.appLang, 'library'), onPressed: () => setState(() => tab = 6)),
-                    ],
-                  ),
-            body: SafeArea(
-              child: wide
-                  ? FocusTraversalGroup(
-                      policy: ReadingOrderTraversalPolicy(),
-                      child: s.sidebarSide == 'top'
-                          ? Column(children: [
-                              FocusTraversalGroup(child: _tvosTopBar(s)),
-                              Expanded(child: FocusTraversalGroup(child: body)),
-                            ])
-                          : Row(
-                              children: s.sidebarSide == 'right'
-                                  ? [
-                                      Expanded(child: FocusTraversalGroup(child: body)),
-                                      FocusTraversalGroup(child: _desktopSidebar(s)),
-                                    ]
-                                  : [
-                                      FocusTraversalGroup(child: _desktopSidebar(s)),
-                                      Expanded(child: FocusTraversalGroup(child: body)),
-                                    ],
-                            ),
-                    )
-                  : body,
-            ),
-            bottomNavigationBar: wide
-                ? null
-                : NavigationBar(
-                    selectedIndex: mobileNavIdx >= 0 ? mobileNavIdx : 0,
-                    onDestinationSelected: (i) => setState(() => tab = _mobileTabIndices[i]),
-                    destinations: [
-                      NavigationDestination(icon: const Icon(Icons.home_rounded), label: AppL10n.t(s.appLang, 'home')),
-                      NavigationDestination(icon: const Icon(Icons.live_tv_rounded), label: AppL10n.t(s.appLang, 'live_short')),
-                      NavigationDestination(icon: const Icon(Icons.movie_outlined), label: AppL10n.t(s.appLang, 'movies')),
-                      NavigationDestination(icon: const Icon(Icons.tv_outlined), label: AppL10n.t(s.appLang, 'series')),
-                      NavigationDestination(icon: const Icon(Icons.settings_outlined), label: AppL10n.t(s.appLang, 'settings')),
-                    ],
-                  ),
-            ),
+            child: () {
+              final useAmbientBg = isLiquidGlassTheme(s.themeId) || s.launcherModeEnabled;
+              final scaffold = Scaffold(
+                backgroundColor: useAmbientBg ? Colors.transparent : null,
+                appBar: wide
+                    ? null
+                    : AppBar(
+                        title: Row(children: [
+                          Container(width: 8, height: 8, decoration: const BoxDecoration(color: kGold, shape: BoxShape.circle)),
+                          const SizedBox(width: 8),
+                          const Text('Zıdlas IPTV'),
+                        ]),
+                        actions: [
+                          _playlistSwitcher(s),
+                          IconButton(
+                            icon: const Icon(Icons.tune_rounded),
+                            tooltip: AppL10n.t(s.appLang, 'control_center_title'),
+                            onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: (i) => setState(() => tab = i)),
+                          ),
+                          IconButton(icon: const Icon(Icons.sports_soccer_rounded), tooltip: AppL10n.t(s.appLang, 'sports'), onPressed: () => setState(() => tab = 8)),
+                          IconButton(icon: const Icon(Icons.search_rounded), tooltip: AppL10n.t(s.appLang, 'search'), onPressed: () => setState(() => tab = 1)),
+                          IconButton(icon: const Icon(Icons.video_library_outlined), tooltip: AppL10n.t(s.appLang, 'library'), onPressed: () => setState(() => tab = 6)),
+                        ],
+                      ),
+                body: SafeArea(
+                  child: wide
+                      ? FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(),
+                          child: s.sidebarSide == 'top'
+                              ? Column(children: [
+                                  FocusTraversalGroup(child: _tvosTopBar(s)),
+                                  Expanded(child: FocusTraversalGroup(child: body)),
+                                ])
+                              : Row(
+                                  children: s.sidebarSide == 'right'
+                                      ? [
+                                          Expanded(child: FocusTraversalGroup(child: body)),
+                                          FocusTraversalGroup(child: _desktopSidebar(s)),
+                                        ]
+                                      : [
+                                          FocusTraversalGroup(child: _desktopSidebar(s)),
+                                          Expanded(child: FocusTraversalGroup(child: body)),
+                                        ],
+                                ),
+                        )
+                      : body,
+                ),
+                bottomNavigationBar: wide
+                    ? null
+                    : NavigationBar(
+                        selectedIndex: mobileNavIdx >= 0 ? mobileNavIdx : 0,
+                        onDestinationSelected: (i) => setState(() => tab = _mobileTabIndices[i]),
+                        destinations: [
+                          NavigationDestination(icon: const Icon(Icons.home_rounded), label: AppL10n.t(s.appLang, 'home')),
+                          NavigationDestination(icon: const Icon(Icons.live_tv_rounded), label: AppL10n.t(s.appLang, 'live_short')),
+                          NavigationDestination(icon: const Icon(Icons.movie_outlined), label: AppL10n.t(s.appLang, 'movies')),
+                          NavigationDestination(icon: const Icon(Icons.tv_outlined), label: AppL10n.t(s.appLang, 'series')),
+                          NavigationDestination(icon: const Icon(Icons.settings_outlined), label: AppL10n.t(s.appLang, 'settings')),
+                        ],
+                      ),
+              );
+              final framed = useAmbientBg ? LauncherSceneBackdrop(sceneId: s.launcherSceneId, child: scaffold) : scaffold;
+              if (s.nightDimLevel == 0) return framed;
+              final dimColor = s.nightDimLevel == 1
+                  ? const Color(0x381A0E04)
+                  : const Color(0x6B020409);
+              return Stack(fit: StackFit.expand, children: [
+                framed,
+                IgnorePointer(child: ColoredBox(color: dimColor)),
+              ]);
+            }(),
           );
         });
       },

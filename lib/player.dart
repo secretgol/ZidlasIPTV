@@ -228,10 +228,15 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _start();
   }
 
+  void _handleGlobalSleep() {
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.state.onSleepTimerExpired = _handleGlobalSleep;
     _cur = widget.item;
     _zapIdx = widget.item.zapIndex;
     _volume = widget.state.playerVolume.clamp(0.0, 100.0);
@@ -968,6 +973,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    if (widget.state.onSleepTimerExpired == _handleGlobalSleep) {
+      widget.state.onSleepTimerExpired = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _errSub?.cancel();
     _playSub?.cancel();

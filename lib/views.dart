@@ -1441,17 +1441,20 @@ class _ChannelsViewState extends State<ChannelsView> {
           onLongPress: widget.mode == ViewMode.live ? () => _channelActions(c) : null,
           child: Builder(builder: (innerCtx) {
             final focused = Focus.of(innerCtx).hasFocus;
+            final isLiquid = isLiquidGlassTheme(s.themeId);
             return Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
-              decoration: BoxDecoration(
-                color: focused ? accent.withValues(alpha: 0.24) : panelBg,
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(
-                  color: focused ? Colors.white : kBorderSoft,
-                  width: focused ? 2.4 : 1,
-                ),
-                boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
-              ),
+              decoration: isLiquid
+                  ? liquidGlassBox(radius: 14, focused: focused, accent: accent, fillAlpha: focused ? 0.68 : 0.44)
+                  : BoxDecoration(
+                      color: focused ? accent.withValues(alpha: 0.24) : panelBg,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: focused ? Colors.white : kBorderSoft,
+                        width: focused ? 2.4 : 1,
+                      ),
+                      boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
+                    ),
               child: Row(children: [
                 ChannelLogo(c.logo, name: c.displayName),
                 const SizedBox(width: 12),
@@ -1782,18 +1785,21 @@ class _ChannelsViewState extends State<ChannelsView> {
                             onLongPress: () => _channelActions(c),
                             child: Builder(builder: (innerCtx) {
                               final focused = Focus.of(innerCtx).hasFocus;
+                              final isLiquid = isLiquidGlassTheme(s.themeId);
                               return AnimatedScale(
                                 scale: focused ? 1.04 : 1.0,
                                 duration: const Duration(milliseconds: 110),
                                 child: Container(
                                   decoration: BoxDecoration(
-                                    color: kSurface,
+                                    color: isLiquid ? const Color(0x88142038) : kSurface,
                                     borderRadius: BorderRadius.circular(14),
                                     border: Border.all(
-                                      color: focused ? Colors.white : kBorder,
+                                      color: focused ? Colors.white : (isLiquid ? Colors.white.withValues(alpha: 0.24) : kBorder),
                                       width: focused ? 2.5 : 1,
                                     ),
-                                    boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 12)] : null,
+                                    boxShadow: focused
+                                        ? [BoxShadow(color: accent.withValues(alpha: isLiquid ? 0.6 : 0.5), blurRadius: isLiquid ? 16 : 12)]
+                                        : null,
                                   ),
                                   clipBehavior: Clip.antiAlias,
                                   child: Column(children: [
@@ -2258,6 +2264,7 @@ class _VodViewState extends State<VodView> {
         onLongPress: () => _toggleQuickWatch(it),
         child: Builder(builder: (innerCtx) {
           final focused = Focus.of(innerCtx).hasFocus;
+          final isLiquid = isLiquidGlassTheme(s.themeId);
           return AnimatedScale(
             scale: focused ? 1.05 : 1.0,
             duration: const Duration(milliseconds: 120),
@@ -2268,7 +2275,9 @@ class _VodViewState extends State<VodView> {
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(14),
                     border: Border.all(
-                      color: focused ? accent : kBorderSoft,
+                      color: focused
+                          ? (isLiquid ? Colors.white : accent)
+                          : (isLiquid ? Colors.white.withValues(alpha: 0.22) : kBorderSoft),
                       width: focused ? 3.0 : 1,
                     ),
                     boxShadow: focused
