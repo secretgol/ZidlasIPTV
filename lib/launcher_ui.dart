@@ -185,7 +185,7 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
     final recentLive = s.recentChannels.isNotEmpty
         ? s.recentChannels.first
         : (widget.favs.isNotEmpty
-            ? RecentChannel(name: widget.favs.first.displayName, url: widget.favs.first.url, logo: widget.favs.first.logo)
+            ? RecentChannel(title: widget.favs.first.displayName, url: widget.favs.first.url, logo: widget.favs.first.logo)
             : null);
     final lastVod = widget.history.isNotEmpty ? widget.history.first : null;
     final netText = _net.downlinkMbps > 0 ? '${_net.transport.toUpperCase()} · ${_net.downlinkMbps} Mbps' : _net.transport.toUpperCase();
@@ -287,7 +287,7 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                     badge: AppL10n.t(s.appLang, 'live_badge'),
                     badgeColor: kLive,
                     icon: Icons.live_tv_rounded,
-                    title: recentLive != null ? recentLive.name : AppL10n.t(s.appLang, 'mini_live_preview'),
+                    title: recentLive != null ? recentLive.title : AppL10n.t(s.appLang, 'mini_live_preview'),
                     subtitle: recentLive != null ? AppL10n.t(s.appLang, 'live_tv') : AppL10n.t(s.appLang, 'tap_watch_live'),
                     onTap: () {
                       if (recentLive != null && recentLive.url.isNotEmpty) {
@@ -297,7 +297,7 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                             builder: (_) => PlayerScreen(
                               s,
                               PlayItem(
-                                title: recentLive.name,
+                                title: recentLive.title,
                                 url: recentLive.url,
                                 isLive: true,
                                 kind: 'live',
