@@ -13,6 +13,83 @@ const kFreeTrSourceId = 'free_tr_national';
 const kFreeTrSourceName = 'Ücretsiz Ulusal Kanallar (TR)';
 const kFreeTrPlaylistUrl = 'https://iptv-org.github.io/iptv/countries/tr.m3u';
 
+class FreeTvCountry {
+  final String code;
+  final String name;
+  const FreeTvCountry(this.code, this.name);
+
+  String get sourceId => code == 'tr' ? kFreeTrSourceId : 'free_national_$code';
+  String get playlistUrl => 'https://iptv-org.github.io/iptv/countries/$code.m3u';
+}
+
+const kFreeTvCountries = <FreeTvCountry>[
+  FreeTvCountry('us', 'United States'),
+  FreeTvCountry('gb', 'United Kingdom'),
+  FreeTvCountry('tr', 'Türkiye'),
+  FreeTvCountry('de', 'Germany'),
+  FreeTvCountry('es', 'Spain'),
+  FreeTvCountry('mx', 'Mexico'),
+  FreeTvCountry('ar', 'Argentina'),
+  FreeTvCountry('co', 'Colombia'),
+  FreeTvCountry('br', 'Brazil'),
+  FreeTvCountry('pt', 'Portugal'),
+  FreeTvCountry('fr', 'France'),
+  FreeTvCountry('be', 'Belgium'),
+  FreeTvCountry('ch', 'Switzerland'),
+  FreeTvCountry('at', 'Austria'),
+  FreeTvCountry('it', 'Italy'),
+  FreeTvCountry('nl', 'Netherlands'),
+  FreeTvCountry('ru', 'Russia'),
+  FreeTvCountry('ua', 'Ukraine'),
+  FreeTvCountry('sa', 'Saudi Arabia'),
+  FreeTvCountry('ae', 'United Arab Emirates'),
+  FreeTvCountry('eg', 'Egypt'),
+  FreeTvCountry('ca', 'Canada'),
+  FreeTvCountry('au', 'Australia'),
+  FreeTvCountry('pl', 'Poland'),
+  FreeTvCountry('se', 'Sweden'),
+  FreeTvCountry('in', 'India'),
+  FreeTvCountry('jp', 'Japan'),
+  FreeTvCountry('kr', 'South Korea'),
+];
+
+FreeTvCountry freeTvCountryByCode(String code) {
+  var cc = code.trim().toLowerCase();
+  if (cc == 'uk') cc = 'gb';
+  return kFreeTvCountries.where((c) => c.code == cc).firstOrNull ?? kFreeTvCountries.first;
+}
+
+String detectDefaultFreeCountry({String? localeTag, required String appLang}) {
+  final raw = (localeTag ?? '').trim();
+  if (raw.isNotEmpty) {
+    final cleaned = raw.split('.').first;
+    final parts = cleaned.split(RegExp(r'[-_]')).where((p) => p.isNotEmpty).toList();
+    String candidate = parts.length >= 2 ? parts.last : parts.first;
+    if (candidate.length == 2) {
+      var cc = candidate.toLowerCase();
+      if (cc == 'uk') cc = 'gb';
+      if (kFreeTvCountries.any((c) => c.code == cc)) return cc;
+    }
+  }
+  return switch (appLang) {
+    'tr' => 'tr',
+    'de' => 'de',
+    'es' => 'es',
+    'pt' => 'br',
+    'fr' => 'fr',
+    'it' => 'it',
+    'nl' => 'nl',
+    'ru' => 'ru',
+    'ar' => 'sa',
+    _ => 'us',
+  };
+}
+
+bool isFreeCommunitySource(String id, String url) =>
+    id == kFreeTrSourceId ||
+    id.startsWith('free_national_') ||
+    url.startsWith('https://iptv-org.github.io/iptv/countries/');
+
 /// Ücretsiz, günlük güncellenen açık XMLTV EPG kaynakları (bölge bazlı).
 const kPublicEpgRegions = <(String, String, List<String>)>[
   (

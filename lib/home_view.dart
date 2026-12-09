@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'db.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
+import 'playlists.dart';
 import 'store.dart';
 import 'theme.dart';
 import 'util.dart';
@@ -306,11 +308,17 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           const SizedBox(height: 18),
           Wrap(spacing: 10, runSpacing: 8, children: [
             if (!kIsPlayStore)
-              FilledButton.icon(
-                onPressed: () => s.addFreeNationalSource(),
-                icon: const Icon(Icons.live_tv_rounded),
-                label: Text(AppL10n.t(s.appLang, 'free_tr_load_btn')),
-              ),
+              Builder(builder: (btnCtx) {
+                final localeTag = View.of(btnCtx).platformDispatcher.locale.countryCode?.isNotEmpty == true
+                    ? View.of(btnCtx).platformDispatcher.locale.countryCode
+                    : Platform.localeName;
+                final defaultCc = detectDefaultFreeCountry(localeTag: localeTag, appLang: s.appLang);
+                return FilledButton.icon(
+                  onPressed: () => showFreeTvCountryPicker(context, s),
+                  icon: const Icon(Icons.public_rounded),
+                  label: Text(AppL10n.t(s.appLang, 'free_tv_load_btn', {'code': defaultCc.toUpperCase()})),
+                );
+              }),
             OutlinedButton.icon(
               onPressed: () => widget.onNavigateTab(7),
               icon: const Icon(Icons.add),

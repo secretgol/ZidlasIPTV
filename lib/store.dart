@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -858,18 +859,26 @@ class AppState extends ChangeNotifier {
     await select(s);
   }
 
-  Future<void> addFreeNationalSource() async {
-    final existing = sources.where((x) => x.id == kFreeTrSourceId || x.url == kFreeTrPlaylistUrl).firstOrNull;
+  Future<void> addFreeNationalSource({String? countryCode}) async {
+    final localeTag = PlatformDispatcher.instance.locale.countryCode?.isNotEmpty == true
+        ? PlatformDispatcher.instance.locale.countryCode
+        : Platform.localeName;
+    final cc = countryCode ?? detectDefaultFreeCountry(localeTag: localeTag, appLang: appLang);
+    final country = freeTvCountryByCode(cc);
+    syncNotice = AppL10n.t(appLang, 'free_community_loading_note', {'country': country.name});
+    notifyListeners();
+
+    final existing = sources.where((x) => x.id == country.sourceId || x.url == country.playlistUrl).firstOrNull;
     if (existing != null) {
       await select(existing);
       await refresh(existing);
       return;
     }
-    const freeSrc = Source(
-      id: kFreeTrSourceId,
-      name: kFreeTrSourceName,
+    final freeSrc = Source(
+      id: country.sourceId,
+      name: '${AppL10n.t(appLang, 'free_tv_source_prefix')} (${country.code.toUpperCase()})',
       type: 'm3u',
-      url: kFreeTrPlaylistUrl,
+      url: country.playlistUrl,
       refreshHours: 24,
     );
     await addSource(freeSrc);

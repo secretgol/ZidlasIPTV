@@ -14,6 +14,81 @@ import 'theme.dart';
 import 'updater.dart';
 import 'util.dart';
 
+Future<void> showFreeTvCountryPicker(BuildContext context, AppState s) async {
+  final localeTag = View.of(context).platformDispatcher.locale.countryCode?.isNotEmpty == true
+      ? View.of(context).platformDispatcher.locale.countryCode
+      : Platform.localeName;
+  final defaultCc = detectDefaultFreeCountry(localeTag: localeTag, appLang: s.appLang);
+  final ordered = [
+    ...kFreeTvCountries.where((c) => c.code == defaultCc),
+    ...kFreeTvCountries.where((c) => c.code != defaultCc),
+  ];
+  final messenger = ScaffoldMessenger.of(context);
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(AppL10n.t(s.appLang, 'free_tv_picker_title')),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: kCyan.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kCyan.withValues(alpha: 0.45)),
+              ),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.info_outline_rounded, size: 18, color: kCyan),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    AppL10n.t(s.appLang, 'free_community_disclaimer'),
+                    style: const TextStyle(fontSize: 12.5, height: 1.35, color: kTextSoft),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in ordered)
+                Builder(builder: (_) {
+                  final added = s.sources.any((x) => x.id == c.sourceId || x.url == c.playlistUrl);
+                  final isDefault = c.code == defaultCc;
+                  return ChoiceChip(
+                    avatar: Icon(
+                      added ? Icons.check_circle_rounded : (isDefault ? Icons.my_location_rounded : Icons.public_rounded),
+                      size: 16,
+                      color: added ? kOk : (isDefault ? kCyan : kTextMuted),
+                    ),
+                    label: Text('${c.code.toUpperCase()} · ${c.name}'),
+                    selected: isDefault || added,
+                    onSelected: (_) async {
+                      Navigator.pop(ctx);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(AppL10n.t(s.appLang, 'free_community_loading_note', {'country': c.name})),
+                          duration: const Duration(seconds: 5),
+                        ),
+                      );
+                      await s.addFreeNationalSource(countryCode: c.code);
+                    },
+                  );
+                }),
+            ]),
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.t(s.appLang, 'close'))),
+      ],
+    ),
+  );
+}
+
 /// Ayarlar: Profiller, Playlist & Medya Sunucuları (M3U / Yerel M3U / Xtream / Jellyfin-Emby),
 /// Varyant Gruplama, TMDB API Anahtarı ve Yedekleme/Geri Yükleme (Windows <-> iOS).
 class SettingsView extends StatelessWidget {
@@ -805,14 +880,11 @@ class SettingsView extends StatelessWidget {
                     icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: kGold),
                     label: Text(_t('qr_add_btn')),
                   ),
-                  if (!s.sources.any((x) => x.id == kFreeTrSourceId || x.url == kFreeTrPlaylistUrl))
+                  if (!kIsPlayStore)
                     OutlinedButton.icon(
-                      onPressed: () async {
-                        await s.addFreeNationalSource();
-                        if (context.mounted) _snack(context, _t('free_tr_added'));
-                      },
-                      icon: const Icon(Icons.live_tv_rounded, size: 17, color: kGold),
-                      label: Text(_t('free_tr_btn')),
+                      onPressed: () => showFreeTvCountryPicker(context, s),
+                      icon: const Icon(Icons.public_rounded, size: 17, color: kGold),
+                      label: Text(_t('free_tv_btn')),
                     ),
                 ]),
                 if (s.sources.length > 1) ...[
@@ -828,7 +900,7 @@ class SettingsView extends StatelessWidget {
                       final isActive = s.active?.id == p.id;
                       final sub = p.isManaged
                           ? _t('mac_managed_sub')
-                          : p.id == kFreeTrSourceId
+                          : isFreeCommunitySource(p.id, p.url)
                               ? _t('free_open_sub')
                               : p.type == 'stalker' && p.user.isNotEmpty
                                   ? 'STALKER · MAC: ${p.user}'
