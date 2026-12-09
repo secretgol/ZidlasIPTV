@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
-import 'dart:ui' show PlatformDispatcher;
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
@@ -329,6 +328,7 @@ class AppState extends ChangeNotifier {
     _reminderTimer?.cancel();
     _macSyncTimer?.cancel();
     _updateTimer?.cancel();
+    _sleepTimer?.cancel();
     media.removeListener(_onMediaChanged);
     super.dispose();
   }
@@ -561,7 +561,6 @@ class AppState extends ChangeNotifier {
           t.cancel();
           _sleepTimer = null;
           sleepTimerMin = 0;
-          media.stop();
           onSleepTimerExpired?.call();
           syncNotice = AppL10n.tr('sleep_timer_triggered');
           notifyListeners();
@@ -1370,11 +1369,5 @@ class AppState extends ChangeNotifier {
   void bumpMedia() {
     mediaVersion++;
     notifyListeners();
-  }
-
-  @override
-  void dispose() {
-    _sleepTimer?.cancel();
-    super.dispose();
   }
 }

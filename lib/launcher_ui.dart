@@ -9,7 +9,6 @@ import 'store.dart';
 import 'theme.dart';
 import 'tv_launcher.dart';
 import 'util.dart';
-import 'views.dart';
 
 /// Soft twilight aurora backdrop used by Liquid Glass theme & Launcher Home.
 class LauncherSceneBackdrop extends StatelessWidget {
