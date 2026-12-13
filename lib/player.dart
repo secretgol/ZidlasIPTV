@@ -1950,6 +1950,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
 
     if (!onCanvas) {
+      if (!_cur.isLive && _canSkipIntro) {
+        if (!_skipIntroFocus.hasFocus && k == LogicalKeyboardKey.arrowUp) {
+          _skipIntroFocus.requestFocus();
+          _bumpHud();
+          return KeyEventResult.handled;
+        }
+        if (_skipIntroFocus.hasFocus && k == LogicalKeyboardKey.arrowDown) {
+          _playBtnFocus.requestFocus();
+          _bumpHud();
+          return KeyEventResult.handled;
+        }
+      }
       _bumpHud();
       return KeyEventResult.ignored;
     }
