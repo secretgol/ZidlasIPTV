@@ -271,10 +271,12 @@ jobs:
   smart_tv:
     name: Smart TV (Samsung Tizen & LG webOS)
     needs: version
-    if: github.ref != 'refs/heads/test'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
       - name: Package Tizen (.wgt) and webOS (.ipk)
         env:
           MAC_PANEL_URL: ${{ secrets.MAC_PANEL_URL }}
@@ -291,29 +293,29 @@ jobs:
           sed "s/version=\"[^\"]*\"/version=\"${VER}\"/" smart_tv_app/tizen/config.xml > build_tizen/config.xml
           (cd build_tizen && zip -r "../out_tv/ZidlasIPTV-Samsung-Tizen-${VER}.wgt" .)
 
-          # 2. LG webOS .ipk (standard Debian ar package)
-          mkdir -p build_webos/data/usr/palm/applications/com.zidlas.iptv
-          mkdir -p build_webos/control
-          cp smart_tv_app/index.html smart_tv_app/app.js smart_tv_app/hls.min.js smart_tv_app/icon.png build_webos/data/usr/palm/applications/com.zidlas.iptv/
+          # 2. LG webOS .ipk (official @webosose/ares-cli ares-package + 80x80 / 130x130 icons)
+          npm install -g @webosose/ares-cli
+          python3 -m pip install --quiet pillow
+          mkdir -p build_webos_src
+          cp smart_tv_app/index.html smart_tv_app/app.js smart_tv_app/hls.min.js build_webos_src/
           if [ -n "$MAC_PANEL_URL" ]; then
-            sed -i "s|__MAC_PANEL_URL__|${MAC_PANEL_URL}|g" build_webos/data/usr/palm/applications/com.zidlas.iptv/app.js
+            sed -i "s|__MAC_PANEL_URL__|${MAC_PANEL_URL}|g" build_webos_src/app.js
           fi
-          sed "s/\"version\": \"[^\"]*\"/\"version\": \"${VER}\"/" smart_tv_app/webos/appinfo.json > build_webos/data/usr/palm/applications/com.zidlas.iptv/appinfo.json
-          cat > build_webos/control/control <<EOF
-          Package: com.zidlas.iptv
-          Version: ${VER}
-          Section: misc
-          Priority: optional
-          Architecture: all
-          Maintainer: Zidlas IPTV
-          Description: Zidlas IPTV Smart TV Edition for LG webOS
-          webOS-Package-Format-Version: 2
-          webOS-Packager-Version: 1.0
-          EOF
-          echo "2.0" > build_webos/debian-binary
-          (cd build_webos/data && tar -czf ../data.tar.gz .)
-          (cd build_webos/control && tar -czf ../control.tar.gz .)
-          (cd build_webos && ar r "../out_tv/ZidlasIPTV-LG-webOS-${VER}.ipk" debian-binary control.tar.gz data.tar.gz)
+          sed "s/\"version\": \"[^\"]*\"/\"version\": \"${VER}\"/" smart_tv_app/webos/appinfo.json > build_webos_src/appinfo.json
+          python3 - <<'PY'
+          from PIL import Image
+          src = Image.open("smart_tv_app/icon.png").convert("RGBA")
+          src.resize((80, 80), Image.Resampling.LANCZOS).save("build_webos_src/icon.png")
+          src.resize((130, 130), Image.Resampling.LANCZOS).save("build_webos_src/largeIcon.png")
+          PY
+          ares-package --no-minify build_webos_src -o out_tv
+          IPK_GEN=$(find out_tv -maxdepth 1 -name '*.ipk' | head -n1)
+          if [ -z "$IPK_GEN" ]; then
+            echo "::error::ares-package failed to generate .ipk"
+            exit 1
+          fi
+          mv "$IPK_GEN" "out_tv/ZidlasIPTV-LG-webOS-${VER}.ipk"
+          ar -t "out_tv/ZidlasIPTV-LG-webOS-${VER}.ipk"
           ls -lh out_tv
       - uses: actions/upload-artifact@v4
         with:
