@@ -715,6 +715,13 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> markWatched(String key) async {
+    if (key.isEmpty || watchedKeys.contains(key)) return;
+    watchedKeys.add(key);
+    await _prefs.setStringList('watched_keys', watchedKeys.toList());
+    notifyListeners();
+  }
+
   Future<void> resetAppearanceDefaults() async {
     themeId = 'tvos_glass';
     customAccentHex = 0;

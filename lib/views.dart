@@ -3259,16 +3259,94 @@ class SeriesScreen extends StatefulWidget {
 
 class _SeriesScreenState extends State<SeriesScreen> {
   late final Future<Map<int, List<Episode>>> future;
+  late Future<Map<String, HistoryEntry>> _progFuture;
   int? _selectedSeason;
+  bool _seasonAutoPicked = false;
 
   @override
   void initState() {
     super.initState();
     final src = widget.state.sources.where((x) => x.id == widget.series.sourceId).firstOrNull ?? widget.state.active;
     future = src == null ? Future.value(<int, List<Episode>>{}) : fetchEpisodes(src, widget.series);
+    _progFuture = Db.seriesProgress(widget.state.profile.id, widget.series.key);
   }
 
-  void _playEpisode(BuildContext context, Map<int, List<Episode>> data, int season, int epIdx) {
+  void _reloadProgress() {
+    if (!mounted) return;
+    setState(() {
+      _progFuture = Db.seriesProgress(widget.state.profile.id, widget.series.key);
+    });
+  }
+
+  ({int season, int epIdx, String btnLabel, String subLabel, bool isNext})? _resolveResumeTarget(
+    Map<int, List<Episode>> data,
+    Map<String, HistoryEntry> prog,
+  ) {
+    if (prog.isEmpty || data.isEmpty) return null;
+    final it = widget.series;
+    final seasons = data.keys.toList()..sort();
+    for (final entry in prog.values) {
+      for (var sIdx = 0; sIdx < seasons.length; sIdx++) {
+        final sn = seasons[sIdx];
+        final list = data[sn] ?? const [];
+        for (var eIdx = 0; eIdx < list.length; eIdx++) {
+          final e = list[eIdx];
+          if ('${it.key}|$sn|${e.number}' != entry.key) continue;
+          final finished = widget.state.watchedKeys.contains(entry.key) ||
+              (entry.dur > 0 && entry.pos >= entry.dur * 0.90);
+          final code = 'S${sn.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}';
+          if (!finished && entry.pos > 5) {
+            final durStr = entry.dur > 0 ? ' / ${formatDuration(entry.dur)}' : '';
+            return (
+              season: sn,
+              epIdx: eIdx,
+              btnLabel: AppL10n.tr('resume_ep', {'ep': code}),
+              subLabel: '$code · ${formatDuration(entry.pos)}$durStr · ${e.title}',
+              isNext: false,
+            );
+          }
+          if (finished) {
+            int? nSn;
+            int? nIdx;
+            if (eIdx + 1 < list.length) {
+              nSn = sn;
+              nIdx = eIdx + 1;
+            } else {
+              for (var ns = sIdx + 1; ns < seasons.length; ns++) {
+                final nl = data[seasons[ns]] ?? const [];
+                if (nl.isNotEmpty) {
+                  nSn = seasons[ns];
+                  nIdx = 0;
+                  break;
+                }
+              }
+            }
+            if (nSn != null && nIdx != null) {
+              final nextEp = data[nSn]![nIdx];
+              final nCode = 'S${nSn.toString().padLeft(2, '0')}E${nextEp.number.toString().padLeft(2, '0')}';
+              return (
+                season: nSn,
+                epIdx: nIdx,
+                btnLabel: '${AppL10n.tr('next_episode')}: $nCode',
+                subLabel: '$nCode · ${nextEp.title}',
+                isNext: true,
+              );
+            }
+            return (
+              season: sn,
+              epIdx: eIdx,
+              btnLabel: AppL10n.tr('resume_ep', {'ep': code}),
+              subLabel: '$code · ${AppL10n.tr('watched_done')} · ${e.title}',
+              isNext: false,
+            );
+          }
+        }
+      }
+    }
+    return null;
+  }
+
+  Future<void> _playEpisode(BuildContext context, Map<int, List<Episode>> data, int season, int epIdx) async {
     final it = widget.series;
     final ua = widget.state.active?.effectiveUa ?? kUa;
     final allSeasons = data.keys.toList()..sort();
@@ -3292,7 +3370,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
     }
     if (flat.isEmpty) return;
     final cur = flat[targetIdx];
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => PlayerScreen(
@@ -3311,6 +3389,7 @@ class _SeriesScreenState extends State<SeriesScreen> {
         ),
       ),
     );
+    _reloadProgress();
   }
 
   @override
@@ -3360,13 +3439,21 @@ class _SeriesScreenState extends State<SeriesScreen> {
           ),
         ),
         SafeArea(
-          child: FutureBuilder<Map<int, List<Episode>>>(
-            future: future,
+          child: FutureBuilder<(Map<int, List<Episode>>, Map<String, HistoryEntry>)>(
+            future: Future.wait([future, _progFuture]).then((r) => (r[0] as Map<int, List<Episode>>, r[1] as Map<String, HistoryEntry>)),
             builder: (context, snap) {
               if (snap.connectionState != ConnectionState.done) return Center(child: CircularProgressIndicator(color: accent));
-              final data = snap.data ?? {};
+              final data = snap.data?.$1 ?? {};
+              final prog = snap.data?.$2 ?? const <String, HistoryEntry>{};
               if (snap.hasError || data.isEmpty) return Center(child: Text(AppL10n.tr('episodes_load_err')));
               final seasons = data.keys.toList()..sort();
+              final resumeTarget = _resolveResumeTarget(data, prog);
+              if (!_seasonAutoPicked && _selectedSeason == null && resumeTarget != null && data.containsKey(resumeTarget.season)) {
+                _seasonAutoPicked = true;
+                _selectedSeason = resumeTarget.season;
+              } else {
+                _seasonAutoPicked = true;
+              }
               final activeSeason = (_selectedSeason != null && data.containsKey(_selectedSeason)) ? _selectedSeason! : seasons.first;
               final eps = data[activeSeason] ?? const <Episode>[];
 
@@ -3426,7 +3513,12 @@ class _SeriesScreenState extends State<SeriesScreen> {
                 itemBuilder: (_, i) {
                   final e = eps[i];
                   final epKey = '${it.key}|$activeSeason|${e.number}';
-                  final watched = widget.state.watchedKeys.contains(epKey);
+                  final hist = prog[epKey];
+                  final watched = widget.state.watchedKeys.contains(epKey) ||
+                      (hist != null && hist.dur > 0 && hist.pos >= hist.dur * 0.90);
+                  final progRatio = (hist != null && hist.dur > 0 && hist.pos > 5)
+                      ? (hist.pos / hist.dur).clamp(0.0, 1.0)
+                      : 0.0;
                   final img = e.thumb.isNotEmpty ? e.thumb : it.poster;
                   return RepaintBoundary(
                     child: StatefulBuilder(builder: (ctx, setLocal) {
@@ -3481,6 +3573,21 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                           child: Text('B${e.number}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
                                         ),
                                       ),
+                                      if (progRatio > 0)
+                                        Positioned(
+                                          left: 0,
+                                          right: 0,
+                                          bottom: 0,
+                                          child: Container(
+                                            height: 3.5,
+                                            color: Colors.black54,
+                                            alignment: Alignment.centerLeft,
+                                            child: FractionallySizedBox(
+                                              widthFactor: progRatio,
+                                              child: Container(color: watched ? kOk : kCyan),
+                                            ),
+                                          ),
+                                        ),
                                     ]),
                                   ),
                                 ),
@@ -3501,6 +3608,11 @@ class _SeriesScreenState extends State<SeriesScreen> {
                                     const SizedBox(height: 4),
                                     Wrap(spacing: 8, children: [
                                       if (e.duration.isNotEmpty) Text(e.duration, style: const TextStyle(fontSize: 11.5, color: kTextMuted)),
+                                      if (hist != null && hist.pos > 5)
+                                        Text(
+                                          hist.dur > 0 ? '${formatDuration(hist.pos)} / ${formatDuration(hist.dur)}' : formatDuration(hist.pos),
+                                          style: TextStyle(fontSize: 11.5, color: watched ? kOk : kCyan, fontWeight: FontWeight.w700),
+                                        ),
                                       if (e.rating.isNotEmpty) Text('★ ${e.rating}', style: const TextStyle(fontSize: 11.5, color: kGold, fontWeight: FontWeight.w700)),
                                     ]),
                                     if (e.plot.isNotEmpty) ...[
@@ -3536,6 +3648,33 @@ class _SeriesScreenState extends State<SeriesScreen> {
 
               if (!wide) {
                 return Column(children: [
+                  if (resumeTarget != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(12, 8, 12, 2),
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onTap: () => _playEpisode(context, data, resumeTarget.season, resumeTarget.epIdx),
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.16),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: accent.withValues(alpha: 0.55)),
+                          ),
+                          child: Row(children: [
+                            Icon(resumeTarget.isNext ? Icons.skip_next_rounded : Icons.play_arrow_rounded, color: accent),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Text(AppL10n.tr('last_watched'), style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: kTextMuted)),
+                                Text(resumeTarget.subLabel, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800)),
+                              ]),
+                            ),
+                            Text(resumeTarget.btnLabel, style: TextStyle(fontSize: 12, fontWeight: FontWeight.w800, color: accent)),
+                          ]),
+                        ),
+                      ),
+                    ),
                   SizedBox(height: 60, child: ListView(scrollDirection: Axis.horizontal, padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8), children: [
                     for (final sn in seasons)
                       Padding(
@@ -3564,11 +3703,36 @@ class _SeriesScreenState extends State<SeriesScreen> {
                           foregroundColor: const Color(0xFF0A0F1D),
                           minimumSize: const Size.fromHeight(44),
                         ),
-                        onPressed: eps.isEmpty ? null : () => _playEpisode(context, data, activeSeason, 0),
-                        icon: const Icon(Icons.play_arrow_rounded),
-                        label: Text(AppL10n.tr('watch_s_e1', {'s': '$activeSeason'}), style: const TextStyle(fontWeight: FontWeight.w800)),
+                        onPressed: resumeTarget != null
+                            ? () => _playEpisode(context, data, resumeTarget.season, resumeTarget.epIdx)
+                            : (eps.isEmpty ? null : () => _playEpisode(context, data, activeSeason, 0)),
+                        icon: Icon(resumeTarget?.isNext == true ? Icons.skip_next_rounded : Icons.play_arrow_rounded),
+                        label: Text(
+                          resumeTarget != null ? resumeTarget.btnLabel : AppL10n.tr('watch_s_e1', {'s': '$activeSeason'}),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(fontWeight: FontWeight.w800),
+                        ),
                       ),
                     ),
+                    if (resumeTarget != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(16, 0, 12, 8),
+                        child: Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                          decoration: BoxDecoration(
+                            color: accent.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: accent.withValues(alpha: 0.45)),
+                          ),
+                          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                            Text(AppL10n.tr('last_watched'), style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: kTextMuted)),
+                            const SizedBox(height: 2),
+                            Text(resumeTarget.subLabel, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                          ]),
+                        ),
+                      ),
                     Expanded(child: FocusTraversalGroup(child: seasonList)),
                   ]),
                 ),

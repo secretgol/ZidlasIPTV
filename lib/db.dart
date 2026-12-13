@@ -686,6 +686,22 @@ class Db {
     return r.isEmpty ? null : _hist(r.first);
   }
 
+  /// Bir dizinin tüm bölümlerine ait izleme geçmişini (en son izlenenden eskiye) döndürür.
+  static Future<Map<String, HistoryEntry>> seriesProgress(String profile, String seriesKey) async {
+    final d = await db;
+    final prefix = '$seriesKey|';
+    final r = await d.query(
+      'history',
+      where: 'profile = ? AND key LIKE ?',
+      whereArgs: [_pf(profile), '$prefix%'],
+      orderBy: 'updated DESC',
+    );
+    return {
+      for (final x in r.map(_hist))
+        if (x.key.startsWith(prefix)) x.key: x,
+    };
+  }
+
   static HistoryEntry _hist(Map<String, Object?> r) => HistoryEntry('${r['key']}', '${r['kind']}', '${r['title']}',
       '${r['url']}', '${r['poster']}', (r['pos'] ?? 0) as int, (r['dur'] ?? 0) as int);
 
