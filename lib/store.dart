@@ -1353,8 +1353,8 @@ class AppState extends ChangeNotifier {
   }
 
   // ---------- Küçük yardımcılar ----------
-  Future<void> toggleFav(String url) async {
-    await Db.toggleFav(profile.id, url);
+  Future<void> toggleFav(String url, {String name = ''}) async {
+    await Db.toggleFav(profile.id, url, name: name);
     favVersion++;
     notifyListeners();
   }

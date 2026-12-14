@@ -179,6 +179,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   bool _hudVisible = true;
   bool _showChannelDrawer = false;
+  bool _drawerFavOnly = false;
+  bool _isCurFav = false;
+  ({Set<String> urls, Set<String> norms}) _favMatchers = (urls: const {}, norms: const {});
   bool _showZapOsd = false;
   bool _triedTsFallback = false;
   bool _pausedByLifecycle = false;
@@ -591,6 +594,31 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (mounted) setState(() {});
   }
 
+  Future<void> _syncCurFavoriteState() async {
+    final res = await Future.wait([
+      Db.isFavorite(widget.state.profile.id, _cur.url, name: _cur.title),
+      Db.favoriteMatchers(widget.state.profile.id),
+    ]);
+    if (!mounted) return;
+    setState(() {
+      _isCurFav = res[0] as bool;
+      _favMatchers = res[1] as ({Set<String> urls, Set<String> norms});
+    });
+  }
+
+  Future<void> _toggleCurFavorite() async {
+    if (!_cur.isLive) return;
+    await widget.state.toggleFav(_cur.url, name: _cur.title);
+    await _syncCurFavoriteState();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 2),
+        content: Text(AppL10n.tr(_isCurFav ? 'fav_added' : 'fav_removed', {'name': _cur.title})),
+      ),
+    );
+  }
+
   void _togglePlayPause() {
     final exo = _exo;
     if (exo != null && exo.value.isInitialized) {
@@ -675,8 +703,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (mounted && _error != null) setState(() => _error = null);
     Duration? start;
     if (!_cur.isLive && overrideUrl == null) {
-      final h = await Db.progress(widget.state.profile.id, _cur.key);
-      if (h != null && h.pos > 10 && (h.dur == 0 || h.pos < h.dur * 0.95)) start = Duration(seconds: h.pos);
+      if (_cur.key == widget.item.key && widget.item.startOverrideSec != null) {
+        if (widget.item.startOverrideSec! > 0) {
+          start = Duration(seconds: widget.item.startOverrideSec!);
+        }
+      } else {
+        final h = await Db.progress(widget.state.profile.id, _cur.key);
+        if (h != null && h.pos > 10 && (h.dur == 0 || h.pos < h.dur * 0.95)) start = Duration(seconds: h.pos);
+      }
+    }
+    if (_cur.isLive) {
+      unawaited(_syncCurFavoriteState());
     }
     if (!mounted || myGen != _startGen) return;
     final rawUrl = overrideUrl ?? _cur.url;
@@ -1763,6 +1800,16 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
               ),
               if (_cur.isLive) ...[
                 _tvSheetTile(
+                  icon: _isCurFav ? Icons.favorite_rounded : Icons.favorite_border_rounded,
+                  iconColor: _isCurFav ? kLive : kCyan,
+                  selected: _isCurFav,
+                  title: AppL10n.tr(_isCurFav ? 'remove_fav' : 'add_fav'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _toggleCurFavorite();
+                  },
+                ),
+                _tvSheetTile(
                   icon: widget.state.media.isRecordingChannel(_cur.title) ? Icons.stop_circle : Icons.fiber_manual_record,
                   iconColor: widget.state.media.isRecordingChannel(_cur.title) ? kLive : kCyan,
                   title: AppL10n.tr(widget.state.media.isRecordingChannel(_cur.title) ? 'rec_stop_btn' : 'rec_live_btn'),
@@ -2011,7 +2058,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   }
 
   Widget _quickChannelDrawer() {
-    final list = _cur.zapList;
+    final allList = _cur.zapList;
+    final list = _drawerFavOnly
+        ? allList
+            .where((c) =>
+                _favMatchers.urls.contains(c.url) ||
+                _favMatchers.norms.contains(normName(c.displayName)))
+            .toList()
+        : allList;
     return Align(
       alignment: Alignment.centerLeft,
       child: FocusTraversalGroup(
@@ -2040,19 +2094,40 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                 ),
               ]),
             ),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+              child: Row(children: [
+                Expanded(
+                  child: ChoiceChip(
+                    label: Text(AppL10n.tr('all')),
+                    selected: !_drawerFavOnly,
+                    onSelected: (_) => setState(() => _drawerFavOnly = false),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: ChoiceChip(
+                    label: Text(AppL10n.tr('favorites')),
+                    selected: _drawerFavOnly,
+                    onSelected: (_) => setState(() => _drawerFavOnly = true),
+                  ),
+                ),
+              ]),
+            ),
             const Divider(height: 1),
             Expanded(
               child: ListView.builder(
                 itemCount: list.length,
                 itemBuilder: (_, i) {
                   final c = list[i];
-                  final active = i == _zapIdx;
+                  final origIdx = allList.indexOf(c);
+                  final active = origIdx == _zapIdx;
                   return StatefulBuilder(builder: (ctx, setLocal) {
                     return InkWell(
-                      autofocus: active,
+                      autofocus: active || i == 0,
                       focusColor: kCyan.withValues(alpha: 0.24),
                       onFocusChange: (_) => setLocal(() {}),
-                      onTap: () => _switchToChannelIndex(i),
+                      onTap: () => _switchToChannelIndex(origIdx >= 0 ? origIdx : i),
                       child: Builder(builder: (innerCtx) {
                         final focused = Focus.of(innerCtx).hasFocus;
                         return Container(
@@ -2595,6 +2670,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                                 ],
                               ),
                             ),
+                            if (_cur.isLive)
+                              IconButton(
+                                tooltip: AppL10n.tr(_isCurFav ? 'remove_fav' : 'add_fav'),
+                                icon: Icon(_isCurFav ? Icons.favorite_rounded : Icons.favorite_border_rounded, color: _isCurFav ? kLive : kTextSoft),
+                                onPressed: _toggleCurFavorite,
+                              ),
                           ]),
                         ),
                         if (_error != null)

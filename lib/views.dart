@@ -1491,7 +1491,7 @@ class _ChannelsViewState extends State<ChannelsView> {
                   icon: Icon(c.fav ? Icons.favorite : Icons.favorite_border, size: 19, color: c.fav ? accent : kTextMuted),
                   onPressed: () {
                     setState(() => c.fav = !c.fav);
-                    s.toggleFav(c.url);
+                    s.toggleFav(c.url, name: c.displayName);
                   },
                 ),
                 if (widget.mode == ViewMode.live)
@@ -2801,6 +2801,7 @@ class MovieDetailScreen extends StatefulWidget {
 
 class _MovieDetailScreenState extends State<MovieDetailScreen> {
   VodDetail? _detail;
+  HistoryEntry? _hist;
   bool _loading = true;
   bool _trailerBusy = false;
   bool _trailerOpen = false;
@@ -2815,6 +2816,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
   void initState() {
     super.initState();
     _loadDetail();
+    _loadProgress();
+  }
+
+  Future<void> _loadProgress() async {
+    final h = await Db.progress(s.profile.id, it.key);
+    if (mounted) setState(() => _hist = h);
   }
 
   @override
@@ -2863,11 +2870,11 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
     }
   }
 
-  void _play() {
+  Future<void> _play({int? startOverrideSec}) async {
     _stopTrailer();
     final src = s.sources.where((x) => x.id == it.sourceId).firstOrNull ?? s.active;
     if (src == null) return;
-    Navigator.push(
+    await Navigator.push(
       context,
       MaterialPageRoute(
         builder: (_) => PlayerScreen(
@@ -2879,10 +2886,12 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
             kind: 'movie',
             poster: it.poster,
             userAgent: src.effectiveUa,
+            startOverrideSec: startOverrideSec,
           ),
         ),
       ),
     );
+    _loadProgress();
   }
 
   String _extractYoutubeId(String raw) {
@@ -3071,13 +3080,26 @@ class _MovieDetailScreenState extends State<MovieDetailScreen> {
         ]),
         const SizedBox(height: 20),
         Wrap(spacing: 12, runSpacing: 10, children: [
-          FilledButton.icon(
-            autofocus: true,
-            onPressed: _play,
-            icon: const Icon(Icons.play_arrow_rounded),
-            label: Text(AppL10n.tr('watch_now')),
-            style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
-          ),
+          Builder(builder: (_) {
+            final h = _hist;
+            final canResume = h != null && h.pos > 10 && (h.dur == 0 || h.pos < h.dur * 0.95);
+            return FilledButton.icon(
+              autofocus: true,
+              onPressed: () => _play(startOverrideSec: canResume ? h.pos : null),
+              icon: const Icon(Icons.play_arrow_rounded),
+              label: Text(
+                canResume ? AppL10n.tr('resume_ep', {'ep': formatDuration(h.pos)}) : AppL10n.tr('watch_now'),
+              ),
+              style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 14)),
+            );
+          }),
+          if (_hist != null && _hist!.pos > 10 && (_hist!.dur == 0 || _hist!.pos < _hist!.dur * 0.95))
+            OutlinedButton.icon(
+              onPressed: () => _play(startOverrideSec: 0),
+              icon: const Icon(Icons.replay_rounded, color: kCyan),
+              label: Text(AppL10n.tr('start_over')),
+              style: OutlinedButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14)),
+            ),
           OutlinedButton.icon(
             onPressed: _trailerBusy ? null : _watchTrailer,
             icon: _trailerBusy

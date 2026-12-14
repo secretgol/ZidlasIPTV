@@ -32,7 +32,7 @@ class Db {
     final dir = desktop ? (await getApplicationSupportDirectory()).path : await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'open_iptv.db'),
-      version: 3,
+      version: 4,
       onCreate: (d, v) async {
         await d.execute('CREATE TABLE channels(id INTEGER PRIMARY KEY, source_id TEXT NOT NULL, name TEXT, '
             'name_norm TEXT, url TEXT, grp TEXT, logo TEXT, epg_id TEXT, stream_id TEXT, catchup_days INTEGER DEFAULT 0)');
@@ -60,12 +60,17 @@ class Db {
           } catch (_) {}
           await _v3(d);
         }
+        if (oldV < 4) {
+          try {
+            await d.execute("ALTER TABLE favorites ADD COLUMN chan_norm TEXT DEFAULT ''");
+          } catch (_) {}
+        }
       },
     );
   }
 
   static Future<void> _v2(Database d) async {
-    await d.execute('CREATE TABLE favorites(profile TEXT, url TEXT, PRIMARY KEY(profile, url))');
+    await d.execute("CREATE TABLE favorites(profile TEXT, url TEXT, chan_norm TEXT DEFAULT '', PRIMARY KEY(profile, url))");
     await d.execute('CREATE TABLE items(id INTEGER PRIMARY KEY, source_id TEXT NOT NULL, kind TEXT, ext_id TEXT, '
         'key TEXT, name TEXT, name_norm TEXT, cat TEXT, poster TEXT, rating TEXT, ext TEXT)');
     await d.execute('CREATE INDEX it_cat ON items(source_id, kind, cat)');
@@ -141,7 +146,7 @@ class Db {
   }
 
   static String _fav(String profile) =>
-      "EXISTS(SELECT 1 FROM favorites f WHERE f.url = c.url AND f.profile = '${_pf(profile)}')";
+      "EXISTS(SELECT 1 FROM favorites f WHERE f.profile = '${_pf(profile)}' AND (f.url = c.url OR (f.chan_norm != '' AND f.chan_norm = c.name_norm)))";
 
   static Future<List<String>> groups(String src, {required String profile, bool favOnly = false, bool kids = false, bool includeHidden = false}) async {
     final d = await db;
@@ -149,7 +154,7 @@ class Db {
     final args = <Object?>[src];
     final buf = StringBuffer("SELECT DISTINCT grp FROM channels c WHERE source_id = ? AND grp != ''");
     if (favOnly) {
-      buf.write(' AND EXISTS(SELECT 1 FROM favorites f WHERE f.url = c.url AND f.profile = ?)');
+      buf.write(" AND EXISTS(SELECT 1 FROM favorites f WHERE f.profile = ? AND (f.url = c.url OR (f.chan_norm != '' AND f.chan_norm = c.name_norm)))");
       args.add(pf);
     }
     if (!includeHidden) {
@@ -379,11 +384,49 @@ class Db {
     );
   }
 
-  static Future<void> toggleFav(String profile, String url) async {
+  static Future<void> toggleFav(String profile, String url, {String name = ''}) async {
     final d = await db;
     final pf = _pf(profile);
-    final n = await d.delete('favorites', where: 'profile = ? AND url = ?', whereArgs: [pf, url]);
-    if (n == 0) await d.insert('favorites', {'profile': pf, 'url': url});
+    final cn = normName(name);
+    final n = await d.delete(
+      'favorites',
+      where: "profile = ? AND (url = ? OR (? != '' AND chan_norm = ?))",
+      whereArgs: [pf, url, cn, cn],
+    );
+    if (n == 0) {
+      await d.insert(
+        'favorites',
+        {'profile': pf, 'url': url, 'chan_norm': cn},
+        conflictAlgorithm: ConflictAlgorithm.replace,
+      );
+    }
+  }
+
+  static Future<bool> isFavorite(String profile, String url, {String name = ''}) async {
+    final d = await db;
+    final pf = _pf(profile);
+    final cn = normName(name);
+    final r = await d.query(
+      'favorites',
+      where: "profile = ? AND (url = ? OR (? != '' AND chan_norm = ?))",
+      whereArgs: [pf, url, cn, cn],
+      limit: 1,
+    );
+    return r.isNotEmpty;
+  }
+
+  static Future<({Set<String> urls, Set<String> norms})> favoriteMatchers(String profile) async {
+    final d = await db;
+    final r = await d.query('favorites', where: 'profile = ?', whereArgs: [_pf(profile)]);
+    final urls = <String>{};
+    final norms = <String>{};
+    for (final row in r) {
+      final u = '${row['url'] ?? ''}'.trim();
+      final n = '${row['chan_norm'] ?? ''}'.trim();
+      if (u.isNotEmpty) urls.add(u);
+      if (n.isNotEmpty) norms.add(n);
+    }
+    return (urls: urls, norms: norms);
   }
 
   static Future<void> replaceEpg(
