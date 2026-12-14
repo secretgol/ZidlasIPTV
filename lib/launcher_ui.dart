@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'l10n.dart';
 import 'models.dart';
 import 'multiview.dart';
@@ -72,6 +73,81 @@ class LauncherSceneBackdrop extends StatelessWidget {
   }
 }
 
+class _TvFocusBox extends StatefulWidget {
+  final Widget Function(BuildContext context, bool focused) builder;
+  final VoidCallback onTap;
+  final VoidCallback? onLongPress;
+  final bool autofocus;
+
+  const _TvFocusBox({
+    required this.builder,
+    required this.onTap,
+    this.onLongPress,
+    this.autofocus = false,
+  });
+
+  @override
+  State<_TvFocusBox> createState() => _TvFocusBoxState();
+}
+
+class _TvFocusBoxState extends State<_TvFocusBox> {
+  final FocusNode _node = FocusNode();
+  bool _focused = false;
+
+  @override
+  void dispose() {
+    _node.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FocusableActionDetector(
+      focusNode: _node,
+      autofocus: widget.autofocus,
+      onFocusChange: (has) {
+        if (_focused != has) setState(() => _focused = has);
+        if (has) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              Scrollable.ensureVisible(
+                context,
+                alignment: 0.5,
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOutCubic,
+              );
+            }
+          });
+        }
+      },
+      shortcuts: const <ShortcutActivator, Intent>{
+        SingleActivator(LogicalKeyboardKey.select): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.enter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.numpadEnter): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.space): ActivateIntent(),
+        SingleActivator(LogicalKeyboardKey.gameButtonA): ActivateIntent(),
+      },
+      actions: <Type, Action<Intent>>{
+        ActivateIntent: CallbackAction<ActivateIntent>(
+          onInvoke: (_) {
+            widget.onTap();
+            return null;
+          },
+        ),
+      },
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: () {
+          _node.requestFocus();
+          widget.onTap();
+        },
+        onLongPress: widget.onLongPress,
+        child: widget.builder(context, _focused),
+      ),
+    );
+  }
+}
+
 class LiquidGlassLauncherHome extends StatefulWidget {
   final AppState state;
   final List<HistoryEntry> history;
@@ -97,6 +173,16 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
   WeatherSnapshot? _weather;
   Timer? _clockTimer;
   DateTime _now = DateTime.now();
+  final FocusNode _pillsRowNode = FocusNode(canRequestFocus: false, debugLabel: 'launcher_pills');
+  final FocusNode _cardsRowNode = FocusNode(canRequestFocus: false, debugLabel: 'launcher_cards');
+  final FocusNode _dockRowNode = FocusNode(canRequestFocus: false, debugLabel: 'launcher_dock');
+
+  bool _focusRow(FocusNode rowNode) {
+    final candidates = rowNode.descendants.where((n) => n.canRequestFocus && n.context != null).toList();
+    if (candidates.isEmpty) return false;
+    candidates.first.requestFocus();
+    return true;
+  }
 
   AppState get s => widget.state;
 
@@ -122,6 +208,9 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
   @override
   void dispose() {
     _clockTimer?.cancel();
+    _pillsRowNode.dispose();
+    _cardsRowNode.dispose();
+    _dockRowNode.dispose();
     super.dispose();
   }
 
@@ -158,22 +247,19 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
     Color? accent,
   }) {
     final glow = accent ?? Theme.of(context).colorScheme.primary;
-    return StatefulBuilder(builder: (ctx, setLocal) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(24),
-        onFocusChange: (_) => setLocal(() {}),
-        onTap: onTap,
-        child: Builder(builder: (innerCtx) {
-          final focused = Focus.of(innerCtx).hasFocus;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 110),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-            decoration: liquidGlassBox(radius: 24, focused: focused, accent: glow, fillAlpha: 0.45),
-            child: child,
-          );
-        }),
-      );
-    });
+    return _TvFocusBox(
+      onTap: onTap,
+      builder: (_, focused) => AnimatedScale(
+        scale: focused ? 1.06 : 1.0,
+        duration: const Duration(milliseconds: 110),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 110),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: liquidGlassBox(radius: 24, focused: focused, accent: glow, fillAlpha: 0.45),
+          child: child,
+        ),
+      ),
+    );
   }
 
   @override
@@ -206,11 +292,23 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                   mainAxisAlignment: MainAxisAlignment.end,
                   children: [
                     Flexible(
-                      child: Wrap(
-                        spacing: 6,
-                        runSpacing: 6,
-                        alignment: WrapAlignment.end,
-                        children: [
+                      child: Focus(
+                        focusNode: _pillsRowNode,
+                        canRequestFocus: false,
+                        onKeyEvent: (_, ev) {
+                          if (ev is KeyDownEvent && ev.logicalKey == LogicalKeyboardKey.arrowDown) {
+                            if (_focusRow(_cardsRowNode) || _focusRow(_dockRowNode)) {
+                              return KeyEventResult.handled;
+                            }
+                          }
+                          return KeyEventResult.ignored;
+                        },
+                        child: FocusTraversalGroup(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 6,
+                            alignment: WrapAlignment.end,
+                            children: [
                           if (_weather != null)
                             _glassPill(
                               accent: accent,
@@ -244,7 +342,9 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                             onTap: () => showControlCenterDrawer(context, s, onNavigateTab: widget.onNavigateTab),
                             child: Icon(Icons.tune_rounded, size: 16, color: accent),
                           ),
-                        ],
+                            ],
+                          ),
+                        ),
                       ),
                     ),
                   ],
@@ -270,7 +370,22 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
               SizedBox(height: wide ? 24 : 16),
 
               // Center 3 Practical Zıdlas Hub Cards
-              LayoutBuilder(builder: (_, box) {
+              Focus(
+                focusNode: _cardsRowNode,
+                canRequestFocus: false,
+                onKeyEvent: (_, ev) {
+                  if (ev is KeyDownEvent) {
+                    if (ev.logicalKey == LogicalKeyboardKey.arrowUp && _focusRow(_pillsRowNode)) {
+                      return KeyEventResult.handled;
+                    }
+                    if (ev.logicalKey == LogicalKeyboardKey.arrowDown && _focusRow(_dockRowNode)) {
+                      return KeyEventResult.handled;
+                    }
+                  }
+                  return KeyEventResult.ignored;
+                },
+                child: FocusTraversalGroup(
+                  child: LayoutBuilder(builder: (_, box) {
                 final cards = [
                   _hubCard(
                     accent: accent,
@@ -363,17 +478,31 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                   ],
                 ]);
               }),
+                ),
+              ),
 
               const SizedBox(height: 16),
 
               // Slim Floating Liquid Glass Dock
               Center(
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                  decoration: liquidGlassBox(radius: 22, focused: false, accent: accent, fillAlpha: 0.46),
-                  child: SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: Row(mainAxisSize: MainAxisSize.min, children: [
+                child: Focus(
+                  focusNode: _dockRowNode,
+                  canRequestFocus: false,
+                  onKeyEvent: (_, ev) {
+                    if (ev is KeyDownEvent && ev.logicalKey == LogicalKeyboardKey.arrowUp) {
+                      if (_focusRow(_cardsRowNode) || _focusRow(_pillsRowNode)) {
+                        return KeyEventResult.handled;
+                      }
+                    }
+                    return KeyEventResult.ignored;
+                  },
+                  child: FocusTraversalGroup(
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                      decoration: liquidGlassBox(radius: 22, focused: false, accent: accent, fillAlpha: 0.46),
+                      child: SingleChildScrollView(
+                        scrollDirection: Axis.horizontal,
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
                       _dockGlyphTile(
                         label: AppL10n.t(s.appLang, 'live_short'),
                         icon: Icons.live_tv_rounded,
@@ -421,7 +550,9 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                         grad: const [Color(0xFF475569), Color(0xFF1E293B)],
                         onTap: () => widget.onNavigateTab(7),
                       ),
-                    ]),
+                        ]),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -443,54 +574,51 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
     String? trailingChip,
     required VoidCallback onTap,
   }) {
-    return StatefulBuilder(builder: (ctx, setLocal) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(18),
-        onFocusChange: (_) => setLocal(() {}),
-        onTap: onTap,
-        child: Builder(builder: (innerCtx) {
-          final focused = Focus.of(innerCtx).hasFocus;
-          return AnimatedContainer(
-            duration: const Duration(milliseconds: 120),
-            padding: const EdgeInsets.all(15),
-            decoration: liquidGlassBox(radius: 18, focused: focused, accent: accent, fillAlpha: 0.56),
-            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              Row(children: [
-                Container(
-                  width: 36,
-                  height: 36,
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.18),
-                    borderRadius: BorderRadius.circular(10),
-                  ),
-                  child: Icon(icon, size: 20, color: badgeColor),
+    return _TvFocusBox(
+      onTap: onTap,
+      builder: (_, focused) => AnimatedScale(
+        scale: focused ? 1.02 : 1.0,
+        duration: const Duration(milliseconds: 120),
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 120),
+          padding: const EdgeInsets.all(15),
+          decoration: liquidGlassBox(radius: 18, focused: focused, accent: accent, fillAlpha: 0.56),
+          child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Row(children: [
+              Container(
+                width: 36,
+                height: 36,
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(10),
                 ),
-                const SizedBox(width: 10),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: badgeColor.withValues(alpha: 0.22),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Text(badge, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: badgeColor)),
+                child: Icon(icon, size: 20, color: badgeColor),
+              ),
+              const SizedBox(width: 10),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: badgeColor.withValues(alpha: 0.22),
+                  borderRadius: BorderRadius.circular(20),
                 ),
-                const Spacer(),
-                if (trailingChip != null)
-                  TagPill(trailingChip, color: kGold.withValues(alpha: 0.20), textColor: kGold),
-              ]),
-              const SizedBox(height: 12),
-              Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
-              const SizedBox(height: 4),
-              Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: kTextMuted)),
-              if (progress != null) ...[
-                const SizedBox(height: 10),
-                LinearProgressIndicator(value: progress, minHeight: 3.5, color: accent, borderRadius: BorderRadius.circular(2)),
-              ],
+                child: Text(badge, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w800, color: badgeColor)),
+              ),
+              const Spacer(),
+              if (trailingChip != null)
+                TagPill(trailingChip, color: kGold.withValues(alpha: 0.20), textColor: kGold),
             ]),
-          );
-        }),
-      );
-    });
+            const SizedBox(height: 12),
+            Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+            const SizedBox(height: 4),
+            Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, color: kTextMuted)),
+            if (progress != null) ...[
+              const SizedBox(height: 10),
+              LinearProgressIndicator(value: progress, minHeight: 3.5, color: accent, borderRadius: BorderRadius.circular(2)),
+            ],
+          ]),
+        ),
+      ),
+    );
   }
 
   Widget _dockGlyphTile({
@@ -503,54 +631,47 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: StatefulBuilder(builder: (ctx, setLocal) {
-        return InkWell(
-          autofocus: autofocus,
-          borderRadius: BorderRadius.circular(16),
-          onFocusChange: (_) => setLocal(() {}),
-          onTap: onTap,
-          child: Builder(builder: (innerCtx) {
-            final focused = Focus.of(innerCtx).hasFocus;
-            return AnimatedScale(
-              scale: focused ? 1.12 : 1.0,
-              duration: const Duration(milliseconds: 120),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(colors: grad, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                      color: focused ? Colors.white : Colors.white.withValues(alpha: 0.22),
-                      width: focused ? 2.2 : 0.9,
-                    ),
-                    boxShadow: focused
-                        ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5)]
-                        : null,
-                  ),
-                  child: Icon(icon, size: 22, color: Colors.white),
+      child: _TvFocusBox(
+        autofocus: autofocus,
+        onTap: onTap,
+        builder: (_, focused) => AnimatedScale(
+          scale: focused ? 1.12 : 1.0,
+          duration: const Duration(milliseconds: 120),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                gradient: LinearGradient(colors: grad, begin: Alignment.topLeft, end: Alignment.bottomRight),
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: focused ? Colors.white : Colors.white.withValues(alpha: 0.22),
+                  width: focused ? 2.2 : 0.9,
                 ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 58,
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: focused ? FontWeight.w800 : FontWeight.w500,
-                      color: focused ? Colors.white : kTextSoft,
-                    ),
-                  ),
+                boxShadow: focused
+                    ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5)]
+                    : null,
+              ),
+              child: Icon(icon, size: 22, color: Colors.white),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: 58,
+              child: Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 10,
+                  fontWeight: focused ? FontWeight.w800 : FontWeight.w500,
+                  color: focused ? Colors.white : kTextSoft,
                 ),
-              ]),
-            );
-          }),
-        );
-      }),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 
@@ -562,62 +683,55 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
   }) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 6),
-      child: StatefulBuilder(builder: (ctx, setLocal) {
-        return InkWell(
-          borderRadius: BorderRadius.circular(16),
-          onFocusChange: (_) => setLocal(() {}),
-          onTap: onTap,
-          onLongPress: onLongPress,
-          child: Builder(builder: (innerCtx) {
-            final focused = Focus.of(innerCtx).hasFocus;
-            return AnimatedScale(
-              scale: focused ? 1.12 : 1.0,
-              duration: const Duration(milliseconds: 120),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Container(
-                  width: 44,
-                  height: 44,
-                  decoration: BoxDecoration(
-                    color: kSurface2,
-                    borderRadius: BorderRadius.circular(13),
-                    border: Border.all(
-                      color: focused ? Colors.white : Colors.white.withValues(alpha: 0.22),
-                      width: focused ? 2.2 : 0.9,
-                    ),
-                    boxShadow: focused
-                        ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5)]
-                        : null,
-                  ),
-                  clipBehavior: Clip.antiAlias,
-                  child: app.iconBytes != null
-                      ? Image.memory(app.iconBytes!, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
-                      : Center(
-                          child: Text(
-                            app.label.isNotEmpty ? app.label.characters.first.toUpperCase() : 'A',
-                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
-                          ),
-                        ),
+      child: _TvFocusBox(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        builder: (_, focused) => AnimatedScale(
+          scale: focused ? 1.12 : 1.0,
+          duration: const Duration(milliseconds: 120),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              width: 44,
+              height: 44,
+              decoration: BoxDecoration(
+                color: kSurface2,
+                borderRadius: BorderRadius.circular(13),
+                border: Border.all(
+                  color: focused ? Colors.white : Colors.white.withValues(alpha: 0.22),
+                  width: focused ? 2.2 : 0.9,
                 ),
-                const SizedBox(height: 4),
-                SizedBox(
-                  width: 58,
-                  child: Text(
-                    app.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: focused ? FontWeight.w800 : FontWeight.w600,
-                      color: focused ? Colors.white : kTextSoft,
+                boxShadow: focused
+                    ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5)]
+                    : null,
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: app.iconBytes != null
+                  ? Image.memory(app.iconBytes!, fit: BoxFit.cover, filterQuality: FilterQuality.medium)
+                  : Center(
+                      child: Text(
+                        app.label.isNotEmpty ? app.label.characters.first.toUpperCase() : 'A',
+                        style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
+                      ),
                     ),
-                  ),
+            ),
+            const SizedBox(height: 4),
+            SizedBox(
+              width: 58,
+              child: Text(
+                app.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: focused ? FontWeight.w800 : FontWeight.w600,
+                  color: focused ? Colors.white : kTextSoft,
                 ),
-              ]),
-            );
-          }),
-        );
-      }),
+              ),
+            ),
+          ]),
+        ),
+      ),
     );
   }
 }
@@ -765,17 +879,18 @@ Future<void> showAllAppsModal(BuildContext context, AppState s, {ValueChanged<in
                 Flexible(
                   child: SingleChildScrollView(
                     child: Wrap(spacing: 12, runSpacing: 12, children: [
-                      for (final b in builtins)
+                      for (var i = 0; i < builtins.length; i++)
                         _modalAppTile(
-                          label: b.$1,
-                          icon: b.$2,
+                          label: builtins[i].$1,
+                          icon: builtins[i].$2,
                           accent: Theme.of(context).colorScheme.primary,
+                          autofocus: i == 0,
                           onTap: () {
-                            if (b.$4 != null) {
-                              b.$4!();
+                            if (builtins[i].$4 != null) {
+                              builtins[i].$4!();
                             } else {
                               Navigator.pop(ctx);
-                              if (b.$3 != null) onNavigateTab?.call(b.$3!);
+                              if (builtins[i].$3 != null) onNavigateTab?.call(builtins[i].$3!);
                             }
                           },
                         ),
@@ -817,28 +932,23 @@ Widget _modalAppTile({
   required IconData icon,
   required Color accent,
   required VoidCallback onTap,
+  bool autofocus = false,
 }) {
   return SizedBox(
     width: 112,
-    child: StatefulBuilder(builder: (ctx, setLocal) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onFocusChange: (_) => setLocal(() {}),
-        onTap: onTap,
-        child: Builder(builder: (innerCtx) {
-          final focused = Focus.of(innerCtx).hasFocus;
-          return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-            decoration: liquidGlassBox(radius: 16, focused: focused, accent: accent, fillAlpha: 0.45),
-            child: Column(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 30, color: focused ? Colors.white : accent),
-              const SizedBox(height: 6),
-              Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-            ]),
-          );
-        }),
-      );
-    }),
+    child: _TvFocusBox(
+      autofocus: autofocus,
+      onTap: onTap,
+      builder: (_, focused) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+        decoration: liquidGlassBox(radius: 16, focused: focused, accent: accent, fillAlpha: 0.45),
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 30, color: focused ? Colors.white : accent),
+          const SizedBox(height: 6),
+          Text(label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+        ]),
+      ),
+    ),
   );
 }
 
@@ -852,48 +962,41 @@ Widget _modalAndroidTile({
 }) {
   return SizedBox(
     width: 112,
-    child: StatefulBuilder(builder: (ctx, setLocal) {
-      return InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onFocusChange: (_) => setLocal(() {}),
-        onTap: onTap,
-        onLongPress: onLongPress,
-        child: Builder(builder: (innerCtx) {
-          final focused = Focus.of(innerCtx).hasFocus;
-          return Opacity(
-            opacity: hidden ? 0.52 : 1.0,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-              decoration: liquidGlassBox(radius: 16, focused: focused, accent: accent, fillAlpha: 0.45),
-              child: Column(mainAxisSize: MainAxisSize.min, children: [
-                Stack(clipBehavior: Clip.none, children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(10),
-                    child: app.iconBytes != null
-                        ? Image.memory(app.iconBytes!, width: 38, height: 38, fit: BoxFit.cover)
-                        : Container(
-                            width: 38,
-                            height: 38,
-                            color: kSurface2,
-                            alignment: Alignment.center,
-                            child: Text(app.label.isNotEmpty ? app.label.characters.first.toUpperCase() : 'A'),
-                          ),
-                  ),
-                  if (pinned)
-                    const Positioned(
-                      right: -4,
-                      top: -4,
-                      child: Icon(Icons.push_pin_rounded, size: 14, color: kCyan),
-                    ),
-                ]),
-                const SizedBox(height: 6),
-                Text(app.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
-              ]),
-            ),
-          );
-        }),
-      );
-    }),
+    child: _TvFocusBox(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      builder: (_, focused) => Opacity(
+        opacity: hidden ? 0.52 : 1.0,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+          decoration: liquidGlassBox(radius: 16, focused: focused, accent: accent, fillAlpha: 0.45),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Stack(clipBehavior: Clip.none, children: [
+              ClipRRect(
+                borderRadius: BorderRadius.circular(10),
+                child: app.iconBytes != null
+                    ? Image.memory(app.iconBytes!, width: 38, height: 38, fit: BoxFit.cover)
+                    : Container(
+                        width: 38,
+                        height: 38,
+                        color: kSurface2,
+                        alignment: Alignment.center,
+                        child: Text(app.label.isNotEmpty ? app.label.characters.first.toUpperCase() : 'A'),
+                      ),
+              ),
+              if (pinned)
+                const Positioned(
+                  right: -4,
+                  top: -4,
+                  child: Icon(Icons.push_pin_rounded, size: 14, color: kCyan),
+                ),
+            ]),
+            const SizedBox(height: 6),
+            Text(app.label, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700)),
+          ]),
+        ),
+      ),
+    ),
   );
 }
 
@@ -966,46 +1069,56 @@ Future<void> showControlCenterDrawer(BuildContext context, AppState s, {ValueCha
                       ),
                     ]),
                     const SizedBox(height: 7),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                      decoration: liquidGlassBox(
-                        tint: const Color(0xFF101C32),
-                        radius: 12,
-                        focused: s.launcherModeEnabled,
-                        accent: accent,
-                        fillAlpha: 0.65,
-                      ),
-                      child: Row(children: [
-                        Icon(Icons.tv_rounded, size: 15, color: s.launcherModeEnabled ? accent : kTextSoft),
-                        const SizedBox(width: 7),
-                        Expanded(
-                          child: Text(
-                            AppL10n.t(s.appLang, 'launcher_mode_title'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
-                          ),
+                    _TvFocusBox(
+                      autofocus: true,
+                      onTap: () async {
+                        final v = !s.launcherModeEnabled;
+                        await s.setLauncherMode(v);
+                        if (launcherSupported) {
+                          await TvLauncherBridge.setLauncherEnabled(v);
+                        }
+                        if (v && !isLiquidGlassTheme(s.themeId)) {
+                          await s.setThemeId('liquid_glass');
+                        }
+                      },
+                      builder: (_, focused) => Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        decoration: liquidGlassBox(
+                          tint: const Color(0xFF101C32),
+                          radius: 12,
+                          focused: focused,
+                          accent: accent,
+                          fillAlpha: 0.65,
                         ),
-                        SizedBox(
-                          height: 24,
-                          child: FittedBox(
-                            fit: BoxFit.contain,
-                            child: Switch(
-                              value: s.launcherModeEnabled,
-                              materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              onChanged: (v) async {
-                                await s.setLauncherMode(v);
-                                if (launcherSupported) {
-                                  await TvLauncherBridge.setLauncherEnabled(v);
-                                }
-                                if (v && !isLiquidGlassTheme(s.themeId)) {
-                                  await s.setThemeId('liquid_glass');
-                                }
-                              },
+                        child: Row(children: [
+                          Icon(Icons.tv_rounded, size: 15, color: s.launcherModeEnabled ? accent : kTextSoft),
+                          const SizedBox(width: 7),
+                          Expanded(
+                            child: Text(
+                              AppL10n.t(s.appLang, 'launcher_mode_title'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12),
                             ),
                           ),
-                        ),
-                      ]),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: s.launcherModeEnabled ? accent.withValues(alpha: 0.25) : Colors.white10,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: s.launcherModeEnabled ? accent : Colors.white24),
+                            ),
+                            child: Text(
+                              s.launcherModeEnabled ? AppL10n.t(s.appLang, 'on') : AppL10n.t(s.appLang, 'off'),
+                              style: TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w800,
+                                color: s.launcherModeEnabled ? accent : kTextSoft,
+                              ),
+                            ),
+                          ),
+                        ]),
+                      ),
                     ),
                     const SizedBox(height: 7),
                     Row(children: [
@@ -1140,27 +1253,20 @@ Widget _ccGlassButton({
   required VoidCallback onTap,
   required Widget child,
 }) {
-  return StatefulBuilder(builder: (ctx, setLocal) {
-    return InkWell(
-      borderRadius: BorderRadius.circular(radius),
-      onFocusChange: (_) => setLocal(() {}),
-      onTap: onTap,
-      child: Builder(builder: (innerCtx) {
-        final focused = Focus.of(innerCtx).hasFocus;
-        return Container(
-          padding: padding,
-          decoration: liquidGlassBox(
-            tint: tint ?? const Color(0xFF101C32),
-            radius: radius,
-            focused: focused,
-            accent: accent,
-            fillAlpha: fillAlpha,
-          ),
-          child: child,
-        );
-      }),
-    );
-  });
+  return _TvFocusBox(
+    onTap: onTap,
+    builder: (_, focused) => Container(
+      padding: padding,
+      decoration: liquidGlassBox(
+        tint: tint ?? const Color(0xFF101C32),
+        radius: radius,
+        focused: focused,
+        accent: accent,
+        fillAlpha: fillAlpha,
+      ),
+      child: child,
+    ),
+  );
 }
 
 Widget _ccTile({

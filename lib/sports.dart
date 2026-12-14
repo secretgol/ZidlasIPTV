@@ -619,40 +619,40 @@ class _SportsHubViewState extends State<SportsHubView> {
           _sectionHeader(AppL10n.tr('sp_live_scores'), actionLabel: AppL10n.tr('sp_all_live'), accent: kLive, onAction: () => setState(() => _viewTab = 'live')),
           const SizedBox(height: 6),
           SizedBox(
-            height: 92,
+            height: 76,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: liveMatches.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
               itemBuilder: (_, i) => _liveScoreCard(liveMatches[i], accent),
             ),
           ),
         ],
         if (upcomingMatches.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _sectionHeader(AppL10n.tr('sp_upcoming'), actionLabel: AppL10n.tr('sp_fixtures'), accent: accent, onAction: () => setState(() => _viewTab = 'fixtures')),
           const SizedBox(height: 6),
           SizedBox(
-            height: 100,
+            height: 78,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: upcomingMatches.take(12).length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => SizedBox(width: 268, child: _matchCard(upcomingMatches[i], accent)),
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => SizedBox(width: 205, child: _matchCard(upcomingMatches[i], accent)),
             ),
           ),
         ],
         if (finishedMatches.isNotEmpty) ...[
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _sectionHeader(AppL10n.tr('sp_today_results'), accent: kTextSoft),
           const SizedBox(height: 6),
           SizedBox(
-            height: 100,
+            height: 78,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: finishedMatches.take(12).length,
-              separatorBuilder: (_, __) => const SizedBox(width: 10),
-              itemBuilder: (_, i) => SizedBox(width: 268, child: _matchCard(finishedMatches[i], accent)),
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (_, i) => SizedBox(width: 205, child: _matchCard(finishedMatches[i], accent)),
             ),
           ),
         ],
@@ -699,76 +699,91 @@ class _SportsHubViewState extends State<SportsHubView> {
   Widget _heroMatchCard(SportsMatch m, Color accent) {
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
-        borderRadius: BorderRadius.circular(16),
+        borderRadius: BorderRadius.circular(14),
         onFocusChange: (_) => setLocal(() {}),
         onTap: () => _findBroadcast(m),
         child: Builder(builder: (innerCtx) {
           final focused = Focus.of(innerCtx).hasFocus;
           return Container(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
               gradient: LinearGradient(
-                colors: [accent.withValues(alpha: 0.78), accent.withValues(alpha: 0.35), const Color(0xFF10242A)],
+                colors: [accent.withValues(alpha: 0.72), accent.withValues(alpha: 0.28), const Color(0xFF10242A)],
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
               ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: focused ? Colors.white : accent.withValues(alpha: 0.75), width: focused ? 2.6 : 1.4),
-              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 16)] : null,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: focused ? Colors.white : accent.withValues(alpha: 0.7), width: focused ? 2.4 : 1.2),
+              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 14)] : null,
             ),
-            child: Column(children: [
-              Text(
-                '${m.leagueName}  ·  ${m.isLive ? '${AppL10n.tr('live_badge')} ${m.statusText}' : m.statusText}',
-                style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700, color: Colors.white),
-              ),
-              const SizedBox(height: 12),
-              Row(children: [
-                Expanded(
-                  child: Text(
-                    m.home,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white),
-                  ),
-                ),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: const Color(0xCC0B0E17),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.white24),
-                  ),
-                  child: Column(children: [
+            child: Row(children: [
+              Expanded(
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Row(children: [
                     if (m.isLive)
                       Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                        margin: const EdgeInsets.only(bottom: 4),
-                        decoration: BoxDecoration(color: kLive, borderRadius: BorderRadius.circular(6)),
-                        child: Text('● ${AppL10n.tr('live_badge')} ${m.statusText}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
+                        margin: const EdgeInsets.only(right: 6),
+                        decoration: BoxDecoration(color: kLive, borderRadius: BorderRadius.circular(5)),
+                        child: Text('● ${AppL10n.tr('live_badge')} ${m.statusText}', style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.white)),
                       ),
-                    Text(
-                      m.away.isEmpty ? m.statusText : ((m.isLive || m.isFinished) ? '${m.homeScore}  -  ${m.awayScore}' : m.statusText),
-                      style: TextStyle(fontSize: 20, fontWeight: FontWeight.w900, color: m.isLive ? accent : Colors.white),
+                    Expanded(
+                      child: Text(
+                        m.isLive ? m.leagueName : '${m.leagueName}  ·  ${m.statusText}',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: Colors.white70),
+                      ),
                     ),
                   ]),
-                ),
-                Expanded(
-                  child: Text(
-                    m.away.isEmpty ? m.leagueName : m.away,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 17, fontWeight: FontWeight.w800, color: Colors.white),
+                  const SizedBox(height: 6),
+                  Row(children: [
+                    Expanded(
+                      child: Text(
+                        m.home,
+                        textAlign: TextAlign.right,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ),
+                    Container(
+                      margin: const EdgeInsets.symmetric(horizontal: 10),
+                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xCC0B0E17),
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: Colors.white24),
+                      ),
+                      child: Text(
+                        m.away.isEmpty ? m.statusText : ((m.isLive || m.isFinished) ? '${m.homeScore} - ${m.awayScore}' : m.statusText),
+                        style: TextStyle(fontSize: 14.5, fontWeight: FontWeight.w900, color: m.isLive ? accent : Colors.white),
+                      ),
+                    ),
+                    Expanded(
+                      child: Text(
+                        m.away.isEmpty ? m.leagueName : m.away,
+                        textAlign: TextAlign.left,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: Colors.white),
+                      ),
+                    ),
+                  ]),
+                ]),
+              ),
+              const SizedBox(width: 12),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+                decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  const Icon(Icons.live_tv_rounded, size: 14, color: Color(0xFF0B0E17)),
+                  const SizedBox(width: 5),
+                  Text(
+                    AppL10n.tr('sp_watch_short'),
+                    style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF0B0E17)),
                   ),
-                ),
-              ]),
-              const SizedBox(height: 12),
-              FilledButton.icon(
-                style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0B0E17)),
-                onPressed: () => _findBroadcast(m),
-                icon: const Icon(Icons.live_tv_rounded, size: 16),
-                label: Text(AppL10n.tr('sp_find_watch'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                ]),
               ),
             ]),
           );
@@ -788,14 +803,14 @@ class _SportsHubViewState extends State<SportsHubView> {
       );
     }
     return LayoutBuilder(builder: (_, c) {
-      final cols = c.maxWidth >= 920 ? 4 : (c.maxWidth >= 640 ? 3 : (c.maxWidth >= 420 ? 2 : 1));
+      final cols = c.maxWidth >= 1050 ? 5 : (c.maxWidth >= 780 ? 4 : (c.maxWidth >= 540 ? 3 : (c.maxWidth >= 360 ? 2 : 1)));
       return GridView.builder(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: cols,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          mainAxisExtent: 96,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 76,
         ),
         itemCount: list.length,
         itemBuilder: (_, i) => _matchCard(list[i], accent),
@@ -809,14 +824,14 @@ class _SportsHubViewState extends State<SportsHubView> {
       return Center(child: Text(AppL10n.tr('sp_no_chans'), textAlign: TextAlign.center, style: const TextStyle(color: kTextMuted)));
     }
     return LayoutBuilder(builder: (_, c) {
-      final cols = c.maxWidth >= 920 ? 4 : (c.maxWidth >= 600 ? 3 : 2);
+      final cols = c.maxWidth >= 1050 ? 5 : (c.maxWidth >= 780 ? 4 : (c.maxWidth >= 540 ? 3 : 2));
       return GridView.builder(
         padding: const EdgeInsets.fromLTRB(18, 4, 18, 20),
         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
           crossAxisCount: cols,
-          mainAxisSpacing: 10,
-          crossAxisSpacing: 10,
-          mainAxisExtent: 72,
+          mainAxisSpacing: 8,
+          crossAxisSpacing: 8,
+          mainAxisExtent: 60,
         ),
         itemCount: _sportChannels.length,
         itemBuilder: (_, i) {
@@ -876,21 +891,21 @@ class _SportsHubViewState extends State<SportsHubView> {
 
   Widget _liveScoreCard(SportsMatch m, Color accent) {
     return SizedBox(
-      width: 268,
+      width: 210,
       child: StatefulBuilder(builder: (ctx, setLocal) {
         return InkWell(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(11),
           focusColor: accent.withValues(alpha: 0.24),
           onFocusChange: (_) => setLocal(() {}),
           onTap: () => _findBroadcast(m),
           child: Builder(builder: (innerCtx) {
             final focused = Focus.of(innerCtx).hasFocus;
             return Container(
-              padding: const EdgeInsets.fromLTRB(10, 7, 10, 8),
+              padding: const EdgeInsets.fromLTRB(8, 5, 8, 6),
               decoration: BoxDecoration(
                 color: const Color(0xFF122226),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: focused ? Colors.white : accent.withValues(alpha: 0.8), width: focused ? 2 : 1.3),
+                borderRadius: BorderRadius.circular(11),
+                border: Border.all(color: focused ? Colors.white : accent.withValues(alpha: 0.8), width: focused ? 2 : 1.1),
               ),
               child: Column(children: [
                 Row(children: [
@@ -899,24 +914,18 @@ class _SportsHubViewState extends State<SportsHubView> {
                       m.leagueName,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: kTextMuted),
+                      style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: kTextMuted),
                     ),
                   ),
                   Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                    decoration: BoxDecoration(color: kLive.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(6)),
-                    child: Text('● ${m.statusText}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: kLive)),
-                  ),
-                  const SizedBox(width: 6),
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 1.5),
-                    decoration: BoxDecoration(color: accent, borderRadius: BorderRadius.circular(6)),
-                    child: Text(AppL10n.tr('sp_watch_short'), style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w800, color: Colors.black)),
+                    padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+                    decoration: BoxDecoration(color: kLive.withValues(alpha: 0.2), borderRadius: BorderRadius.circular(5)),
+                    child: Text('● ${m.statusText}', style: const TextStyle(fontSize: 9, fontWeight: FontWeight.w800, color: kLive)),
                   ),
                 ]),
                 const Spacer(),
                 if (m.away.isEmpty)
-                  Text(m.home, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700))
+                  Text(m.home, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700))
                 else
                   Row(children: [
                     Expanded(
@@ -925,20 +934,20 @@ class _SportsHubViewState extends State<SportsHubView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.right,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                       ),
                     ),
                     Container(
-                      margin: const EdgeInsets.symmetric(horizontal: 8),
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      margin: const EdgeInsets.symmetric(horizontal: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                       decoration: BoxDecoration(
                         color: const Color(0xFF0B0E17),
-                        borderRadius: BorderRadius.circular(8),
+                        borderRadius: BorderRadius.circular(6),
                         border: Border.all(color: accent.withValues(alpha: 0.4)),
                       ),
                       child: Text(
                         '${m.homeScore} - ${m.awayScore}',
-                        style: TextStyle(fontSize: 15, fontWeight: FontWeight.w900, color: accent),
+                        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w900, color: accent),
                       ),
                     ),
                     Expanded(
@@ -947,7 +956,7 @@ class _SportsHubViewState extends State<SportsHubView> {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         textAlign: TextAlign.left,
-                        style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700),
                       ),
                     ),
                   ]),
@@ -963,17 +972,17 @@ class _SportsHubViewState extends State<SportsHubView> {
   Widget _matchCard(SportsMatch m, Color accent) {
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
-        borderRadius: BorderRadius.circular(11),
+        borderRadius: BorderRadius.circular(10),
         focusColor: accent.withValues(alpha: 0.24),
         onFocusChange: (_) => setLocal(() {}),
         onTap: () => _findBroadcast(m),
         child: Builder(builder: (innerCtx) {
           final focused = Focus.of(innerCtx).hasFocus;
           return Container(
-            padding: const EdgeInsets.fromLTRB(10, 7, 10, 7),
+            padding: const EdgeInsets.fromLTRB(8, 5, 8, 5),
             decoration: BoxDecoration(
               color: focused ? accent.withValues(alpha: 0.14) : kSurface,
-              borderRadius: BorderRadius.circular(11),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: focused ? accent : (m.isLive ? accent.withValues(alpha: 0.6) : kBorder),
                 width: focused ? 2 : 1,
@@ -986,39 +995,30 @@ class _SportsHubViewState extends State<SportsHubView> {
                     m.leagueName,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w600, color: kTextMuted),
+                    style: const TextStyle(fontSize: 9.5, fontWeight: FontWeight.w600, color: kTextMuted),
                   ),
                 ),
                 const SizedBox(width: 4),
                 Text(
                   m.isLive ? '● ${m.statusText}' : m.statusText,
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 9.5,
                     fontWeight: FontWeight.w800,
                     color: m.isLive ? kLive : (m.isFinished ? kTextMuted : accent),
                   ),
                 ),
-                const SizedBox(width: 6),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 1.5),
-                  decoration: BoxDecoration(
-                    color: accent.withValues(alpha: 0.15),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: Text(AppL10n.tr('sp_stream_short'), style: TextStyle(fontSize: 9.5, fontWeight: FontWeight.w700, color: accent)),
-                ),
               ]),
-              const Divider(height: 9, color: Colors.white10),
+              const Divider(height: 7, color: Colors.white10),
               if (m.away.isEmpty)
                 Expanded(
                   child: Align(
                     alignment: Alignment.centerLeft,
-                    child: Text(m.home, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                    child: Text(m.home, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w700)),
                   ),
                 )
               else ...[
                 _teamRow(m.home, m.homeLogo, m.isLive || m.isFinished ? m.homeScore : '', isLive: m.isLive, accent: accent),
-                const SizedBox(height: 4),
+                const SizedBox(height: 2),
                 _teamRow(m.away, m.awayLogo, m.isLive || m.isFinished ? m.awayScore : '', isLive: m.isLive, accent: accent),
               ],
             ]),
@@ -1032,26 +1032,26 @@ class _SportsHubViewState extends State<SportsHubView> {
     return Row(children: [
       if (logo.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.only(right: 6),
+          padding: const EdgeInsets.only(right: 5),
           child: Image.network(
             logo,
-            width: 16,
-            height: 16,
-            cacheWidth: 36,
+            width: 13,
+            height: 13,
+            cacheWidth: 32,
             filterQuality: FilterQuality.low,
-            errorBuilder: (_, __, ___) => const Icon(Icons.shield_outlined, size: 14, color: kTextMuted),
+            errorBuilder: (_, __, ___) => const Icon(Icons.shield_outlined, size: 12, color: kTextMuted),
           ),
         )
       else
         const Padding(
-          padding: EdgeInsets.only(right: 6),
-          child: Icon(Icons.shield_outlined, size: 14, color: kTextMuted),
+          padding: EdgeInsets.only(right: 5),
+          child: Icon(Icons.shield_outlined, size: 12, color: kTextMuted),
         ),
       Expanded(
-        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        child: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w600)),
       ),
       if (score.isNotEmpty)
-        Text(score, style: TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: isLive ? accent : Colors.white)),
+        Text(score, style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: isLive ? accent : Colors.white)),
     ]);
   }
 }

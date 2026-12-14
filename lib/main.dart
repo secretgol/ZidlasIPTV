@@ -326,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen> {
         order: NumericFocusOrder(order.toDouble()),
         child: StatefulBuilder(builder: (ctx, setLocal) {
           return InkWell(
-            autofocus: index == 0,
+            autofocus: index == 0 && !widget.state.launcherModeEnabled,
             borderRadius: BorderRadius.circular(18),
             onFocusChange: (_) => setLocal(() {}),
             onTap: () => setState(() => tab = index),
@@ -500,7 +500,7 @@ class _HomeScreenState extends State<HomeScreen> {
           message: label,
           child: StatefulBuilder(builder: (ctx, setLocal) {
             return InkWell(
-              autofocus: index == 0,
+              autofocus: index == 0 && !widget.state.launcherModeEnabled,
               borderRadius: BorderRadius.circular(12),
               focusColor: accent.withValues(alpha: 0.34),
               onFocusChange: (_) => setLocal(() {}),
