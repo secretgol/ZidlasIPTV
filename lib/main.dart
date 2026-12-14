@@ -104,13 +104,31 @@ class _ZidlasRootAppState extends State<_ZidlasRootApp> {
       theme: buildTheme(s.themeId, s.customAccentHex, s.fontStyle),
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
+        final isOversizedTv = mq.size.width > mq.size.height &&
+            mq.size.width >= 760 &&
+            mq.size.width < 1180 &&
+            mq.devicePixelRatio > 1.15;
+        final tvScale = isOversizedTv ? (mq.size.width / 1280.0).clamp(0.72, 0.90) : 1.0;
+        final virtualSize = tvScale < 1.0 ? mq.size / tvScale : mq.size;
+        Widget content = MediaQuery(
+          data: mq.copyWith(
+            size: virtualSize,
+            padding: tvScale < 1.0 ? mq.padding / tvScale : mq.padding,
+            viewPadding: tvScale < 1.0 ? mq.viewPadding / tvScale : mq.viewPadding,
+            textScaler: TextScaler.linear(s.textScale),
+          ),
           child: Directionality(
             textDirection: AppL10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
             child: child ?? const SizedBox.shrink(),
           ),
         );
+        if (tvScale < 1.0) {
+          content = FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(width: virtualSize.width, height: virtualSize.height, child: content),
+          );
+        }
+        return content;
       },
       // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
       // Not: LogicalKeyboardKey.enter burada ezilmez; aksi halde TextField ve ekran klavyesi girişini bozar.
@@ -210,54 +228,53 @@ class _HomeScreenState extends State<HomeScreen> {
     final isGlass = isGlassTheme(s.themeId);
     final isLiquid = isLiquidGlassTheme(s.themeId);
     return Container(
-      height: 62,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+      height: 50,
+      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 5),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: isLiquid ? 0.72 : 0.96),
+            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: isLiquid ? 0.68 : 0.94),
             Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.0),
           ],
         ),
       ),
       child: Row(children: [
-        // Sol: Zıdlas IPTV Cam Rozet
+        // Sol: Minimalist Zıdlas IPTV Cam Rozet
         Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: isGlass ? 0.12 : 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.22 : 0.12)),
+            color: Colors.white.withValues(alpha: isGlass ? 0.09 : 0.06),
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.16 : 0.10)),
           ),
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             Container(
-              width: 22,
-              height: 22,
+              width: 18,
+              height: 18,
               decoration: BoxDecoration(
                 gradient: LinearGradient(colors: [accent, const Color(0xFF22D3EE)]),
-                borderRadius: BorderRadius.circular(6),
+                borderRadius: BorderRadius.circular(5),
               ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 15),
+              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 13),
             ),
-            const SizedBox(width: 8),
-            const Text('Zıdlas IPTV', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, letterSpacing: -0.2)),
+            const SizedBox(width: 6),
+            const Text('Zıdlas IPTV', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 12, letterSpacing: -0.2)),
           ]),
         ),
         const SizedBox(width: 10),
-        // Orta: tvOS Yüzen Buzlu Cam Hap Menü
+        // Orta: Minimalist İnce Cam Hap Menü
         Expanded(
           child: Center(
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
               decoration: isLiquid
-                  ? liquidGlassBox(radius: 28, focused: false, accent: accent, fillAlpha: 0.62)
+                  ? liquidGlassBox(radius: 22, focused: false, accent: accent, fillAlpha: 0.44)
                   : BoxDecoration(
-                      color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+                      color: isGlass ? const Color(0xB3141C2E) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.88),
+                      borderRadius: BorderRadius.circular(22),
+                      border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.14 : 0.09)),
                     ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -270,25 +287,31 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        // Sağ: Tüm Uygulamalar + Kontrol Merkezi + Çoklu Görünüm + Saat
+        // Sağ: Kompakt Aksiyonlar + Saat
         Row(mainAxisSize: MainAxisSize.min, children: [
           IconButton(
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
             tooltip: AppL10n.t(s.appLang, 'all_apps_title'),
             onPressed: () => showAllAppsModal(context, s, onNavigateTab: (i) => setState(() => tab = i)),
-            icon: const Icon(Icons.apps_rounded, size: 19, color: kTextSoft),
+            icon: const Icon(Icons.apps_rounded, size: 17, color: kTextSoft),
           ),
           IconButton(
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
             tooltip: AppL10n.t(s.appLang, 'control_center_title'),
             onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: (i) => setState(() => tab = i)),
-            icon: Icon(Icons.tune_rounded, size: 19, color: accent),
+            icon: Icon(Icons.tune_rounded, size: 17, color: accent),
           ),
           IconButton(
+            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            padding: EdgeInsets.zero,
             tooltip: AppL10n.t(s.appLang, 'multiview'),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
-            icon: const Icon(Icons.grid_view_rounded, size: 19, color: kGold),
+            icon: const Icon(Icons.grid_view_rounded, size: 17, color: kGold),
           ),
           const SizedBox(width: 4),
-          Text('$hh:$mm', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kTextSoft)),
+          Text('$hh:$mm', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSoft)),
         ]),
       ]),
     );
@@ -298,45 +321,46 @@ class _HomeScreenState extends State<HomeScreen> {
     final active = tab == index;
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: FocusTraversalOrder(
         order: NumericFocusOrder(order.toDouble()),
         child: StatefulBuilder(builder: (ctx, setLocal) {
           return InkWell(
             autofocus: index == 0,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(18),
             onFocusChange: (_) => setLocal(() {}),
             onTap: () => setState(() => tab = index),
             child: Builder(builder: (innerCtx) {
               final focused = Focus.of(innerCtx).hasFocus;
-              final highlight = focused || active;
               return AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                duration: const Duration(milliseconds: 140),
+                curve: Curves.easeOutCubic,
+                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
                   color: focused
                       ? Colors.white
                       : active
-                          ? Colors.white.withValues(alpha: 0.92)
+                          ? Colors.white.withValues(alpha: 0.16)
                           : Colors.transparent,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
-                    color: focused ? accent : Colors.transparent,
-                    width: focused ? 2 : 1,
+                    color: focused
+                        ? accent
+                        : active
+                            ? Colors.white.withValues(alpha: 0.24)
+                            : Colors.transparent,
+                    width: focused ? 1.8 : 1.0,
                   ),
-                  boxShadow: focused
-                      ? [BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 12, spreadRadius: 0.5)]
-                      : null,
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 16, color: highlight ? const Color(0xFF0A0F1D) : kTextSoft),
-                  const SizedBox(width: 6),
+                  Icon(icon, size: 14, color: focused ? const Color(0xFF0A0F1D) : (active ? Colors.white : kTextSoft)),
+                  const SizedBox(width: 5),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
-                      color: highlight ? const Color(0xFF0A0F1D) : kTextSoft,
+                      fontSize: 11.5,
+                      fontWeight: (focused || active) ? FontWeight.w700 : FontWeight.w500,
+                      color: focused ? const Color(0xFF0A0F1D) : (active ? Colors.white : kTextSoft),
                     ),
                   ),
                 ]),
@@ -539,18 +563,28 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     final s = widget.state;
-    final pages = IndexedStack(index: tab, children: [
-      HomeDashboardView(s, onNavigateTab: (i) => setState(() => tab = i)),
-      GlobalSearchView(s),
-      ChannelsView(s, mode: ViewMode.live, onNavigateTab: (i) => setState(() => tab = i)),
-      EpgGridView(s, active: tab == 3),
-      VodView(s, kind: 'movie'),
-      VodView(s, kind: 'series'),
-      LibraryView(s),
-      SettingsView(s),
-      SportsHubView(s),
-      ChannelsView(s, mode: ViewMode.favorites, onNavigateTab: (i) => setState(() => tab = i)),
-    ]);
+    final pages = TweenAnimationBuilder<double>(
+      key: ValueKey(tab),
+      tween: Tween(begin: 0.0, end: 1.0),
+      duration: const Duration(milliseconds: 170),
+      curve: Curves.easeOutCubic,
+      builder: (_, v, child) => Opacity(
+        opacity: v,
+        child: Transform.translate(offset: Offset(0, (1 - v) * 8), child: child),
+      ),
+      child: IndexedStack(index: tab, children: [
+        HomeDashboardView(s, onNavigateTab: (i) => setState(() => tab = i)),
+        GlobalSearchView(s),
+        ChannelsView(s, mode: ViewMode.live, onNavigateTab: (i) => setState(() => tab = i)),
+        EpgGridView(s, active: tab == 3),
+        VodView(s, kind: 'movie'),
+        VodView(s, kind: 'series'),
+        LibraryView(s),
+        SettingsView(s),
+        SportsHubView(s),
+        ChannelsView(s, mode: ViewMode.favorites, onNavigateTab: (i) => setState(() => tab = i)),
+      ]),
+    );
 
     return ListenableBuilder(
       listenable: s,

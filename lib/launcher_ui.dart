@@ -200,84 +200,74 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // Top Clock + Status Pills Row
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                    Text(
-                      '$hh:$mm',
-                      style: TextStyle(
-                        fontSize: wide ? 56 : 40,
-                        fontWeight: FontWeight.w800,
-                        height: 0.95,
-                        letterSpacing: -1.5,
-                        color: Colors.white.withValues(alpha: 0.94),
+              // Top minimalist utility pills + centered ambient clock
+              Column(children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Flexible(
+                      child: Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        alignment: WrapAlignment.end,
+                        children: [
+                          if (_weather != null)
+                            _glassPill(
+                              accent: accent,
+                              onTap: () => _showWeatherCityDialog(context, s),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.wb_sunny_outlined, size: 14, color: kGold),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '${_weather!.tempC}°C · ${_weather!.city}',
+                                  style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600),
+                                ),
+                              ]),
+                            ),
+                          if (_inputs.isNotEmpty)
+                            _glassPill(
+                              accent: accent,
+                              onTap: () => TvLauncherBridge.launchTvInput(_inputs.first.id),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.settings_input_hdmi_rounded, size: 14, color: kCyan),
+                                const SizedBox(width: 5),
+                                Text(_inputs.first.label, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
+                              ]),
+                            ),
+                          _glassPill(
+                            accent: accent,
+                            onTap: () => widget.onNavigateTab(1),
+                            child: const Icon(Icons.search_rounded, size: 16),
+                          ),
+                          _glassPill(
+                            accent: accent,
+                            onTap: () => showControlCenterDrawer(context, s, onNavigateTab: widget.onNavigateTab),
+                            child: Icon(Icons.tune_rounded, size: 16, color: accent),
+                          ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 6),
-                    Text(
-                      _dateLabel(_now),
-                      style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600, color: kTextSoft),
-                    ),
-                  ]),
-                  Flexible(
-                    child: Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      alignment: WrapAlignment.end,
-                      children: [
-                        if (_weather != null)
-                          _glassPill(
-                            accent: accent,
-                            onTap: () => _showWeatherCityDialog(context, s),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.wb_sunny_outlined, size: 17, color: kGold),
-                              const SizedBox(width: 6),
-                              Text(
-                                '${_weather!.tempC}°C · ${_weather!.city}',
-                                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700),
-                              ),
-                            ]),
-                          ),
-                        if (_inputs.isNotEmpty)
-                          _glassPill(
-                            accent: accent,
-                            onTap: () => TvLauncherBridge.launchTvInput(_inputs.first.id),
-                            child: Row(mainAxisSize: MainAxisSize.min, children: [
-                              const Icon(Icons.settings_input_hdmi_rounded, size: 17, color: kCyan),
-                              const SizedBox(width: 6),
-                              Text(_inputs.first.label, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                            ]),
-                          ),
-                        _glassPill(
-                          accent: accent,
-                          onTap: () => widget.onNavigateTab(1),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            const Icon(Icons.search_rounded, size: 18),
-                            if (wide) ...[
-                              const SizedBox(width: 6),
-                              Text(AppL10n.t(s.appLang, 'search'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600)),
-                            ],
-                          ]),
-                        ),
-                        _glassPill(
-                          accent: accent,
-                          onTap: () => showControlCenterDrawer(context, s, onNavigateTab: widget.onNavigateTab),
-                          child: Row(mainAxisSize: MainAxisSize.min, children: [
-                            Icon(Icons.tune_rounded, size: 18, color: accent),
-                            const SizedBox(width: 6),
-                            Text(AppL10n.t(s.appLang, 'control_center_title'), style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w700)),
-                          ]),
-                        ),
-                      ],
-                    ),
+                  ],
+                ),
+                SizedBox(height: wide ? 18 : 10),
+                Text(
+                  _weather != null ? '${_dateLabel(_now)} · ${_weather!.tempC}°C ${_weather!.city}' : _dateLabel(_now),
+                  style: TextStyle(fontSize: 13, fontWeight: FontWeight.w500, color: Colors.white.withValues(alpha: 0.72)),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  '$hh:$mm',
+                  style: TextStyle(
+                    fontSize: wide ? 86 : 56,
+                    fontWeight: FontWeight.w200,
+                    height: 0.96,
+                    letterSpacing: -2.0,
+                    color: Colors.white.withValues(alpha: 0.80),
                   ),
-                ],
-              ),
+                ),
+              ]),
 
-              const SizedBox(height: 24),
+              SizedBox(height: wide ? 24 : 16),
 
               // Center 3 Practical Zıdlas Hub Cards
               LayoutBuilder(builder: (_, box) {
@@ -374,13 +364,13 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                 ]);
               }),
 
-              const SizedBox(height: 28),
+              const SizedBox(height: 16),
 
-              // Bottom Floating Liquid Glass Dock
+              // Slim Floating Liquid Glass Dock
               Center(
                 child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-                  decoration: liquidGlassBox(radius: 28, focused: false, accent: accent, fillAlpha: 0.56),
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+                  decoration: liquidGlassBox(radius: 22, focused: false, accent: accent, fillAlpha: 0.46),
                   child: SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
                     child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -526,32 +516,32 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
               duration: const Duration(milliseconds: 120),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  width: 58,
-                  height: 58,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     gradient: LinearGradient(colors: grad, begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(13),
                     border: Border.all(
-                      color: focused ? Colors.white : Colors.white.withValues(alpha: 0.25),
-                      width: focused ? 2.6 : 1,
+                      color: focused ? Colors.white : Colors.white.withValues(alpha: 0.22),
+                      width: focused ? 2.2 : 0.9,
                     ),
                     boxShadow: focused
-                        ? [BoxShadow(color: accent.withValues(alpha: 0.65), blurRadius: 16, spreadRadius: 1)]
+                        ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5)]
                         : null,
                   ),
-                  child: Icon(icon, size: 28, color: Colors.white),
+                  child: Icon(icon, size: 22, color: Colors.white),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 SizedBox(
-                  width: 68,
+                  width: 58,
                   child: Text(
                     label,
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: focused ? FontWeight.w800 : FontWeight.w600,
+                      fontSize: 10,
+                      fontWeight: focused ? FontWeight.w800 : FontWeight.w500,
                       color: focused ? Colors.white : kTextSoft,
                     ),
                   ),
@@ -585,17 +575,17 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
               duration: const Duration(milliseconds: 120),
               child: Column(mainAxisSize: MainAxisSize.min, children: [
                 Container(
-                  width: 58,
-                  height: 58,
+                  width: 44,
+                  height: 44,
                   decoration: BoxDecoration(
                     color: kSurface2,
-                    borderRadius: BorderRadius.circular(16),
+                    borderRadius: BorderRadius.circular(13),
                     border: Border.all(
-                      color: focused ? Colors.white : Colors.white.withValues(alpha: 0.24),
-                      width: focused ? 2.6 : 1,
+                      color: focused ? Colors.white : Colors.white.withValues(alpha: 0.22),
+                      width: focused ? 2.2 : 0.9,
                     ),
                     boxShadow: focused
-                        ? [BoxShadow(color: accent.withValues(alpha: 0.65), blurRadius: 16, spreadRadius: 1)]
+                        ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 0.5)]
                         : null,
                   ),
                   clipBehavior: Clip.antiAlias,
@@ -604,13 +594,13 @@ class _LiquidGlassLauncherHomeState extends State<LiquidGlassLauncherHome> {
                       : Center(
                           child: Text(
                             app.label.isNotEmpty ? app.label.characters.first.toUpperCase() : 'A',
-                            style: const TextStyle(fontSize: 22, fontWeight: FontWeight.w800),
+                            style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
                           ),
                         ),
                 ),
-                const SizedBox(height: 6),
+                const SizedBox(height: 4),
                 SizedBox(
-                  width: 68,
+                  width: 58,
                   child: Text(
                     app.label,
                     maxLines: 1,
