@@ -614,7 +614,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         duration: const Duration(seconds: 2),
-        content: Text(AppL10n.tr(_isCurFav ? 'fav_added' : 'fav_removed', {'name': _cur.title})),
+        content: Text(AppL10n.tr(_isCurFav ? 'ch_fav_added' : 'ch_fav_removed', {'name': _cur.title})),
       ),
     );
   }
