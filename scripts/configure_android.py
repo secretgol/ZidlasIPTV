@@ -533,19 +533,13 @@ for gname in ("android/app/build.gradle.kts", "android/app/build.gradle"):
             )
         if is_play_store:
             new_gt, count = re.subn(
-                r'applicationId(\s*=\s*|\s+)"com\.openiptv\.open_iptv"',
-                r'applicationId\1"com.zidlas.stream"',
+                r'applicationId(\s*=\s*|\s+)"[^"]+"',
+                r'applicationId\1"com.zidlas.iptv"',
                 gt,
             )
             if count == 0:
                 raise RuntimeError(f"Failed to set Play Store applicationId in {gname}")
             gt = new_gt
-        else:
-            gt, _ = re.subn(
-                r'applicationId(\s*=\s*|\s+)"com\.openiptv\.open_iptv"',
-                r'applicationId\1"com.zidlas.stream"',
-                gt,
-            )
         gp.write_text(gt, encoding="utf-8")
 
 print(f"Android project configured cleanly (PLAY_STORE={is_play_store}, PlayProtect-safe).")
