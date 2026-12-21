@@ -3,9 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:media_kit/media_kit.dart';
 import 'package:sqflite_common_ffi/sqflite_ffi.dart';
+import 'addon_views.dart';
 import 'epg_view.dart';
 import 'home_view.dart';
 import 'l10n.dart';
+import 'launcher_ui.dart';
 import 'models.dart';
 import 'multiview.dart';
 import 'player.dart';
@@ -98,7 +100,7 @@ class _ZidlasRootAppState extends State<_ZidlasRootApp> {
   Widget build(BuildContext context) {
     final s = widget.state;
     return MaterialApp(
-      title: 'Zıdlas IPTV',
+      title: 'Zıdlas Stream',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(s.themeId, s.customAccentHex, s.fontStyle),
       builder: (context, child) {
@@ -132,8 +134,34 @@ class HomeScreen extends StatefulWidget {
 
 class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
+  final Set<int> _visitedTabs = <int>{0};
+  final Map<int, FocusNode> _topNavFocusNodes = <int, FocusNode>{};
   bool _sidebarHasFocus = false;
   DateTime? _lastBackPress;
+
+  FocusNode _navFocusNode(int index) =>
+      _topNavFocusNodes.putIfAbsent(index, () => FocusNode(debugLabel: 'topNav_$index'));
+
+  void _setTab(int index, {bool focusPill = false}) {
+    setState(() {
+      tab = index;
+      _visitedTabs.add(index);
+    });
+    if (focusPill) {
+      final node = _topNavFocusNodes[index];
+      if (node != null && node.canRequestFocus) {
+        node.requestFocus();
+      }
+    }
+  }
+
+  @override
+  void dispose() {
+    for (final node in _topNavFocusNodes.values) {
+      node.dispose();
+    }
+    super.dispose();
+  }
 
   static const _desktopNav = [
     (Icons.home_rounded, 'home', 0),
@@ -143,12 +171,13 @@ class _HomeScreenState extends State<HomeScreen> {
     (Icons.calendar_view_day_rounded, 'guide', 3),
     (Icons.movie_outlined, 'movies', 4),
     (Icons.tv_outlined, 'series', 5),
+    (Icons.extension_rounded, 'addons_tab', 10),
     (Icons.favorite_rounded, 'favorites', 9),
     (Icons.video_library_outlined, 'library', 6),
     (Icons.settings_outlined, 'settings', 7),
   ];
 
-  static const _mobileTabIndices = [0, 2, 4, 5, 7];
+  static const _mobileTabIndices = [0, 2, 4, 10, 7];
 
   Widget _playlistSwitcher(AppState s) {
     if (s.sources.isEmpty) return const SizedBox.shrink();
@@ -194,6 +223,7 @@ class _HomeScreenState extends State<HomeScreen> {
     (Icons.calendar_view_day_rounded, 'guide', 3),
     (Icons.movie_outlined, 'movies', 4),
     (Icons.tv_outlined, 'series', 5),
+    (Icons.extension_rounded, 'addons_tab', 10),
     (Icons.sports_soccer_rounded, 'sports', 8),
     (Icons.search_rounded, 'search', 1),
     (Icons.favorite_rounded, 'favorites', 9),
@@ -206,7 +236,8 @@ class _HomeScreenState extends State<HomeScreen> {
     final now = DateTime.now();
     final hh = now.hour.toString().padLeft(2, '0');
     final mm = now.minute.toString().padLeft(2, '0');
-    final isGlass = s.themeId == 'tvos_glass';
+    final isGlass = isGlassTheme(s.themeId);
+    final isLiquid = isLiquidGlassTheme(s.themeId);
     return Container(
       height: 62,
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
@@ -215,7 +246,7 @@ class _HomeScreenState extends State<HomeScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.96),
+            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: isLiquid ? 0.72 : 0.96),
             Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.0),
           ],
         ),
@@ -240,7 +271,7 @@ class _HomeScreenState extends State<HomeScreen> {
               child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 15),
             ),
             const SizedBox(width: 8),
-            const Text('Zıdlas IPTV', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, letterSpacing: -0.2)),
+            const Text('Zıdlas Stream', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, letterSpacing: -0.2)),
           ]),
         ),
         const SizedBox(width: 10),
@@ -249,12 +280,14 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Center(
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: BoxDecoration(
-                color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-                borderRadius: BorderRadius.circular(28),
-                border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
-                boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
-              ),
+              decoration: isLiquid
+                  ? liquidGlassBox(radius: 28, focused: false, accent: accent, fillAlpha: 0.62)
+                  : BoxDecoration(
+                      color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+                      borderRadius: BorderRadius.circular(28),
+                      border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
+                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
+                    ),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -266,8 +299,18 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(width: 10),
-        // Sağ: Çoklu Görünüm + Saat
+        // Sağ: Tüm Uygulamalar + Kontrol Merkezi + Çoklu Görünüm + Saat
         Row(mainAxisSize: MainAxisSize.min, children: [
+          IconButton(
+            tooltip: AppL10n.t(s.appLang, 'all_apps_title'),
+            onPressed: () => showAllAppsModal(context, s, onNavigateTab: _setTab),
+            icon: const Icon(Icons.apps_rounded, size: 19, color: kTextSoft),
+          ),
+          IconButton(
+            tooltip: AppL10n.t(s.appLang, 'control_center_title'),
+            onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: _setTab),
+            icon: Icon(Icons.tune_rounded, size: 19, color: accent),
+          ),
           IconButton(
             tooltip: AppL10n.t(s.appLang, 'multiview'),
             onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
@@ -283,46 +326,48 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _topNavPill(int index, IconData icon, String label, {int order = 0}) {
     final active = tab == index;
     final accent = Theme.of(context).colorScheme.primary;
+    final focusNode = _navFocusNode(index);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 2),
       child: FocusTraversalOrder(
         order: NumericFocusOrder(order.toDouble()),
         child: StatefulBuilder(builder: (ctx, setLocal) {
           return InkWell(
+            focusNode: focusNode,
             autofocus: index == 0,
             borderRadius: BorderRadius.circular(22),
             onFocusChange: (_) => setLocal(() {}),
-            onTap: () => setState(() => tab = index),
+            onTap: () => _setTab(index, focusPill: true),
             child: Builder(builder: (innerCtx) {
               final focused = Focus.of(innerCtx).hasFocus;
-              final highlight = focused || active;
+              final textColor = active ? const Color(0xFF0A0F1D) : (focused ? Colors.white : kTextSoft);
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
                 padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
                 decoration: BoxDecoration(
-                  color: focused
+                  color: active
                       ? Colors.white
-                      : active
-                          ? Colors.white.withValues(alpha: 0.92)
+                      : focused
+                          ? Colors.white.withValues(alpha: 0.16)
                           : Colors.transparent,
                   borderRadius: BorderRadius.circular(22),
                   border: Border.all(
                     color: focused ? accent : Colors.transparent,
                     width: focused ? 2 : 1,
                   ),
-                  boxShadow: focused
+                  boxShadow: (focused && active)
                       ? [BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 12, spreadRadius: 0.5)]
                       : null,
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 16, color: highlight ? const Color(0xFF0A0F1D) : kTextSoft),
+                  Icon(icon, size: 16, color: textColor),
                   const SizedBox(width: 6),
                   Text(
                     label,
                     style: TextStyle(
                       fontSize: 12.5,
-                      fontWeight: highlight ? FontWeight.w800 : FontWeight.w600,
-                      color: highlight ? const Color(0xFF0A0F1D) : kTextSoft,
+                      fontWeight: (active || focused) ? FontWeight.w800 : FontWeight.w600,
+                      color: textColor,
                     ),
                   ),
                 ]),
@@ -347,7 +392,7 @@ class _HomeScreenState extends State<HomeScreen> {
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
         curve: Curves.easeOutCubic,
-        width: expanded ? 186 : 60,
+        width: expanded ? 152 : 50,
         decoration: BoxDecoration(
           color: panelBg,
           border: Border(
@@ -356,62 +401,61 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         child: Column(children: [
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 10),
             child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
               Container(
-                width: 34,
-                height: 34,
+                width: 28,
+                height: 28,
                 decoration: BoxDecoration(
                   gradient: LinearGradient(colors: [accent, const Color(0xFF22D3EE)], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                  borderRadius: BorderRadius.circular(10),
+                  borderRadius: BorderRadius.circular(8),
                 ),
-                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 22),
+                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 18),
               ),
               if (expanded) ...[
-                const SizedBox(width: 10),
+                const SizedBox(width: 8),
                 const Expanded(
-                  child: Text('Zıdlas IPTV', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 14)),
+                  child: Text('Zıdlas IPTV', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12.5)),
                 ),
               ],
             ]),
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           Expanded(
             child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 6),
               children: [
                 for (var i = 0; i < _desktopNav.length; i++)
                   _navTile(_desktopNav[i].$3, _desktopNav[i].$1, AppL10n.t(s.appLang, _desktopNav[i].$2), order: i, expanded: expanded),
-                const Divider(height: 16),
+                const Divider(height: 10),
                 Tooltip(
                   message: AppL10n.t(s.appLang, 'multiview'),
                   child: StatefulBuilder(builder: (ctx, setLocal) {
                     return InkWell(
-                      borderRadius: BorderRadius.circular(12),
+                      borderRadius: BorderRadius.circular(9),
                       focusColor: accent.withValues(alpha: 0.34),
                       onFocusChange: (_) => setLocal(() {}),
                       onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
                       child: Builder(builder: (innerCtx) {
                         final focused = Focus.of(innerCtx).hasFocus;
                         return Container(
-                          height: 40,
-                          padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
+                          height: 31,
+                          padding: EdgeInsets.symmetric(horizontal: expanded ? 9 : 0),
                           alignment: expanded ? Alignment.centerLeft : Alignment.center,
                           decoration: BoxDecoration(
                             color: focused ? accent.withValues(alpha: 0.32) : Colors.transparent,
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: focused ? Colors.white : Colors.transparent, width: focused ? 2.2 : 1),
-                            boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
+                            borderRadius: BorderRadius.circular(9),
+                            border: Border.all(color: focused ? Colors.white : Colors.transparent, width: focused ? 2 : 1),
                           ),
                           child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
-                            const Icon(Icons.grid_view_rounded, size: 20, color: kGold),
+                            const Icon(Icons.grid_view_rounded, size: 17, color: kGold),
                             if (expanded) ...[
-                              const SizedBox(width: 10),
+                              const SizedBox(width: 8),
                               Expanded(
                                 child: Text(AppL10n.t(s.appLang, 'multiview'),
-                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600, color: kGold)),
+                                    maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600, color: kGold)),
                               ),
                             ],
                           ]),
@@ -425,9 +469,44 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
           const Divider(height: 1),
           Tooltip(
+            message: AppL10n.t(s.appLang, 'qr_add_title'),
+            child: StatefulBuilder(builder: (ctx, setLocal) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(10),
+                onFocusChange: (_) => setLocal(() {}),
+                onTap: () => showQrPairDialog(context, s),
+                child: Builder(builder: (innerCtx) {
+                  final focused = Focus.of(innerCtx).hasFocus;
+                  return Container(
+                    margin: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                    padding: EdgeInsets.symmetric(vertical: 8, horizontal: expanded ? 10 : 0),
+                    decoration: BoxDecoration(
+                      color: focused ? Colors.white : Colors.transparent,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
+                      Icon(Icons.phone_android_rounded, size: 19, color: focused ? const Color(0xFF0B0E17) : kTextSoft),
+                      if (expanded) ...[
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            AppL10n.t(s.appLang, 'qr_add_btn'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: focused ? const Color(0xFF0B0E17) : kTextSoft),
+                          ),
+                        ),
+                      ],
+                    ]),
+                  );
+                }),
+              );
+            }),
+          ),
+          Tooltip(
             message: s.profile.name,
             child: InkWell(
-              onTap: () => setState(() => tab = 7),
+              onTap: () => _setTab(7),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
                 child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
@@ -455,7 +534,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final active = tab == index;
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
+      padding: const EdgeInsets.symmetric(vertical: 1),
       child: FocusTraversalOrder(
         order: NumericFocusOrder(order.toDouble()),
         child: Tooltip(
@@ -463,16 +542,16 @@ class _HomeScreenState extends State<HomeScreen> {
           child: StatefulBuilder(builder: (ctx, setLocal) {
             return InkWell(
               autofocus: index == 0,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(9),
               focusColor: accent.withValues(alpha: 0.34),
               onFocusChange: (_) => setLocal(() {}),
-              onTap: () => setState(() => tab = index),
+              onTap: () => _setTab(index),
               child: Builder(builder: (innerCtx) {
                 final focused = Focus.of(innerCtx).hasFocus;
                 return AnimatedContainer(
-                  duration: const Duration(milliseconds: 120),
-                  height: 40,
-                  padding: EdgeInsets.symmetric(horizontal: expanded ? 12 : 0),
+                  duration: const Duration(milliseconds: 110),
+                  height: 31,
+                  padding: EdgeInsets.symmetric(horizontal: expanded ? 9 : 0),
                   alignment: expanded ? Alignment.centerLeft : Alignment.center,
                   decoration: BoxDecoration(
                     color: focused
@@ -480,32 +559,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         : active
                             ? accent.withValues(alpha: 0.22)
                             : Colors.transparent,
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(9),
                     border: Border.all(
                       color: focused
                           ? accent
                           : active
                               ? accent.withValues(alpha: 0.7)
                               : Colors.transparent,
-                      width: focused ? 2.5 : 1,
+                      width: focused ? 2 : 1,
                     ),
-                    boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.55), blurRadius: 12, spreadRadius: 1)] : null,
+                    boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 8)] : null,
                   ),
                   child: Row(mainAxisAlignment: expanded ? MainAxisAlignment.start : MainAxisAlignment.center, children: [
                     Icon(
                       icon,
-                      size: 20,
+                      size: 17,
                       color: focused ? const Color(0xFF0B0E17) : (active ? accent : kTextMuted),
                     ),
                     if (expanded) ...[
-                      const SizedBox(width: 10),
+                      const SizedBox(width: 8),
                       Expanded(
                         child: Text(
                           label,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            fontSize: 13,
+                            fontSize: 11.5,
                             fontWeight: (focused || active) ? FontWeight.w800 : FontWeight.w500,
                             color: focused ? const Color(0xFF0B0E17) : (active ? Colors.white : kTextSoft),
                           ),
@@ -526,16 +605,17 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     final s = widget.state;
     final pages = IndexedStack(index: tab, children: [
-      HomeDashboardView(s, onNavigateTab: (i) => setState(() => tab = i)),
-      GlobalSearchView(s),
-      ChannelsView(s, mode: ViewMode.live, onNavigateTab: (i) => setState(() => tab = i)),
-      EpgGridView(s, active: tab == 3),
-      VodView(s, kind: 'movie'),
-      VodView(s, kind: 'series'),
-      LibraryView(s),
-      SettingsView(s),
-      SportsHubView(s),
-      ChannelsView(s, mode: ViewMode.favorites, onNavigateTab: (i) => setState(() => tab = i)),
+      _visitedTabs.contains(0) ? HomeDashboardView(s, onNavigateTab: _setTab) : const SizedBox.shrink(),
+      _visitedTabs.contains(1) ? GlobalSearchView(s) : const SizedBox.shrink(),
+      _visitedTabs.contains(2) ? ChannelsView(s, mode: ViewMode.live, onNavigateTab: _setTab) : const SizedBox.shrink(),
+      _visitedTabs.contains(3) ? EpgGridView(s, active: tab == 3) : const SizedBox.shrink(),
+      _visitedTabs.contains(4) ? VodView(s, kind: 'movie') : const SizedBox.shrink(),
+      _visitedTabs.contains(5) ? VodView(s, kind: 'series') : const SizedBox.shrink(),
+      _visitedTabs.contains(6) ? LibraryView(s) : const SizedBox.shrink(),
+      _visitedTabs.contains(7) ? SettingsView(s) : const SizedBox.shrink(),
+      _visitedTabs.contains(8) ? SportsHubView(s) : const SizedBox.shrink(),
+      _visitedTabs.contains(9) ? ChannelsView(s, mode: ViewMode.favorites, onNavigateTab: _setTab) : const SizedBox.shrink(),
+      _visitedTabs.contains(10) ? AddonsHubView(s) : const SizedBox.shrink(),
     ]);
 
     return ListenableBuilder(
@@ -545,7 +625,36 @@ class _HomeScreenState extends State<HomeScreen> {
         final notice = s.syncNotice;
         final upd = s.availableUpdate;
         final body = Column(children: [
-          if (s.loading) const LinearProgressIndicator(minHeight: 2, color: kCyan),
+          if (s.loading)
+            Container(
+              color: const Color(0xFF0E131E),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                Row(children: [
+                  const SizedBox(width: 12, height: 12, child: CircularProgressIndicator(strokeWidth: 2, color: kCyan)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      s.loadStage.isNotEmpty ? s.loadStage : AppL10n.t(s.appLang, 'loading'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12, color: kTextSoft, fontWeight: FontWeight.w600),
+                    ),
+                  ),
+                  Text(
+                    '${(s.loadProgress.clamp(0.0, 1.0) * 100).round()}%',
+                    style: const TextStyle(fontSize: 12, color: kCyan, fontWeight: FontWeight.w800),
+                  ),
+                ]),
+                const SizedBox(height: 4),
+                LinearProgressIndicator(
+                  value: s.loadProgress > 0 ? s.loadProgress.clamp(0.0, 1.0) : null,
+                  minHeight: 2.5,
+                  color: kCyan,
+                  backgroundColor: Colors.white10,
+                ),
+              ]),
+            ),
           if (upd != null)
             MaterialBanner(
               backgroundColor: kPanel,
@@ -604,7 +713,7 @@ class _HomeScreenState extends State<HomeScreen> {
             onPopInvokedWithResult: (didPop, _) {
               if (didPop) return;
               if (tab != 0) {
-                setState(() => tab = 0);
+                _setTab(0);
                 return;
               }
               final now = DateTime.now();
@@ -620,59 +729,77 @@ class _HomeScreenState extends State<HomeScreen> {
               }
               SystemNavigator.pop();
             },
-            child: Scaffold(
-            appBar: wide
-                ? null
-                : AppBar(
-                    title: Row(children: [
-                      Container(width: 8, height: 8, decoration: const BoxDecoration(color: kGold, shape: BoxShape.circle)),
-                      const SizedBox(width: 8),
-                      const Text('Zıdlas IPTV'),
-                    ]),
-                    actions: [
-                      _playlistSwitcher(s),
-                      IconButton(icon: const Icon(Icons.sports_soccer_rounded), tooltip: AppL10n.t(s.appLang, 'sports'), onPressed: () => setState(() => tab = 8)),
-                      IconButton(icon: const Icon(Icons.search_rounded), tooltip: AppL10n.t(s.appLang, 'search'), onPressed: () => setState(() => tab = 1)),
-                      IconButton(icon: const Icon(Icons.video_library_outlined), tooltip: AppL10n.t(s.appLang, 'library'), onPressed: () => setState(() => tab = 6)),
-                    ],
-                  ),
-            body: SafeArea(
-              child: wide
-                  ? FocusTraversalGroup(
-                      policy: ReadingOrderTraversalPolicy(),
-                      child: s.sidebarSide == 'top'
-                          ? Column(children: [
-                              FocusTraversalGroup(child: _tvosTopBar(s)),
-                              Expanded(child: FocusTraversalGroup(child: body)),
-                            ])
-                          : Row(
-                              children: s.sidebarSide == 'right'
-                                  ? [
-                                      Expanded(child: FocusTraversalGroup(child: body)),
-                                      FocusTraversalGroup(child: _desktopSidebar(s)),
-                                    ]
-                                  : [
-                                      FocusTraversalGroup(child: _desktopSidebar(s)),
-                                      Expanded(child: FocusTraversalGroup(child: body)),
-                                    ],
-                            ),
-                    )
-                  : body,
-            ),
-            bottomNavigationBar: wide
-                ? null
-                : NavigationBar(
-                    selectedIndex: mobileNavIdx >= 0 ? mobileNavIdx : 0,
-                    onDestinationSelected: (i) => setState(() => tab = _mobileTabIndices[i]),
-                    destinations: [
-                      NavigationDestination(icon: const Icon(Icons.home_rounded), label: AppL10n.t(s.appLang, 'home')),
-                      NavigationDestination(icon: const Icon(Icons.live_tv_rounded), label: AppL10n.t(s.appLang, 'live_short')),
-                      NavigationDestination(icon: const Icon(Icons.movie_outlined), label: AppL10n.t(s.appLang, 'movies')),
-                      NavigationDestination(icon: const Icon(Icons.tv_outlined), label: AppL10n.t(s.appLang, 'series')),
-                      NavigationDestination(icon: const Icon(Icons.settings_outlined), label: AppL10n.t(s.appLang, 'settings')),
-                    ],
-                  ),
-            ),
+            child: () {
+              final useAmbientBg = isLiquidGlassTheme(s.themeId) || s.launcherModeEnabled;
+              final scaffold = Scaffold(
+                backgroundColor: useAmbientBg ? Colors.transparent : null,
+                appBar: wide
+                    ? null
+                    : AppBar(
+                        title: Row(children: [
+                          Container(width: 8, height: 8, decoration: const BoxDecoration(color: kGold, shape: BoxShape.circle)),
+                          const SizedBox(width: 8),
+                          const Text('Zıdlas IPTV'),
+                        ]),
+                        actions: [
+                          _playlistSwitcher(s),
+                          IconButton(
+                            icon: const Icon(Icons.tune_rounded),
+                            tooltip: AppL10n.t(s.appLang, 'control_center_title'),
+                            onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: _setTab),
+                          ),
+                          IconButton(icon: const Icon(Icons.sports_soccer_rounded), tooltip: AppL10n.t(s.appLang, 'sports'), onPressed: () => _setTab(8)),
+                          IconButton(icon: const Icon(Icons.search_rounded), tooltip: AppL10n.t(s.appLang, 'search'), onPressed: () => _setTab(1)),
+                          IconButton(icon: const Icon(Icons.video_library_outlined), tooltip: AppL10n.t(s.appLang, 'library'), onPressed: () => _setTab(6)),
+                        ],
+                      ),
+                body: SafeArea(
+                  child: wide
+                      ? FocusTraversalGroup(
+                          policy: ReadingOrderTraversalPolicy(),
+                          child: s.sidebarSide == 'top'
+                              ? Column(children: [
+                                  FocusTraversalGroup(child: _tvosTopBar(s)),
+                                  Expanded(child: FocusTraversalGroup(child: body)),
+                                ])
+                              : Row(
+                                  children: s.sidebarSide == 'right'
+                                      ? [
+                                          Expanded(child: FocusTraversalGroup(child: body)),
+                                          FocusTraversalGroup(child: _desktopSidebar(s)),
+                                        ]
+                                      : [
+                                          FocusTraversalGroup(child: _desktopSidebar(s)),
+                                          Expanded(child: FocusTraversalGroup(child: body)),
+                                        ],
+                                ),
+                        )
+                      : body,
+                ),
+                bottomNavigationBar: wide
+                    ? null
+                    : NavigationBar(
+                        selectedIndex: mobileNavIdx >= 0 ? mobileNavIdx : 0,
+                        onDestinationSelected: (i) => _setTab(_mobileTabIndices[i]),
+                        destinations: [
+                          NavigationDestination(icon: const Icon(Icons.home_rounded), label: AppL10n.t(s.appLang, 'home')),
+                          NavigationDestination(icon: const Icon(Icons.live_tv_rounded), label: AppL10n.t(s.appLang, 'live_short')),
+                          NavigationDestination(icon: const Icon(Icons.movie_outlined), label: AppL10n.t(s.appLang, 'movies')),
+                          NavigationDestination(icon: const Icon(Icons.tv_outlined), label: AppL10n.t(s.appLang, 'series')),
+                          NavigationDestination(icon: const Icon(Icons.settings_outlined), label: AppL10n.t(s.appLang, 'settings')),
+                        ],
+                      ),
+              );
+              final framed = useAmbientBg ? LauncherSceneBackdrop(sceneId: s.launcherSceneId, child: scaffold) : scaffold;
+              if (s.nightDimLevel == 0) return framed;
+              final dimColor = s.nightDimLevel == 1
+                  ? const Color(0x381A0E04)
+                  : const Color(0x6B020409);
+              return Stack(fit: StackFit.expand, children: [
+                framed,
+                IgnorePointer(child: ColoredBox(color: dimColor)),
+              ]);
+            }(),
           );
         });
       },

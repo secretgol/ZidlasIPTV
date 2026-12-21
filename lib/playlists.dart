@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
+import 'db.dart';
 import 'l10n.dart';
+import 'launcher_ui.dart';
 import 'local_pair.dart';
 import 'models.dart';
 import 'stalker.dart';
@@ -13,6 +15,159 @@ import 'store.dart';
 import 'theme.dart';
 import 'updater.dart';
 import 'util.dart';
+
+Future<void> showFreeTvCountryPicker(BuildContext context, AppState s) async {
+  final localeTag = View.of(context).platformDispatcher.locale.countryCode?.isNotEmpty == true
+      ? View.of(context).platformDispatcher.locale.countryCode
+      : Platform.localeName;
+  final defaultCc = detectDefaultFreeCountry(localeTag: localeTag, appLang: s.appLang);
+  final ordered = [
+    ...kFreeTvCountries.where((c) => c.code == defaultCc),
+    ...kFreeTvCountries.where((c) => c.code != defaultCc),
+  ];
+  final messenger = ScaffoldMessenger.of(context);
+
+  await showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: Text(AppL10n.t(s.appLang, 'free_tv_picker_title')),
+      content: SizedBox(
+        width: 520,
+        child: SingleChildScrollView(
+          child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(11),
+              decoration: BoxDecoration(
+                color: kCyan.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: kCyan.withValues(alpha: 0.45)),
+              ),
+              child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Icon(Icons.info_outline_rounded, size: 18, color: kCyan),
+                const SizedBox(width: 9),
+                Expanded(
+                  child: Text(
+                    AppL10n.t(s.appLang, 'free_community_disclaimer'),
+                    style: const TextStyle(fontSize: 12.5, height: 1.35, color: kTextSoft),
+                  ),
+                ),
+              ]),
+            ),
+            const SizedBox(height: 14),
+            Wrap(spacing: 8, runSpacing: 8, children: [
+              for (final c in ordered)
+                Builder(builder: (_) {
+                  final added = s.sources.any((x) => x.id == c.sourceId || x.url == c.playlistUrl);
+                  final isDefault = c.code == defaultCc;
+                  return ChoiceChip(
+                    avatar: Icon(
+                      added ? Icons.check_circle_rounded : (isDefault ? Icons.my_location_rounded : Icons.public_rounded),
+                      size: 16,
+                      color: added ? kOk : (isDefault ? kCyan : kTextMuted),
+                    ),
+                    label: Text('${c.code.toUpperCase()} · ${c.name}'),
+                    selected: isDefault || added,
+                    onSelected: (_) async {
+                      Navigator.pop(ctx);
+                      messenger.showSnackBar(
+                        SnackBar(
+                          content: Text(AppL10n.t(s.appLang, 'free_community_loading_note', {'country': c.name})),
+                          duration: const Duration(seconds: 5),
+                        ),
+                      );
+                      await s.addFreeNationalSource(countryCode: c.code);
+                    },
+                  );
+                }),
+            ]),
+          ]),
+        ),
+      ),
+      actions: [
+        TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.t(s.appLang, 'close'))),
+      ],
+    ),
+  );
+}
+
+/// Herhangi bir ekrandan (ör. yan menü altındaki Telefon/QR ikonu) yerel ağ QR eşleştirme
+/// penceresini açar.
+Future<void> showQrPairDialog(BuildContext context, AppState s) =>
+    SettingsView(s)._showQrPairDialog(context);
+
+class _SettingsBodyHost extends StatefulWidget {
+  final Widget Function(String query, Widget searchBar) builder;
+  final String hintText;
+  const _SettingsBodyHost({required this.builder, required this.hintText});
+
+  @override
+  State<_SettingsBodyHost> createState() => _SettingsBodyHostState();
+}
+
+class _SettingsBodyHostState extends State<_SettingsBodyHost> {
+  final TextEditingController _ctrl = TextEditingController();
+  final FocusNode _focus = FocusNode(debugLabel: 'settingsSearch');
+  String _q = '';
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    _focus.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final searchBar = Focus(
+      onKeyEvent: (_, ev) {
+        if (ev is KeyDownEvent && ev.logicalKey == LogicalKeyboardKey.arrowDown) {
+          FocusScope.of(context).nextFocus();
+          return KeyEventResult.handled;
+        }
+        return KeyEventResult.ignored;
+      },
+      child: TextField(
+        controller: _ctrl,
+        focusNode: _focus,
+        textInputAction: TextInputAction.search,
+        onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
+        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+        style: const TextStyle(fontSize: 12),
+        decoration: InputDecoration(
+          isDense: true,
+          hintText: widget.hintText,
+          prefixIcon: const Icon(Icons.search_rounded, size: 16),
+          suffixIcon: _q.isNotEmpty
+              ? IconButton(
+                  icon: const Icon(Icons.close_rounded, size: 15),
+                  onPressed: () {
+                    _ctrl.clear();
+                    setState(() => _q = '');
+                  },
+                )
+              : null,
+          filled: true,
+          fillColor: const Color(0xFF171C26),
+          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+          border: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          enabledBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+          ),
+          focusedBorder: OutlineInputBorder(
+            borderRadius: BorderRadius.circular(9),
+            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
+          ),
+        ),
+      ),
+    );
+    return widget.builder(_q, searchBar);
+  }
+}
 
 /// Ayarlar: Profiller, Playlist & Medya Sunucuları (M3U / Yerel M3U / Xtream / Jellyfin-Emby),
 /// Varyant Gruplama, TMDB API Anahtarı ve Yedekleme/Geri Yükleme (Windows <-> iOS).
@@ -463,84 +618,134 @@ class SettingsView extends StatelessWidget {
     final srv = LocalPairServer();
     bool started = false;
     bool received = false;
+    String startError = '';
 
     await showDialog<void>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setLocal) {
-          if (!started) {
-            started = true;
+          void beginStart() {
+            startError = '';
             srv.start((src) async {
               received = true;
               await srv.stop();
               if (ctx.mounted) Navigator.pop(ctx);
-              await s.addSource(src);
-              if (context.mounted) {
-                _snack(context, AppL10n.t(s.appLang, 'qr_received', {'name': src.name}));
+              try {
+                await s.addSource(src);
+                if (context.mounted) {
+                  _snack(context, AppL10n.t(s.appLang, 'qr_received', {'name': src.name}));
+                }
+              } catch (e) {
+                if (context.mounted) {
+                  _snack(context, '${_t('qr_load_err')}: ${sanitizeError(e)}');
+                }
               }
             }).then((ok) {
+              if (!ok && startError.isEmpty) {
+                startError = 'Yerel ağ IP adresi bulunamadı. Wi-Fi bağlantınızı kontrol edin.';
+              }
+              if (ctx.mounted) setLocal(() {});
+            }).catchError((e) {
+              startError = 'Yerel sunucu başlatılamadı: ${sanitizeError(e)}';
               if (ctx.mounted) setLocal(() {});
             });
+          }
+
+          if (!started) {
+            started = true;
+            beginStart();
           }
           final ready = srv.url.isNotEmpty && srv.pin.isNotEmpty;
           final qrImg = ready
               ? 'https://api.qrserver.com/v1/create-qr-code/?size=240x240&margin=8&data=${Uri.encodeComponent(srv.url)}'
               : '';
           return AlertDialog(
+            titlePadding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+            contentPadding: const EdgeInsets.fromLTRB(20, 6, 20, 8),
+            actionsPadding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
             title: Row(children: [
-              const Icon(Icons.qr_code_scanner_rounded, color: kGold),
-              const SizedBox(width: 10),
-              Expanded(child: Text(_t('qr_local_title'))),
+              const Icon(Icons.qr_code_scanner_rounded, color: kGold, size: 22),
+              const SizedBox(width: 8),
+              Expanded(child: Text(_t('qr_local_title'), style: const TextStyle(fontSize: 18))),
             ]),
-            content: Column(mainAxisSize: MainAxisSize.min, children: [
-              if (!ready)
-                const SizedBox(
-                  width: 200,
-                  height: 200,
-                  child: Center(child: CircularProgressIndicator()),
-                )
-              else ...[
-                Container(
-                  padding: const EdgeInsets.all(10),
-                  decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(14)),
-                  child: Image.network(
-                    qrImg,
-                    width: 196,
-                    height: 196,
-                    cacheWidth: 260,
-                    filterQuality: FilterQuality.low,
-                    errorBuilder: (_, __, ___) => const SizedBox(
-                      width: 196,
-                      height: 196,
-                      child: Center(child: Icon(Icons.qr_code_2_rounded, size: 72, color: Colors.black54)),
+            content: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (startError.isNotEmpty) ...[
+                  const Icon(Icons.wifi_off_rounded, size: 42, color: Color(0xFFEF4444)),
+                  const SizedBox(height: 8),
+                  Text(startError, textAlign: TextAlign.center, style: const TextStyle(color: kTextSoft, fontSize: 12.5)),
+                  const SizedBox(height: 10),
+                  FilledButton.icon(
+                    onPressed: () {
+                      setLocal(() => startError = '');
+                      beginStart();
+                    },
+                    icon: const Icon(Icons.refresh_rounded, size: 17),
+                    label: Text(_t('retry')),
+                  ),
+                ] else if (!ready)
+                  const SizedBox(
+                    width: 148,
+                    height: 148,
+                    child: Center(child: CircularProgressIndicator()),
+                  )
+                else ...[
+                  Container(
+                    padding: const EdgeInsets.all(6),
+                    decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                    child: Image.network(
+                      qrImg,
+                      width: 144,
+                      height: 144,
+                      cacheWidth: 220,
+                      filterQuality: FilterQuality.low,
+                      errorBuilder: (_, __, ___) => const SizedBox(
+                        width: 144,
+                        height: 144,
+                        child: Center(child: Icon(Icons.qr_code_2_rounded, size: 56, color: Colors.black54)),
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(height: 12),
-                Text(_t('qr_pin_label'), style: const TextStyle(color: kTextMuted, fontSize: 11, fontWeight: FontWeight.w700, letterSpacing: 1.2)),
-                const SizedBox(height: 4),
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 8),
-                  decoration: BoxDecoration(
-                    color: kSurface2,
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: kGold.withValues(alpha: 0.65), width: 1.5),
+                  const SizedBox(height: 8),
+                  Text(_t('qr_pin_label'), style: const TextStyle(color: kTextMuted, fontSize: 10.5, fontWeight: FontWeight.w700, letterSpacing: 1.1)),
+                  const SizedBox(height: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: kSurface2,
+                      borderRadius: BorderRadius.circular(10),
+                      border: Border.all(color: kGold.withValues(alpha: 0.65), width: 1.5),
+                    ),
+                    child: Text(
+                      srv.pin.split('').join(' '),
+                      style: const TextStyle(color: kGold, fontSize: 24, fontWeight: FontWeight.w900, letterSpacing: 3),
+                    ),
                   ),
-                  child: Text(
-                    srv.pin.split('').join(' '),
-                    style: const TextStyle(color: kGold, fontSize: 28, fontWeight: FontWeight.w900, letterSpacing: 4),
+                  const SizedBox(height: 6),
+                  InkWell(
+                    borderRadius: BorderRadius.circular(8),
+                    onTap: () {
+                      Clipboard.setData(ClipboardData(text: srv.url));
+                      _snack(context, 'Adres kopyalandı: ${srv.url}');
+                    },
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Text(srv.url, style: const TextStyle(color: kCyan, fontSize: 12, fontWeight: FontWeight.w600)),
+                        const SizedBox(width: 5),
+                        const Icon(Icons.copy_rounded, size: 13, color: kCyan),
+                      ]),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(srv.url, style: const TextStyle(color: kCyan, fontSize: 12.5, fontWeight: FontWeight.w600)),
-                const SizedBox(height: 6),
-                Text(
-                  _t('qr_scan_hint'),
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: kTextSoft, fontSize: 12),
-                ),
-              ],
-            ]),
+                  const SizedBox(height: 4),
+                  Text(
+                    _t('qr_scan_hint'),
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(color: kTextSoft, fontSize: 11.5),
+                  ),
+                ],
+              ]),
+            ),
             actions: [
               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close'))),
             ],
@@ -695,46 +900,43 @@ class SettingsView extends StatelessWidget {
     required VoidCallback onTap,
     String? badge,
     bool badgeActive = false,
+    bool danger = false,
   }) {
     final accent = Theme.of(context).colorScheme.primary;
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
-        borderRadius: BorderRadius.circular(14),
-        focusColor: accent.withValues(alpha: 0.22),
+        borderRadius: BorderRadius.circular(11),
+        focusColor: Colors.transparent,
         onFocusChange: (_) => setLocal(() {}),
         onTap: onTap,
         child: Builder(builder: (innerCtx) {
           final focused = Focus.of(innerCtx).hasFocus;
+          final fg = focused ? const Color(0xFF0B0E17) : Colors.white;
+          final subFg = focused ? const Color(0xFF334155) : kTextMuted;
+          final borderCol = danger
+              ? (focused ? const Color(0xFFEF4444) : const Color(0x99EF4444))
+              : (focused ? Colors.white : Colors.white.withValues(alpha: 0.12));
           return AnimatedContainer(
-            duration: const Duration(milliseconds: 110),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            duration: const Duration(milliseconds: 100),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
             decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  iconColor.withValues(alpha: focused ? 0.34 : 0.18),
-                  focused ? accent.withValues(alpha: 0.18) : kSurface,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(
-                color: focused ? Colors.white : iconColor.withValues(alpha: 0.35),
-                width: focused ? 2.5 : 1,
-              ),
-              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.5), blurRadius: 12)] : null,
+              color: focused ? Colors.white : const Color(0xFF171C26),
+              borderRadius: BorderRadius.circular(9),
+              border: Border.all(color: borderCol, width: focused ? 2 : 1),
             ),
             child: Row(children: [
               Container(
-                width: 38,
-                height: 38,
+                width: 24,
+                height: 24,
                 decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.15),
-                  borderRadius: BorderRadius.circular(10),
+                  color: focused
+                      ? (danger ? const Color(0x22EF4444) : const Color(0x180B0E17))
+                      : (danger ? const Color(0x22EF4444) : Colors.white.withValues(alpha: 0.08)),
+                  borderRadius: BorderRadius.circular(6),
                 ),
-                child: Icon(icon, color: iconColor, size: 20),
+                child: Icon(icon, color: danger ? const Color(0xFFEF4444) : (focused ? const Color(0xFF0B0E17) : accent), size: 14),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 7),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -746,32 +948,35 @@ class SettingsView extends StatelessWidget {
                           title,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          style: TextStyle(fontSize: 10.8, fontWeight: FontWeight.w700, color: fg),
                         ),
                       ),
                       if (badge != null)
                         Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                          margin: const EdgeInsets.only(left: 3),
+                          padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
                           decoration: BoxDecoration(
-                            color: badgeActive ? accent.withValues(alpha: 0.2) : kSurface2,
-                            borderRadius: BorderRadius.circular(10),
+                            color: focused
+                                ? const Color(0x1A0B0E17)
+                                : (badgeActive ? accent.withValues(alpha: 0.22) : Colors.white.withValues(alpha: 0.08)),
+                            borderRadius: BorderRadius.circular(5),
                           ),
                           child: Text(
                             badge,
                             style: TextStyle(
-                              fontSize: 10.5,
+                              fontSize: 8.5,
                               fontWeight: FontWeight.w700,
-                              color: badgeActive ? accent : kTextMuted,
+                              color: focused ? const Color(0xFF0B0E17) : (badgeActive ? accent : kTextMuted),
                             ),
                           ),
                         ),
                     ]),
-                    const SizedBox(height: 3),
+                    const SizedBox(height: 1),
                     Text(
                       subtitle,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(fontSize: 11.5, color: kTextMuted),
+                      style: TextStyle(fontSize: 9.2, color: subFg),
                     ),
                   ],
                 ),
@@ -805,14 +1010,11 @@ class SettingsView extends StatelessWidget {
                     icon: const Icon(Icons.qr_code_2_rounded, size: 17, color: kGold),
                     label: Text(_t('qr_add_btn')),
                   ),
-                  if (!s.sources.any((x) => x.id == kFreeTrSourceId || x.url == kFreeTrPlaylistUrl))
+                  if (!kIsPlayStore)
                     OutlinedButton.icon(
-                      onPressed: () async {
-                        await s.addFreeNationalSource();
-                        if (context.mounted) _snack(context, _t('free_tr_added'));
-                      },
-                      icon: const Icon(Icons.live_tv_rounded, size: 17, color: kGold),
-                      label: Text(_t('free_tr_btn')),
+                      onPressed: () => showFreeTvCountryPicker(context, s),
+                      icon: const Icon(Icons.public_rounded, size: 17, color: kGold),
+                      label: Text(_t('free_tv_btn')),
                     ),
                 ]),
                 if (s.sources.length > 1) ...[
@@ -828,7 +1030,7 @@ class SettingsView extends StatelessWidget {
                       final isActive = s.active?.id == p.id;
                       final sub = p.isManaged
                           ? _t('mac_managed_sub')
-                          : p.id == kFreeTrSourceId
+                          : isFreeCommunitySource(p.id, p.url)
                               ? _t('free_open_sub')
                               : p.type == 'stalker' && p.user.isNotEmpty
                                   ? 'STALKER · MAC: ${p.user}'
@@ -962,16 +1164,57 @@ class SettingsView extends StatelessWidget {
                   ),
                   if (pairPin.isNotEmpty) ...[
                     const SizedBox(height: 8),
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.all(12),
-                      decoration: BoxDecoration(color: kCyan.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: kCyan)),
-                      child: Column(children: [
-                        Text(_t('mac_pin_title'), style: const TextStyle(fontSize: 11.5, color: kTextSoft)),
-                        const SizedBox(height: 4),
-                        SelectableText(pairPin, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 6, color: kGold)),
-                      ]),
-                    ),
+                    Builder(builder: (_) {
+                      final base = s.macPanelUrl.trim().replaceAll(RegExp(r'/+$'), '');
+                      final pairUrl = base.isNotEmpty ? '$base/pair?mac=${Uri.encodeComponent(s.deviceMac)}' : '';
+                      final pairQr = pairUrl.isNotEmpty
+                          ? 'https://api.qrserver.com/v1/create-qr-code/?size=200x200&margin=6&data=${Uri.encodeComponent(pairUrl)}'
+                          : '';
+                      return Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(color: kCyan.withValues(alpha: 0.14), borderRadius: BorderRadius.circular(12), border: Border.all(color: kCyan)),
+                        child: Column(children: [
+                          Text(_t('mac_pin_title'), style: const TextStyle(fontSize: 11.5, color: kTextSoft)),
+                          const SizedBox(height: 4),
+                          SelectableText(pairPin, style: const TextStyle(fontSize: 26, fontWeight: FontWeight.w900, letterSpacing: 6, color: kGold)),
+                          if (pairQr.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            Container(
+                              padding: const EdgeInsets.all(6),
+                              decoration: BoxDecoration(color: Colors.white, borderRadius: BorderRadius.circular(10)),
+                              child: Image.network(
+                                pairQr,
+                                width: 148,
+                                height: 148,
+                                cacheWidth: 200,
+                                filterQuality: FilterQuality.low,
+                                errorBuilder: (_, __, ___) => const SizedBox(
+                                  width: 148,
+                                  height: 148,
+                                  child: Center(child: Icon(Icons.qr_code_2_rounded, size: 54, color: Colors.black54)),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 6),
+                            InkWell(
+                              borderRadius: BorderRadius.circular(6),
+                              onTap: () async {
+                                await Clipboard.setData(ClipboardData(text: pairUrl));
+                                if (context.mounted) _snack(context, '${_t('copied')}: $pairUrl');
+                              },
+                              child: Text(pairUrl, textAlign: TextAlign.center, style: const TextStyle(fontSize: 11.5, color: kCyan, fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          const Text(
+                            'Bu 6 haneli kod bulut (/pair) eşleştirmesi içindir; aynı Wi-Fi ağından doğrudan göndermek için "QR ile Hızlı Ekle" (4 haneli kod) kullanın.',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(fontSize: 11, color: kTextSoft),
+                          ),
+                        ]),
+                      );
+                    }),
                   ],
                   const SizedBox(height: 12),
                   Wrap(spacing: 8, runSpacing: 8, children: [
@@ -1568,301 +1811,466 @@ class SettingsView extends StatelessWidget {
     );
   }
 
+  Future<void> _showDiagnosticsDialog(BuildContext context) async {
+    final activeId = s.active?.id ?? '';
+    final chCount = activeId.isNotEmpty ? await Db.countChannels(activeId) : 0;
+    final mvCount = activeId.isNotEmpty ? await Db.countItems(activeId, 'movie') : 0;
+    final srCount = activeId.isNotEmpty ? await Db.countItems(activeId, 'series') : 0;
+    if (!context.mounted) return;
+    final mq = MediaQuery.of(context);
+    final rows = <(String, String)>[
+      ('Sürüm', 'Zıdlas IPTV v$kAppVersion'),
+      ('Dil', s.appLang),
+      ('Ekran', '${mq.size.width.round()} × ${mq.size.height.round()} dp · ${mq.devicePixelRatio.toStringAsFixed(2)}x'),
+      ('Playlist', s.active?.name ?? 'Yok'),
+      ('İçerik', '$chCount kanal · $mvCount film · $srCount dizi'),
+      ('Durum', s.loading ? 'Yükleniyor (${(s.loadProgress * 100).round()}%)' : 'Hazır'),
+      ('EPG', s.epgStatus.isNotEmpty ? s.epgStatus : (s.autoEpg ? 'Otomatik (${s.epgRegion.toUpperCase()})' : 'Kapalı')),
+      ('TMDB', s.tmdbApiKey.isEmpty ? 'Anahtar yok' : 'Tanımlı'),
+      ('SubDL', s.subdlApiKey.isEmpty ? 'Anahtar yok' : 'Tanımlı'),
+      ('Son hata', s.lastError.isEmpty ? 'Yok' : s.lastError),
+    ];
+    final report = rows.map((r) => '${r.$1}: ${r.$2}').join('\n');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Row(children: [
+          Icon(Icons.monitor_heart_outlined, color: kCyan),
+          SizedBox(width: 10),
+          Text('Tanılama'),
+        ]),
+        content: SizedBox(
+          width: 480,
+          child: SingleChildScrollView(
+            child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+              Row(children: [
+                FilledButton.icon(
+                  onPressed: () async {
+                    await Clipboard.setData(ClipboardData(text: report));
+                    if (ctx.mounted) _snack(context, 'Rapor panoya kopyalandı.');
+                  },
+                  icon: const Icon(Icons.copy_rounded, size: 16),
+                  label: const Text('Raporu kopyala'),
+                ),
+                const SizedBox(width: 8),
+                OutlinedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(ctx);
+                    _showQrPairDialog(context);
+                  },
+                  icon: const Icon(Icons.phone_android_rounded, size: 16),
+                  label: Text(_t('qr_add_btn')),
+                ),
+              ]),
+              const SizedBox(height: 12),
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF171C26),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white.withValues(alpha: 0.1)),
+                ),
+                child: Column(
+                  children: [
+                    for (final r in rows)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 4),
+                        child: Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                          SizedBox(
+                            width: 108,
+                            child: Text(r.$1, style: const TextStyle(fontSize: 12, color: kTextMuted, fontWeight: FontWeight.w600)),
+                          ),
+                          Expanded(child: Text(r.$2, style: const TextStyle(fontSize: 12, color: Colors.white))),
+                        ]),
+                      ),
+                  ],
+                ),
+              ),
+            ]),
+          ),
+        ),
+        actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ListenableBuilder(
       listenable: s,
       builder: (context, _) {
         final kids = s.profile.kids;
-    if (kids) {
-      return ListView(padding: const EdgeInsets.all(16), children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.child_care, color: kCyan),
-            title: Text('${_t('profile')}: ${s.profile.name}'),
-            subtitle: Text(_t('kids_tap_switch')),
-            trailing: const Icon(Icons.lock_outline),
-            onTap: () => _switch(context),
-          ),
-        ),
-      ]);
-    }
-
-    final themeName = kAppThemes.where((t) => t.id == s.themeId).firstOrNull?.name ?? 'tvOS Glass';
-    final langName = AppL10n.supported.where((l) => l.$1 == s.appLang).firstOrNull?.$2 ?? 'English';
-    final engineLabel = switch (s.playerEngine) { 'mpv' => 'libmpv', 'vlc' => 'VLC', _ => 'ExoPlayer' };
-    final hwLabel = switch (s.hwdecMode) { 'auto' => 'HW', 'no' => 'SW', _ => _t('auto') };
-
-    final tiles = <Widget>[
-      _bentoTile(
-        context: context,
-        icon: Icons.playlist_play_rounded,
-        iconColor: kCyan,
-        title: _t('sources_title'),
-        subtitle: s.active != null ? '${_t('active_source_prefix')}: ${s.active!.name}' : _t('sources_empty_sub'),
-        badge: '${s.sources.length}',
-        badgeActive: s.sources.isNotEmpty,
-        onTap: () => _showSourcesDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.qr_code_scanner_rounded,
-        iconColor: kGold,
-        title: _t('qr_add_title'),
-        subtitle: _t('qr_add_sub'),
-        onTap: () => _showQrPairDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.router_rounded,
-        iconColor: kGold,
-        title: _t('mac_title'),
-        subtitle: s.deviceMac,
-        onTap: () => _showMacDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.person_rounded,
-        iconColor: kCyan,
-        title: '${_t('profile')}: ${s.profile.name}',
-        subtitle: _t('profile_sub'),
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(_t('profiles')),
-            content: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                leading: const Icon(Icons.swap_horiz, color: kCyan),
-                title: Text(_t('switch_profile')),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _switch(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.person_add_alt, color: kGold),
-                title: Text(_t('add_profile')),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _addProfile(context);
-                },
-              ),
-            ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
-          ),
-        ),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.palette_outlined,
-        iconColor: const Color(0xFFEC4899),
-        title: _t('appearance_title'),
-        subtitle: '$themeName · ${s.cardSize == 'small' ? _t('card_small') : (s.cardSize == 'large' ? _t('card_large') : _t('card_normal'))}',
-        onTap: () => _showThemeDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.translate_rounded,
-        iconColor: const Color(0xFF60A5FA),
-        title: _t('app_lang'),
-        subtitle: langName,
-        onTap: () => _showLangDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.play_circle_outline_rounded,
-        iconColor: kGold,
-        title: _t('player_title'),
-        subtitle: Platform.isAndroid ? '$engineLabel · $hwLabel' : hwLabel,
-        onTap: () => _showPlayerDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.merge_type_rounded,
-        iconColor: kCyan,
-        title: _t('merge_vod_title'),
-        subtitle: _t('merge_vod_sub'),
-        badge: s.mergeVodSources ? _t('on') : _t('off'),
-        badgeActive: s.mergeVodSources,
-        onTap: () => s.setMergeVodSources(!s.mergeVodSources),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.layers_outlined,
-        iconColor: const Color(0xFFA78BFA),
-        title: _t('variant_title'),
-        subtitle: _t('variant_sub'),
-        badge: s.groupVariants ? _t('on') : _t('off'),
-        badgeActive: s.groupVariants,
-        onTap: () => s.setGroupVariants(!s.groupVariants),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.calendar_view_day_rounded,
-        iconColor: kCyan,
-        title: _t('epg_title'),
-        subtitle: s.epgStatus.isNotEmpty
-            ? s.epgStatus
-            : (s.autoEpg ? '${_t('auto')} (${s.epgRegion.toUpperCase()})' : _t('off')),
-        badge: s.autoEpg ? _t('auto') : _t('off'),
-        badgeActive: s.autoEpg,
-        onTap: () => _showEpgDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.subtitles_outlined,
-        iconColor: kCyan,
-        title: _t('sub_tmdb_title'),
-        subtitle: 'SubDL: ${s.subdlApiKey.isEmpty ? _t('none') : _t('configured')} · TMDB: ${s.tmdbApiKey.isEmpty ? _t('none') : _t('configured')}',
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(_t('sub_tmdb_title')),
-            content: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                leading: const Icon(Icons.subtitles_outlined, color: kCyan),
-                title: Text(_t('subdl_key')),
-                subtitle: Text(s.subdlApiKey.isEmpty ? _t('not_set') : _t('saved')),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _editSubdl(context);
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.movie_filter_outlined, color: kGold),
-                title: Text(_t('tmdb_key')),
-                subtitle: Text(s.tmdbApiKey.isEmpty ? _t('not_set') : _t('saved')),
-                onTap: () {
-                  Navigator.pop(ctx);
-                  _editTmdb(context);
-                },
-              ),
-            ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
-          ),
-        ),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.backup_outlined,
-        iconColor: kOk,
-        title: _t('backup_title'),
-        subtitle: _t('backup_sub'),
-        onTap: () => _showBackupAndImportDialog(context),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.cleaning_services_rounded,
-        iconColor: const Color(0xFFF97316),
-        title: _t('cache_title'),
-        subtitle: _t('cache_sub'),
-        onTap: () => showDialog<void>(
-          context: context,
-          builder: (ctx) => AlertDialog(
-            title: Text(_t('cache_dialog')),
-            content: Column(mainAxisSize: MainAxisSize.min, children: [
-              ListTile(
-                leading: const Icon(Icons.delete_sweep_rounded, color: kCyan),
-                title: Text(_t('clear_img_cache')),
-                subtitle: Text(_t('clear_img_sub')),
-                onTap: () {
-                  PaintingBinding.instance.imageCache.clear();
-                  PaintingBinding.instance.imageCache.clearLiveImages();
-                  Navigator.pop(ctx);
-                  _snack(context, _t('clear_img_done'));
-                },
-              ),
-              ListTile(
-                leading: const Icon(Icons.restore_rounded, color: kGold),
-                title: Text(_t('reset_appearance')),
-                onTap: () async {
-                  await s.resetAppearanceDefaults();
-                  if (ctx.mounted) Navigator.pop(ctx);
-                  if (context.mounted) _snack(context, _t('appearance_reset_done'));
-                },
-              ),
-            ]),
-            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
-          ),
-        ),
-      ),
-      _bentoTile(
-        context: context,
-        icon: Icons.system_update_alt_rounded,
-        iconColor: kGold,
-        title: _t('update_support_title'),
-        subtitle: s.availableUpdate != null ? '${_t('new_badge')}: ${s.availableUpdate!.tag}' : 'Zıdlas IPTV v$kAppVersion',
-        badge: s.availableUpdate != null ? _t('new_badge') : null,
-        badgeActive: s.availableUpdate != null,
-        onTap: () => _showUpdateAndSupportDialog(context),
-      ),
-    ];
-
-    return Scaffold(
-      backgroundColor: Colors.transparent,
-      body: LayoutBuilder(builder: (_, c) {
-        final cols = c.maxWidth >= 920 ? 3 : (c.maxWidth >= 560 ? 2 : 1);
-        return CustomScrollView(
-          slivers: [
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
-                child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                  Row(children: [
-                    Text(_t('settings'), style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800)),
-                    const Spacer(),
-                    FilledButton.icon(
-                      onPressed: () => _editSource(context),
-                      icon: const Icon(Icons.add, size: 17),
-                      label: Text(_t('add_source')),
-                    ),
-                  ]),
-                  if (s.sources.length > 1) ...[
-                    const SizedBox(height: 10),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(children: [
-                        Text('${_t('active_source_prefix')}: ', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: kTextMuted)),
-                        const SizedBox(width: 6),
-                        for (final src in s.sources)
-                          Padding(
-                            padding: const EdgeInsets.only(right: 8),
-                            child: ChoiceChip(
-                              avatar: Icon(
-                                src.type == 'stalker' ? Icons.tv_rounded : Icons.playlist_play_rounded,
-                                size: 15,
-                                color: s.active?.id == src.id ? kCyan : kTextMuted,
-                              ),
-                              label: Text(src.name),
-                              selected: s.active?.id == src.id,
-                              onSelected: (_) {
-                                s.select(src);
-                                _snack(context, '${_t('source_activated')}: ${src.name}');
-                              },
-                            ),
-                          ),
-                      ]),
-                    ),
-                  ],
-                ]),
+        if (kids) {
+          return ListView(padding: const EdgeInsets.all(16), children: [
+            Card(
+              child: ListTile(
+                leading: const Icon(Icons.child_care, color: kCyan),
+                title: Text('${_t('profile')}: ${s.profile.name}'),
+                subtitle: Text(_t('kids_tap_switch')),
+                trailing: const Icon(Icons.lock_outline),
+                onTap: () => _switch(context),
               ),
             ),
-            SliverPadding(
-              padding: const EdgeInsets.fromLTRB(20, 4, 20, 28),
-              sliver: SliverGrid(
-                delegate: SliverChildListDelegate(tiles),
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  crossAxisSpacing: 10,
-                  mainAxisSpacing: 10,
-                  mainAxisExtent: 76,
+          ]);
+        }
+
+        final themeName = kAppThemes.where((t) => t.id == s.themeId).firstOrNull?.name ?? 'Glass';
+        final langName = AppL10n.supported.where((l) => l.$1 == s.appLang).firstOrNull?.$2 ?? 'English';
+        final engineLabel = switch (s.playerEngine) { 'mpv' => 'libmpv', 'vlc' => 'VLC', _ => 'ExoPlayer' };
+        final hwLabel = switch (s.hwdecMode) { 'auto' => 'HW', 'no' => 'SW', _ => _t('auto') };
+
+        final allEntries = <(String group, String search, Widget Function() buildTile)>[
+          (
+            'Görünüm',
+            'appearance theme color card sidebar layout',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.palette_outlined,
+              iconColor: kCyan,
+              title: _t('appearance_title'),
+              subtitle: '$themeName · ${s.cardSize == 'small' ? _t('card_small') : (s.cardSize == 'large' ? _t('card_large') : _t('card_normal'))}',
+              onTap: () => _showThemeDialog(context),
+            ),
+          ),
+          (
+            'Görünüm',
+            'launcher menu control center sidebar',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.view_sidebar_outlined,
+              iconColor: kCyan,
+              title: _t('launcher_mode_title'),
+              subtitle: _t('launcher_card_sub'),
+              badge: s.launcherModeEnabled ? _t('on') : _t('off'),
+              badgeActive: s.launcherModeEnabled,
+              onTap: () => showControlCenterDrawer(context, s),
+            ),
+          ),
+          (
+            'Görünüm',
+            'update version about github support',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.system_update_alt_rounded,
+              iconColor: kGold,
+              title: _t('update_support_title'),
+              subtitle: s.availableUpdate != null ? '${_t('new_badge')}: ${s.availableUpdate!.tag}' : 'v$kAppVersion',
+              badge: s.availableUpdate != null ? _t('new_badge') : null,
+              badgeActive: s.availableUpdate != null,
+              onTap: () => _showUpdateAndSupportDialog(context),
+            ),
+          ),
+          (
+            'Oynatma',
+            'player codec exoplayer mpv vlc hw sw',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.play_circle_outline_rounded,
+              iconColor: kGold,
+              title: _t('player_title'),
+              subtitle: Platform.isAndroid ? '$engineLabel · $hwLabel' : hwLabel,
+              onTap: () => _showPlayerDialog(context),
+            ),
+          ),
+          (
+            'Oynatma',
+            'variant group quality 4k fhd hd',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.layers_outlined,
+              iconColor: kCyan,
+              title: _t('variant_title'),
+              subtitle: _t('variant_sub'),
+              badge: s.groupVariants ? _t('on') : _t('off'),
+              badgeActive: s.groupVariants,
+              onTap: () => s.setGroupVariants(!s.groupVariants),
+            ),
+          ),
+          (
+            'Oynatma',
+            'epg tv guide schedule xmltv',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.calendar_view_day_rounded,
+              iconColor: kCyan,
+              title: _t('epg_title'),
+              subtitle: s.epgStatus.isNotEmpty
+                  ? s.epgStatus
+                  : (s.autoEpg ? '${_t('auto')} (${s.epgRegion.toUpperCase()})' : _t('off')),
+              badge: s.autoEpg ? _t('auto') : _t('off'),
+              badgeActive: s.autoEpg,
+              onTap: () => _showEpgDialog(context),
+            ),
+          ),
+          (
+            'Oynatma',
+            'reset clear cache defaults',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.restore_rounded,
+              iconColor: const Color(0xFFEF4444),
+              title: _t('reset_appearance'),
+              subtitle: _t('cache_sub'),
+              danger: true,
+              onTap: () async {
+                await s.resetAppearanceDefaults();
+                if (context.mounted) _snack(context, _t('appearance_reset_done'));
+              },
+            ),
+          ),
+          (
+            'İçerik',
+            'playlist source m3u xtream stalker',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.playlist_play_rounded,
+              iconColor: kCyan,
+              title: _t('sources_title'),
+              subtitle: s.active != null ? s.active!.name : _t('sources_empty_sub'),
+              badge: '${s.sources.length}',
+              badgeActive: s.sources.isNotEmpty,
+              onTap: () => _showSourcesDialog(context),
+            ),
+          ),
+          (
+            'İçerik',
+            'qr phone send pin wifi',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.qr_code_scanner_rounded,
+              iconColor: kGold,
+              title: _t('qr_add_title'),
+              subtitle: _t('qr_add_sub'),
+              onTap: () => _showQrPairDialog(context),
+            ),
+          ),
+          (
+            'İçerik',
+            'merge vod movies series playlists',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.merge_type_rounded,
+              iconColor: kCyan,
+              title: _t('merge_vod_title'),
+              subtitle: _t('merge_vod_sub'),
+              badge: s.mergeVodSources ? _t('on') : _t('off'),
+              badgeActive: s.mergeVodSources,
+              onTap: () => s.setMergeVodSources(!s.mergeVodSources),
+            ),
+          ),
+          (
+            'İçerik',
+            'backup webdav import export',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.backup_outlined,
+              iconColor: kOk,
+              title: _t('backup_title'),
+              subtitle: _t('backup_sub'),
+              onTap: () => _showBackupAndImportDialog(context),
+            ),
+          ),
+          (
+            'Hesap',
+            'profile user switch kids pin',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.person_outline_rounded,
+              iconColor: kCyan,
+              title: '${_t('profile')}: ${s.profile.name}',
+              subtitle: _t('profile_sub'),
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(_t('profiles')),
+                  content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    ListTile(
+                      leading: const Icon(Icons.swap_horiz, color: kCyan),
+                      title: Text(_t('switch_profile')),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _switch(context);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.person_add_alt, color: kGold),
+                      title: Text(_t('add_profile')),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _addProfile(context);
+                      },
+                    ),
+                  ]),
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
                 ),
               ),
             ),
-          ],
+          ),
+          (
+            'Hesap',
+            'mac cloud sync pair key',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.router_rounded,
+              iconColor: kGold,
+              title: _t('mac_title'),
+              subtitle: s.deviceMac,
+              onTap: () => _showMacDialog(context),
+            ),
+          ),
+          (
+            'Hesap',
+            'api key tmdb subdl subtitle metadata',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.star_outline_rounded,
+              iconColor: kCyan,
+              title: _t('sub_tmdb_title'),
+              subtitle: 'TMDB: ${s.tmdbApiKey.isEmpty ? _t('none') : _t('configured')} · SubDL: ${s.subdlApiKey.isEmpty ? _t('none') : _t('configured')}',
+              onTap: () => showDialog<void>(
+                context: context,
+                builder: (ctx) => AlertDialog(
+                  title: Text(_t('sub_tmdb_title')),
+                  content: Column(mainAxisSize: MainAxisSize.min, children: [
+                    ListTile(
+                      leading: const Icon(Icons.subtitles_outlined, color: kCyan),
+                      title: Text(_t('subdl_key')),
+                      subtitle: Text(s.subdlApiKey.isEmpty ? _t('not_set') : _t('saved')),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _editSubdl(context);
+                      },
+                    ),
+                    ListTile(
+                      leading: const Icon(Icons.movie_filter_outlined, color: kGold),
+                      title: Text(_t('tmdb_key')),
+                      subtitle: Text(s.tmdbApiKey.isEmpty ? _t('not_set') : _t('saved')),
+                      onTap: () {
+                        Navigator.pop(ctx);
+                        _editTmdb(context);
+                      },
+                    ),
+                  ]),
+                  actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(_t('close')))],
+                ),
+              ),
+            ),
+          ),
+          (
+            'Sistem',
+            'language locale region',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.translate_rounded,
+              iconColor: kCyan,
+              title: _t('app_lang'),
+              subtitle: langName,
+              onTap: () => _showLangDialog(context),
+            ),
+          ),
+          (
+            'Sistem',
+            'cache memory clear image',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.cleaning_services_rounded,
+              iconColor: kCyan,
+              title: _t('cache_title'),
+              subtitle: _t('clear_img_sub'),
+              onTap: () {
+                PaintingBinding.instance.imageCache.clear();
+                PaintingBinding.instance.imageCache.clearLiveImages();
+                _snack(context, _t('clear_img_done'));
+              },
+            ),
+          ),
+          (
+            'Sistem',
+            'diagnostics report status error ram',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.monitor_heart_outlined,
+              iconColor: kCyan,
+              title: 'Tanılama',
+              subtitle: 'Durum ve sorun giderme',
+              onTap: () => _showDiagnosticsDialog(context),
+            ),
+          ),
+        ];
+
+        const groups = ['Görünüm', 'Oynatma', 'İçerik', 'Hesap', 'Sistem'];
+
+        return Scaffold(
+          backgroundColor: Colors.transparent,
+          body: _SettingsBodyHost(
+            hintText: '${_t('search')}...',
+            builder: (q, searchBar) {
+              final filtered = q.isEmpty
+                  ? allEntries
+                  : allEntries.where((e) => e.$1.toLowerCase().contains(q) || e.$2.toLowerCase().contains(q)).toList();
+
+              return LayoutBuilder(builder: (_, c) {
+                final useFiveCols = c.maxWidth >= 660;
+                return SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                    Row(children: [
+                      Text(_t('settings'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      const Spacer(),
+                      FilledButton.icon(
+                        style: FilledButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                          minimumSize: const Size(0, 32),
+                          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                        ),
+                        onPressed: () => _editSource(context),
+                        icon: const Icon(Icons.add, size: 15),
+                        label: Text(_t('add_source')),
+                      ),
+                    ]),
+                    const SizedBox(height: 6),
+                    searchBar,
+                    const SizedBox(height: 10),
+                    if (useFiveCols && q.isEmpty)
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          for (var gi = 0; gi < groups.length; gi++) ...[
+                            if (gi > 0) const SizedBox(width: 6),
+                            Expanded(
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Padding(
+                                  padding: const EdgeInsets.only(left: 2, bottom: 5),
+                                  child: Text(groups[gi], style: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: Colors.white)),
+                                ),
+                                for (final e in allEntries.where((x) => x.$1 == groups[gi])) ...[
+                                  SizedBox(height: 54, child: e.$3()),
+                                  const SizedBox(height: 6),
+                                ],
+                              ]),
+                            ),
+                          ],
+                        ],
+                      )
+                    else
+                      GridView.builder(
+                        shrinkWrap: true,
+                        physics: const NeverScrollableScrollPhysics(),
+                        itemCount: filtered.length,
+                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                          crossAxisCount: c.maxWidth >= 660 ? 5 : (c.maxWidth >= 480 ? 3 : 2),
+                          crossAxisSpacing: 6,
+                          mainAxisSpacing: 6,
+                          mainAxisExtent: 54,
+                        ),
+                        itemBuilder: (_, i) => filtered[i].$3(),
+                      ),
+                  ]),
+                );
+              });
+            },
+          ),
         );
-      }),
-    );
       },
     );
   }

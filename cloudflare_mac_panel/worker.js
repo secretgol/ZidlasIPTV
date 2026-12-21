@@ -183,9 +183,15 @@ const ADMIN_HTML = `<!doctype html>
     </div>
 
     <div class="card">
-      <div class="row" style="justify-content:space-between">
+      <div class="row" style="justify-content:space-between;flex-wrap:wrap;gap:8px">
         <strong style="font-size:16px">Kayıtlı Cihazlar (<span id="devCount">0</span>)</strong>
-        <input id="searchMac" placeholder="MAC veya isim ara…" oninput="renderList()" style="width:240px">
+        <div class="row" style="gap:8px;flex-wrap:wrap">
+          <label class="row muted" style="gap:5px;font-size:12.5px;cursor:pointer">
+            <input type="checkbox" id="hideEmpty" checked onchange="renderList()"> Boşları gizle (0 liste)
+          </label>
+          <button class="danger" onclick="pruneEmpty()" style="padding:7px 12px;font-size:12.5px">Boşları Temizle</button>
+          <input id="searchMac" placeholder="MAC veya isim ara…" oninput="renderList()" style="width:220px">
+        </div>
       </div>
       <div style="overflow-x:auto">
         <table>
@@ -329,7 +335,11 @@ async function loadDevices(){
 
 function renderList(){
   const q = (document.getElementById('searchMac').value || '').toLowerCase();
-  const list = devices.filter(d => !q || d.mac.toLowerCase().includes(q) || (d.label||'').toLowerCase().includes(q));
+  const hideEmpty = !!(document.getElementById('hideEmpty') && document.getElementById('hideEmpty').checked);
+  const list = devices.filter(d => {
+    if (hideEmpty && (d.sources || []).length === 0) return false;
+    return !q || d.mac.toLowerCase().includes(q) || (d.label||'').toLowerCase().includes(q);
+  });
   document.getElementById('devCount').textContent = list.length;
   document.getElementById('devRows').innerHTML = list.map(d => {
     const seen = d.last_seen ? new Date(d.last_seen * 1000).toLocaleString('tr-TR') : 'Henüz bağlanmadı';
@@ -362,6 +372,14 @@ function editDev(mac){
 async function delDev(mac){
   if(!confirm(mac + ' cihazı silinsin mi?')) return;
   await api('/api/admin/device/' + encodeURIComponent(mac), {method:'DELETE'});
+  await loadDevices();
+}
+
+async function pruneEmpty(){
+  const emptyCount = devices.filter(d => (d.sources || []).length === 0).length;
+  if(!emptyCount){ alert('Silinecek boş (0 liste) cihaz yok.'); return; }
+  if(!confirm(emptyCount + ' adet boş (0 liste) cihaz kaydı silinsin mi?')) return;
+  await api('/api/admin/devices/empty', {method:'DELETE'});
   await loadDevices();
 }
 
@@ -505,6 +523,10 @@ export default {
         prev.last_seen = Math.floor(Date.now() / 1000);
         await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(prev));
         return jsonResp({ ok: true, mac, device_key: prev.device_key }, 200, cors);
+      }
+      // Yalnızca admin tarafından önceden tanımlanmış cihazlara veya ALLOW_OPEN_REGISTER="true" ise yeni kayda izin ver.
+      if (String(env.ALLOW_OPEN_REGISTER || "").toLowerCase() !== "true") {
+        return jsonResp({ error: "Bu MAC henüz admin paneline eklenmemiş." }, 403, cors);
       }
       const rnd = new Uint32Array(1);
       crypto.getRandomValues(rnd);
@@ -688,7 +710,7 @@ export default {
         if (list.list_complete || !list.cursor) break;
         cursor = list.cursor;
       }
-      devices.sort((a, b) => (b.updated_at || 0) - (a.updated_at || 0));
+      devices.sort((a, b) => (b.updated_at || b.last_seen || 0) - (a.updated_at || a.last_seen || 0));
       return jsonResp({ devices });
     }
 
@@ -720,6 +742,24 @@ export default {
       };
       await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(dev));
       return jsonResp({ ok: true, mac, device_key: dKey });
+    }
+
+    if (request.method === "DELETE" && path === "/api/admin/devices/empty") {
+      if (!(await checkAuth(request, env))) return jsonResp({ error: "Yetkisiz erişim" }, 401);
+      const list = await env.MAC_KV.list({ prefix: "dev:" });
+      let deleted = 0;
+      for (const k of list.keys) {
+        const raw = await env.MAC_KV.get(k.name);
+        if (!raw) continue;
+        try {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed.sources) || parsed.sources.length === 0) {
+            await env.MAC_KV.delete(k.name);
+            deleted++;
+          }
+        } catch (_) {}
+      }
+      return jsonResp({ ok: true, deleted });
     }
 
     if (request.method === "DELETE" && path.startsWith("/api/admin/device/")) {

@@ -19,6 +19,7 @@ import 'store.dart';
 import 'theme.dart';
 import 'util.dart';
 import 'views.dart';
+import 'xtream.dart';
 
 /// Zıdlas IPTV tam ekran oynatıcı:
 /// - Sade üst başlık barı + tam donanımlı alt kontrol barı (Oynat/Durdur, ±10sn, sahne kaydırma çubuğu,
@@ -42,6 +43,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   int _startGen = 0;
   final FocusNode _focus = FocusNode();
   final FocusNode _playBtnFocus = FocusNode();
+  final FocusNode _skipIntroFocus = FocusNode();
+  final FocusNode _nextEpFocus = FocusNode();
 
   // ExoPlayer (video_player) yalnızca Canlı TV'de hızlı zap için kullanılır;
   // Film ve Dizilerde (!_cur.isLive) çoklu ses dili, altyazı, hız ve senkron için doğrudan libmpv çalışır.
@@ -119,6 +122,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       if (_exo != null) return;
       if (mounted) setState(() {});
     });
+    _compSub = p.stream.completed.listen((done) {
+      if (_exo != null || !done || _cur.isLive || !mounted) return;
+      _onMediaCompleted();
+    });
     return p;
   }
 
@@ -132,6 +139,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   StreamSubscription<Duration>? _durSub;
   StreamSubscription<Tracks>? _tracksSub;
   StreamSubscription<Track>? _trackSub;
+  StreamSubscription<bool>? _compSub;
 
   Timer? _saveTimer;
   Timer? _sleepTimer;
@@ -150,8 +158,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
   double? _dragPosSec;
   bool _introSkipped = false;
   bool _nextDismissed = false;
+  bool _nextManualPrompt = false;
+  bool _seriesHydrated = false;
   int _nextCountdown = 0;
   String _restoredTracksKey = '';
+
+  bool get _canSkipIntro => !_cur.isLive && !_introSkipped && _pos.inSeconds >= 12 && _pos.inSeconds <= 180 && _nextCountdown == 0 && !_nextManualPrompt;
 
   Player? _pipPlayer;
   VideoController? _pipCtrl;
@@ -228,16 +240,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _start();
   }
 
+  void _handleGlobalSleep() {
+    if (mounted) Navigator.pop(context);
+  }
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    widget.state.onSleepTimerExpired = _handleGlobalSleep;
     _cur = widget.item;
     _zapIdx = widget.item.zapIndex;
     _volume = widget.state.playerVolume.clamp(0.0, 100.0);
     _muted = _volume <= 0.1;
     _bumpHud();
     _start();
+    unawaited(_hydrateSeriesPlaylist());
   }
 
   @override
@@ -267,7 +285,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _hudTimer = Timer(const Duration(seconds: 5), () {
       if (mounted && !_showChannelDrawer && _error == null && _dragPosSec == null) {
         setState(() => _hudVisible = false);
-        _focus.requestFocus();
+        if (!_skipIntroFocus.hasFocus && !_nextEpFocus.hasFocus) {
+          _focus.requestFocus();
+        }
       }
     });
   }
@@ -357,7 +377,73 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _dur = v.duration;
     _playing = v.isPlaying;
     _checkAutoNext();
+    if (!_cur.isLive && v.duration.inSeconds > 10 && !v.isPlaying && v.position >= v.duration - const Duration(milliseconds: 800)) {
+      _onMediaCompleted();
+    }
     setState(() {});
+  }
+
+  Future<void> _hydrateSeriesPlaylist() async {
+    if (_cur.isLive || _cur.kind != 'series' || _cur.playlist.isNotEmpty || _seriesHydrated) return;
+    _seriesHydrated = true;
+    final parts = _cur.key.split('|');
+    if (parts.length < 5) return;
+    final srcId = parts[0];
+    final extId = parts[2];
+    final curSn = int.tryParse(parts[3]);
+    final curEp = int.tryParse(parts[4]);
+    final src = widget.state.sources.where((x) => x.id == srcId).firstOrNull ?? widget.state.active;
+    if (src == null || extId.isEmpty) return;
+    try {
+      final seriesName = _cur.title.replaceFirst(RegExp(r'\s+S\d+E\d+.*$', caseSensitive: false), '').trim();
+      final data = await fetchEpisodes(
+        src,
+        MediaItem(sourceId: srcId, kind: 'series', extId: extId, name: seriesName),
+      );
+      if (!mounted || data.isEmpty) return;
+      final ua = src.effectiveUa;
+      final seasons = data.keys.toList()..sort();
+      final flat = <PlayItem>[];
+      var targetIdx = -1;
+      for (final sn in seasons) {
+        final list = data[sn] ?? const [];
+        for (final e in list) {
+          final k = '$srcId|series|$extId|$sn|${e.number}';
+          if ((curSn != null && curEp != null && sn == curSn && e.number == curEp) ||
+              (targetIdx < 0 && e.url == _cur.url)) {
+            targetIdx = flat.length;
+          }
+          flat.add(PlayItem(
+            title: '${seriesName.isNotEmpty ? seriesName : _cur.title}  S${sn.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
+            url: e.url,
+            key: k,
+            kind: 'series',
+            poster: e.thumb.isNotEmpty ? e.thumb : _cur.poster,
+            subtitle: e.title,
+            userAgent: ua,
+          ));
+        }
+      }
+      if (flat.isNotEmpty && targetIdx >= 0 && mounted) {
+        setState(() {
+          _cur = PlayItem(
+            title: _cur.title,
+            url: _cur.url,
+            isLive: _cur.isLive,
+            key: _cur.key,
+            kind: _cur.kind,
+            poster: _cur.poster,
+            subtitle: _cur.subtitle,
+            userAgent: _cur.userAgent,
+            variants: _cur.variants,
+            zapList: _cur.zapList,
+            zapIndex: _cur.zapIndex,
+            playlist: flat,
+            playlistIndex: targetIdx,
+          );
+        });
+      }
+    } catch (_) {}
   }
 
   PlayItem? get _nextEpisodeItem {
@@ -367,28 +453,58 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     return _cur.playlist[nxt];
   }
 
+  void _startNextEpisodeCountdown({int seconds = 10}) {
+    if (_nextEpTimer != null || _nextEpisodeItem == null) return;
+    setState(() {
+      _nextManualPrompt = false;
+      _nextCountdown = seconds;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _nextEpisodeItem != null) _nextEpFocus.requestFocus();
+    });
+    _nextEpTimer = Timer.periodic(const Duration(seconds: 1), (t) {
+      if (!mounted || _nextDismissed) {
+        t.cancel();
+        _nextEpTimer = null;
+        return;
+      }
+      if (_nextCountdown <= 1) {
+        t.cancel();
+        _nextEpTimer = null;
+        _playNextEpisode();
+      } else {
+        setState(() => _nextCountdown--);
+      }
+    });
+  }
+
+  void _onMediaCompleted() {
+    _save();
+    if (_cur.kind == 'series') {
+      unawaited(widget.state.markWatched(_cur.key));
+    }
+    if (_nextEpisodeItem == null || _nextDismissed) return;
+    if (widget.state.autoNextEpisode) {
+      _startNextEpisodeCountdown(seconds: 8);
+    } else if (!_nextManualPrompt) {
+      setState(() => _nextManualPrompt = true);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _nextEpFocus.requestFocus();
+      });
+    }
+  }
+
   void _checkAutoNext() {
-    if (!widget.state.autoNextEpisode || _cur.isLive || _nextDismissed) return;
-    final nxt = _nextEpisodeItem;
-    if (nxt == null) return;
+    if (_cur.isLive || _nextDismissed) return;
     if (_dur.inSeconds < 90) return;
     final rem = (_dur - _pos).inSeconds;
-    if (rem <= 35 && rem >= 0 && _nextEpTimer == null) {
-      setState(() => _nextCountdown = 10);
-      _nextEpTimer = Timer.periodic(const Duration(seconds: 1), (t) {
-        if (!mounted || _nextDismissed) {
-          t.cancel();
-          _nextEpTimer = null;
-          return;
-        }
-        if (_nextCountdown <= 1) {
-          t.cancel();
-          _nextEpTimer = null;
-          _playNextEpisode();
-        } else {
-          setState(() => _nextCountdown--);
-        }
-      });
+    if (rem <= 35 && rem >= 0) {
+      if (_cur.kind == 'series') {
+        unawaited(widget.state.markWatched(_cur.key));
+      }
+      if (widget.state.autoNextEpisode && _nextEpisodeItem != null && _nextEpTimer == null) {
+        _startNextEpisodeCountdown(seconds: 10);
+      }
     }
   }
 
@@ -398,6 +514,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _nextEpTimer?.cancel();
     _nextEpTimer = null;
     _save();
+    if (_cur.kind == 'series') {
+      unawaited(widget.state.markWatched(_cur.key));
+    }
     setState(() {
       _cur = PlayItem(
         title: nxt.title,
@@ -412,12 +531,14 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
       );
       _introSkipped = false;
       _nextDismissed = false;
+      _nextManualPrompt = false;
       _nextCountdown = 0;
       _restoredTracksKey = '';
       _pos = Duration.zero;
       _dur = Duration.zero;
     });
     _start();
+    _focus.requestFocus();
   }
 
   void _restoreSavedTracks(Player p, Tracks tracks) {
@@ -883,7 +1004,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (query.isEmpty) return;
     try {
       final headers = <String, String>{
-        'User-Agent': 'ZidlasIPTV v1.6.6',
+        'User-Agent': 'ZidlasIPTV v1.6.7',
         'Accept': 'application/json',
         if (widget.state.openSubtitlesApiKey.isNotEmpty) 'Api-Key': widget.state.openSubtitlesApiKey,
       };
@@ -968,6 +1089,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   @override
   void dispose() {
+    if (widget.state.onSleepTimerExpired == _handleGlobalSleep) {
+      widget.state.onSleepTimerExpired = null;
+    }
     WidgetsBinding.instance.removeObserver(this);
     _errSub?.cancel();
     _playSub?.cancel();
@@ -975,6 +1099,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _durSub?.cancel();
     _tracksSub?.cancel();
     _trackSub?.cancel();
+    _compSub?.cancel();
     _saveTimer?.cancel();
     _sleepTimer?.cancel();
     _hudTimer?.cancel();
@@ -983,6 +1108,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _reconnectTimer?.cancel();
     _focus.dispose();
     _playBtnFocus.dispose();
+    _skipIntroFocus.dispose();
+    _nextEpFocus.dispose();
     _save();
     _nextEpTimer?.cancel();
     _pipPlayer?.dispose();
@@ -1164,6 +1291,54 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     );
   }
 
+  Widget _volumeControlRow(void Function(void Function()) setSheet) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+      child: Row(children: [
+        Icon(
+          _muted || _volume <= 0.1
+              ? Icons.volume_off_rounded
+              : (_volume < 50 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
+          size: 20,
+          color: _muted ? kLive : kCyan,
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            _muted ? AppL10n.tr('mute_btn') : AppL10n.tr('vol_osd', {'v': '${_volume.round()}'}),
+            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+          ),
+        ),
+        _tvChoiceBtn(
+          label: '-10%',
+          selected: false,
+          onTap: () {
+            _adjustVolume(-10);
+            setSheet(() {});
+          },
+        ),
+        const SizedBox(width: 6),
+        _tvChoiceBtn(
+          label: AppL10n.tr(_muted ? 'unmute_btn' : 'mute_btn'),
+          selected: _muted,
+          onTap: () {
+            _toggleMute();
+            setSheet(() {});
+          },
+        ),
+        const SizedBox(width: 6),
+        _tvChoiceBtn(
+          label: '+10%',
+          selected: false,
+          onTap: () {
+            _adjustVolume(10);
+            setSheet(() {});
+          },
+        ),
+      ]),
+    );
+  }
+
   void _showAudioSheet() {
     _bumpHud();
     showDialog<void>(
@@ -1183,7 +1358,9 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         const SizedBox(width: 8),
                         Expanded(child: Text(AppL10n.tr('audio_settings_title'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800))),
                       ]),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 8),
+                      _volumeControlRow(setSheet),
+                      const Divider(height: 16),
                       Text(
                         AppL10n.tr('exo_audio_hint'),
                         style: const TextStyle(color: kTextSoft, fontSize: 13),
@@ -1226,6 +1403,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               TextButton(onPressed: () => Navigator.pop(ctx), child: Text(AppL10n.tr('close'))),
                             ]),
                           ),
+                          const Divider(height: 12),
+                          _volumeControlRow(setSheet),
                           const Divider(height: 12),
                           for (var i = 0; i < tracks.length; i++)
                             _tvSheetTile(
@@ -1573,6 +1752,36 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     _showSpeedSheet();
                   },
                 ),
+              _tvSheetTile(
+                icon: Icons.aspect_ratio_rounded,
+                title: AppL10n.tr('aspect_btn'),
+                subtitle: _fit == BoxFit.contain ? 'Fit' : (_fit == BoxFit.cover ? 'Cover' : 'Fill'),
+                onTap: () {
+                  Navigator.pop(ctx);
+                  _toggleFit();
+                },
+              ),
+              if (_cur.isLive) ...[
+                _tvSheetTile(
+                  icon: widget.state.media.isRecordingChannel(_cur.title) ? Icons.stop_circle : Icons.fiber_manual_record,
+                  iconColor: widget.state.media.isRecordingChannel(_cur.title) ? kLive : kCyan,
+                  title: AppL10n.tr(widget.state.media.isRecordingChannel(_cur.title) ? 'rec_stop_btn' : 'rec_live_btn'),
+                  onTap: () {
+                    Navigator.pop(ctx);
+                    _toggleRecord();
+                  },
+                ),
+                _tvSheetTile(
+                  icon: Icons.sports_soccer_rounded,
+                  selected: widget.state.showSportsOverlay,
+                  title: AppL10n.tr('scores_btn'),
+                  onTap: () {
+                    widget.state.setShowSportsOverlay(!widget.state.showSportsOverlay);
+                    Navigator.pop(ctx);
+                    setState(() {});
+                  },
+                ),
+              ],
               if (_cur.isLive && _cur.zapList.length > 1)
                 _tvSheetTile(
                   icon: Icons.picture_in_picture_alt_rounded,
@@ -1741,6 +1950,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     }
 
     if (!onCanvas) {
+      if (!_cur.isLive && _canSkipIntro) {
+        if (!_skipIntroFocus.hasFocus && k == LogicalKeyboardKey.arrowUp) {
+          _skipIntroFocus.requestFocus();
+          _bumpHud();
+          return KeyEventResult.handled;
+        }
+        if (_skipIntroFocus.hasFocus && k == LogicalKeyboardKey.arrowDown) {
+          _playBtnFocus.requestFocus();
+          _bumpHud();
+          return KeyEventResult.handled;
+        }
+      }
       _bumpHud();
       return KeyEventResult.ignored;
     }
@@ -1769,6 +1990,11 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     } else if (k == LogicalKeyboardKey.arrowUp || k == LogicalKeyboardKey.channelUp || k == LogicalKeyboardKey.pageUp) {
       if (_cur.isLive) {
         _zap(-1);
+      } else if (!_hudVisible && _canSkipIntro) {
+        _bumpHud();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && _canSkipIntro) _skipIntroFocus.requestFocus();
+        });
       } else {
         _bumpHud(focusControls: true);
       }
@@ -2168,7 +2394,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                   ),
                 ]),
               const SizedBox(height: 6),
-              // Tüm oynatma, ses, dil, altyazı, hız ve ayar kontrolleri alt barda (kesintisiz Sol/Sağ kumanda geçişi!)
+              // Sadeleştirilmiş alt kontrol barı (TV kumanda dostu, ferah düzen)
               FocusTraversalGroup(
                 policy: ReadingOrderTraversalPolicy(),
                 child: SingleChildScrollView(
@@ -2182,28 +2408,22 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         tooltip: AppL10n.tr('quick_chan_btn'),
                         onPressed: () => setState(() => _showChannelDrawer = !_showChannelDrawer),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       _tvBarIcon(
                         icon: Icons.skip_previous_rounded,
                         tooltip: AppL10n.tr('prev_chan'),
                         onPressed: () => _zap(-1),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                     ],
                     if (!_cur.isLive) ...[
                       _tvBarIcon(
-                        icon: Icons.fast_rewind_rounded,
-                        tooltip: AppL10n.tr('seek_back_1m'),
-                        onPressed: () => _seekBy(-60),
+                        icon: Icons.replay_10_rounded,
+                        tooltip: AppL10n.tr('seek_back_10s'),
+                        onPressed: () => _seekBy(-10),
                       ),
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                     ],
-                    _tvBarIcon(
-                      icon: Icons.replay_10_rounded,
-                      tooltip: AppL10n.tr('seek_back_10s'),
-                      onPressed: () => _seekBy(-10),
-                    ),
-                    const SizedBox(width: 8),
                     _tvBarIcon(
                       focusNode: _playBtnFocus,
                       primary: true,
@@ -2219,96 +2439,39 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         tooltip: AppL10n.tr('seek_fwd_10s'),
                         onPressed: () => _seekBy(10),
                       ),
-                      const SizedBox(width: 6),
-                      _tvBarIcon(
-                        icon: Icons.fast_forward_rounded,
-                        tooltip: AppL10n.tr('seek_fwd_1m'),
-                        onPressed: () => _seekBy(60),
-                      ),
+                      if (_nextEpisodeItem != null) ...[
+                        const SizedBox(width: 8),
+                        _tvBarPill(
+                          icon: Icons.skip_next_rounded,
+                          iconColor: kCyan,
+                          label: AppL10n.tr('next_episode'),
+                          onPressed: _playNextEpisode,
+                        ),
+                      ],
                     ],
                     if (canZap) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       _tvBarIcon(
                         icon: Icons.skip_next_rounded,
                         tooltip: AppL10n.tr('next_chan'),
                         onPressed: () => _zap(1),
                       ),
                     ],
-                    const SizedBox(width: 12),
-                    // Ses Açma / Kısma / Sessiz — Slider ExcludeFocus olduğu için kumanda takılmaz!
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(24),
-                        border: Border.all(color: Colors.white12),
-                      ),
-                      child: Row(mainAxisSize: MainAxisSize.min, children: [
-                        _tvBarIcon(
-                          icon: _muted || _volume <= 0.1
-                              ? Icons.volume_off_rounded
-                              : (_volume < 50 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
-                          iconColor: _muted ? kLive : kCyan,
-                          iconSize: 19,
-                          tooltip: AppL10n.tr(_muted ? 'unmute_btn' : 'mute_btn'),
-                          onPressed: _toggleMute,
-                        ),
-                        const SizedBox(width: 4),
-                        _tvBarIcon(
-                          icon: Icons.remove_rounded,
-                          iconSize: 18,
-                          tooltip: AppL10n.tr('vol_down_btn'),
-                          onPressed: () => _adjustVolume(-10),
-                        ),
-                        ExcludeFocus(
-                          excluding: true,
-                          child: SizedBox(
-                            width: 72,
-                            child: SliderTheme(
-                              data: SliderTheme.of(context).copyWith(
-                                trackHeight: 3,
-                                thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 5.5),
-                                overlayShape: const RoundSliderOverlayShape(overlayRadius: 10),
-                                activeTrackColor: _muted ? kLive : kCyan,
-                                inactiveTrackColor: Colors.white24,
-                                thumbColor: _muted ? kLive : kCyan,
-                              ),
-                              child: Slider(
-                                value: _muted ? 0.0 : _volume,
-                                min: 0,
-                                max: 100,
-                                onChanged: (v) {
-                                  _setVolume(v, showOsd: false);
-                                  _bumpHud();
-                                },
-                              ),
-                            ),
-                          ),
-                        ),
-                        _tvBarIcon(
-                          icon: Icons.add_rounded,
-                          iconSize: 18,
-                          tooltip: AppL10n.tr('vol_up_btn'),
-                          onPressed: () => _adjustVolume(10),
-                        ),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 6),
-                          child: Text(
-                            '${(_muted ? 0 : _volume).round()}%',
-                            style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w800, color: kTextSoft),
-                          ),
-                        ),
-                      ]),
-                    ),
-                    const SizedBox(width: 8),
-                    // Ses / Dil Seçici
+                    const SizedBox(width: 14),
+                    // Tek kompakt Ses + Dil seçici hapı
                     _tvBarPill(
-                      icon: Icons.audiotrack_rounded,
-                      iconColor: realAudioCount > 1 ? kGold : kCyan,
-                      label: realAudioCount > 1 ? '${AppL10n.tr('audio_lang')} ($realAudioCount)' : AppL10n.tr('audio_lang'),
+                      icon: _muted || _volume <= 0.1
+                          ? Icons.volume_off_rounded
+                          : (_volume < 50 ? Icons.volume_down_rounded : Icons.volume_up_rounded),
+                      iconColor: _muted ? kLive : (realAudioCount > 1 ? kGold : kCyan),
+                      label: _muted
+                          ? AppL10n.tr('mute_btn')
+                          : (realAudioCount > 1
+                              ? '${AppL10n.tr('vol_btn')} · ${_volume.round()}% ($realAudioCount)'
+                              : '${AppL10n.tr('vol_btn')} · ${_volume.round()}%'),
                       onPressed: _showAudioSheet,
                     ),
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     // Altyazı Seçici
                     _tvBarPill(
                       icon: Icons.subtitles_rounded,
@@ -2316,54 +2479,18 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                       label: realSubCount > 0 ? '${AppL10n.tr('subtitles')} ($realSubCount)' : AppL10n.tr('subtitles'),
                       onPressed: _showSubtitleSheet,
                     ),
-                    if (!_cur.isLive) ...[
-                      const SizedBox(width: 6),
-                      // Oynatma Hızı (doğrudan hız seçici pencereyi açar!)
-                      _tvBarPill(
-                        icon: Icons.speed_rounded,
-                        iconColor: _rate != 1.0 ? kGold : kCyan,
-                        active: _rate != 1.0,
-                        label: '${_rate}x',
-                        onPressed: _showSpeedSheet,
-                      ),
-                    ],
                     if (_cur.variants.length > 1) ...[
-                      const SizedBox(width: 6),
+                      const SizedBox(width: 8),
                       _tvBarPill(
                         label: _cur.variants[_variantIdx].label,
                         active: true,
                         onPressed: _showOptionsSheet,
                       ),
                     ],
-                    if (_cur.isLive) ...[
-                      const SizedBox(width: 6),
-                      _tvBarPill(
-                        icon: Icons.sports_soccer_rounded,
-                        iconColor: widget.state.showSportsOverlay ? kCyan : kTextSoft,
-                        active: widget.state.showSportsOverlay,
-                        label: AppL10n.tr('scores_btn'),
-                        onPressed: () {
-                          widget.state.setShowSportsOverlay(!widget.state.showSportsOverlay);
-                          setState(() {});
-                        },
-                      ),
-                      const SizedBox(width: 6),
-                      _tvBarIcon(
-                        icon: isRec ? Icons.stop_circle : Icons.fiber_manual_record,
-                        iconColor: isRec ? kLive : Colors.white,
-                        tooltip: AppL10n.tr(isRec ? 'rec_stop_btn' : 'rec_live_btn'),
-                        onPressed: _toggleRecord,
-                      ),
-                    ],
-                    const SizedBox(width: 6),
+                    const SizedBox(width: 8),
                     _tvBarIcon(
-                      icon: Icons.aspect_ratio_rounded,
-                      tooltip: AppL10n.tr('aspect_btn'),
-                      onPressed: _toggleFit,
-                    ),
-                    const SizedBox(width: 6),
-                    _tvBarIcon(
-                      icon: Icons.tune_rounded,
+                      icon: isRec ? Icons.stop_circle : Icons.tune_rounded,
+                      iconColor: isRec ? kLive : Colors.white,
                       tooltip: AppL10n.tr('other_settings'),
                       onPressed: _showOptionsSheet,
                     ),
@@ -2536,31 +2663,65 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                     ),
                   ),
 
-                // Intro Atla (+85 sn) hızlı butonu
-                if (!_cur.isLive && !_introSkipped && _pos.inSeconds >= 12 && _pos.inSeconds <= 180 && _nextCountdown == 0)
+                // Intro Atla (+85 sn) hızlı butonu (TV kumanda odak destekli)
+                if (_canSkipIntro)
                   Positioned(
                     right: 24,
-                    bottom: _hudVisible ? 128 : 34,
-                    child: FilledButton.icon(
-                      style: FilledButton.styleFrom(
-                        backgroundColor: Colors.white.withValues(alpha: 0.92),
-                        foregroundColor: const Color(0xFF0A0F1D),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                      ),
-                      onPressed: () {
-                        setState(() => _introSkipped = true);
-                        _seekBy(85);
-                      },
-                      icon: const Icon(Icons.skip_next_rounded, size: 20),
-                      label: Text(AppL10n.tr('skip_intro'), style: const TextStyle(fontWeight: FontWeight.w800)),
-                    ),
+                    bottom: _hudVisible ? 114 : 34,
+                    child: StatefulBuilder(builder: (ctx, setLocal) {
+                      return InkWell(
+                        focusNode: _skipIntroFocus,
+                        borderRadius: BorderRadius.circular(24),
+                        onFocusChange: (has) {
+                          setLocal(() {});
+                          if (has) _bumpHud();
+                        },
+                        onTap: () {
+                          setState(() => _introSkipped = true);
+                          _seekBy(85);
+                          _focus.requestFocus();
+                        },
+                        child: Builder(builder: (innerCtx) {
+                          final foc = Focus.of(innerCtx).hasFocus;
+                          return AnimatedScale(
+                            duration: const Duration(milliseconds: 90),
+                            scale: foc ? 1.08 : 1.0,
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 11),
+                              decoration: BoxDecoration(
+                                color: foc ? Colors.white : Colors.white.withValues(alpha: 0.90),
+                                borderRadius: BorderRadius.circular(24),
+                                border: Border.all(
+                                  color: foc ? kCyan : Colors.white,
+                                  width: foc ? 3.0 : 1.0,
+                                ),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: foc ? kCyan.withValues(alpha: 0.65) : Colors.black.withValues(alpha: 0.45),
+                                    blurRadius: foc ? 16 : 12,
+                                  ),
+                                ],
+                              ),
+                              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                                const Icon(Icons.skip_next_rounded, size: 20, color: Color(0xFF0A0F1D)),
+                                const SizedBox(width: 6),
+                                Text(
+                                  AppL10n.tr('skip_intro'),
+                                  style: const TextStyle(fontWeight: FontWeight.w800, color: Color(0xFF0A0F1D)),
+                                ),
+                              ]),
+                            ),
+                          );
+                        }),
+                      );
+                    }),
                   ),
 
-                // Otomatik Sonraki Bölüm geri sayım kartı
-                if (_nextCountdown > 0 && _nextEpisodeItem != null)
+                // Otomatik / Bitiş Sonrası Sonraki Bölüm kartı
+                if ((_nextCountdown > 0 || _nextManualPrompt) && _nextEpisodeItem != null)
                   Positioned(
                     right: 24,
-                    bottom: _hudVisible ? 128 : 34,
+                    bottom: _hudVisible ? 114 : 34,
                     child: Container(
                       width: 310,
                       padding: const EdgeInsets.all(14),
@@ -2571,13 +2732,19 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                         boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.55), blurRadius: 18)],
                       ),
                       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                        Text(AppL10n.tr('next_ep_cd', {'sec': '$_nextCountdown'}), style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGold, letterSpacing: 0.6)),
+                        Text(
+                          _nextCountdown > 0
+                              ? AppL10n.tr('next_ep_cd', {'sec': '$_nextCountdown'})
+                              : AppL10n.tr('next_episode').toUpperCase(),
+                          style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: kGold, letterSpacing: 0.6),
+                        ),
                         const SizedBox(height: 4),
                         Text(_nextEpisodeItem!.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800, color: Colors.white)),
                         const SizedBox(height: 10),
                         Row(children: [
                           Expanded(
                             child: FilledButton.icon(
+                              focusNode: _nextEpFocus,
                               style: FilledButton.styleFrom(backgroundColor: Colors.white, foregroundColor: const Color(0xFF0A0F1D)),
                               onPressed: _playNextEpisode,
                               icon: const Icon(Icons.play_arrow_rounded, size: 18),
@@ -2591,8 +2758,10 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
                               _nextEpTimer = null;
                               setState(() {
                                 _nextDismissed = true;
+                                _nextManualPrompt = false;
                                 _nextCountdown = 0;
                               });
+                              _focus.requestFocus();
                             },
                             child: Text(AppL10n.tr('cancel')),
                           ),

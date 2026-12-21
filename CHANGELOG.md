@@ -1,5 +1,13 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.7
+### Stremio Eklenti Motoru, QR Eşleştirme, Performans (WAL/Tembel Sekmeler), Yeni Arayüz & Smart TV Güncellemesi
+- **Stremio Uyumlu Eklenti & JSON Repo Motoru:** Önerilen eklentiler, tek tıkla eklenti kurulumu ve katalog/akış entegrasyonu eklendi.
+- **Yerel Ağ QR Eşleştirme & MAC Panel Düzeltmeleri:** Yerel Wi-Fi QR eşleştirme akışı güçlendirildi, panel URL filtresi ve otomatik dil algılama iyileştirildi.
+- **SQLite WAL Modu, İndeksler & Tembel Sekmeler (Lazy Tabs):** Veritabanı okuma/yazma hızı WAL + indekslerle ciddi ölçüde artırıldı; sekmeler yalnızca açıldığında yüklenerek başlangıç süresi ve bellek tüketimi düşürüldü.
+- **Yeni 5 Sütunlu Ayarlar & İnce Kenar Çubuğu (Slim Sidebar):** Masaüstü ve TV ekranları için daha derli toplu 5 sütunlu Ayarlar düzeni ve ince kenar çubuğu eklendi.
+- **Smart TV (Samsung Tizen & LG webOS) Güncellemesi:** Magic Remote tıklama desteği, QR eşleştirme kodu, ücretsiz yerel kanallar (`iptv-org`), bölüm seçici, varsayılan gömülü panel URL'si ve mağaza paketleri (`.wgt` / `.ipk`) tamamlandı.
+
 ## v1.6.6
 ### Global English Default, 100% 10-Language UI Localization & Google TV Xtream Add Fix
 - **English Default Launch Language:** New installations now start cleanly in **English (`en`)** by default (instead of Turkish), with `'Main'` default profile and without auto-seeding Turkish-only channels on non-Turkish launches; Turkish national free channels remain auto-seeded for Turkish (`tr`) or available one-tap in Settings.

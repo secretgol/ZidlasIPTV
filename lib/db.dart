@@ -32,12 +32,20 @@ class Db {
     final dir = desktop ? (await getApplicationSupportDirectory()).path : await getDatabasesPath();
     return openDatabase(
       p.join(dir, 'open_iptv.db'),
-      version: 3,
+      version: 4,
+      onConfigure: (d) async {
+        try {
+          await d.execute('PRAGMA journal_mode=WAL;');
+          await d.execute('PRAGMA synchronous=NORMAL;');
+          await d.execute('PRAGMA busy_timeout=5000;');
+        } catch (_) {}
+      },
       onCreate: (d, v) async {
         await d.execute('CREATE TABLE channels(id INTEGER PRIMARY KEY, source_id TEXT NOT NULL, name TEXT, '
             'name_norm TEXT, url TEXT, grp TEXT, logo TEXT, epg_id TEXT, stream_id TEXT, catchup_days INTEGER DEFAULT 0)');
         await d.execute('CREATE INDEX ch_src_grp ON channels(source_id, grp)');
         await d.execute('CREATE INDEX ch_src_norm ON channels(source_id, name_norm)');
+        await d.execute('CREATE INDEX ch_src_id ON channels(source_id, id)');
         await d.execute('CREATE TABLE programmes(src TEXT, chan TEXT, start INTEGER, stop INTEGER, title TEXT, descr TEXT)');
         await d.execute('CREATE INDEX pr_idx ON programmes(src, chan, start)');
         await d.execute('CREATE TABLE epg_channels(src TEXT, chan TEXT, name_norm TEXT)');
@@ -45,6 +53,7 @@ class Db {
         await d.execute('CREATE INDEX ec_norm ON epg_channels(src, name_norm)');
         await _v2(d);
         await _v3(d);
+        await _v4(d);
       },
       onUpgrade: (d, oldV, newV) async {
         if (oldV < 2) {
@@ -59,6 +68,9 @@ class Db {
             await d.execute('ALTER TABLE channels ADD COLUMN catchup_days INTEGER DEFAULT 0');
           } catch (_) {}
           await _v3(d);
+        }
+        if (oldV < 4) {
+          await _v4(d);
         }
       },
     );
@@ -86,6 +98,11 @@ class Db {
     await d.execute('CREATE TABLE IF NOT EXISTS saved_layouts(id TEXT PRIMARY KEY, profile TEXT, name TEXT, preset TEXT, urls_json TEXT, names_json TEXT)');
   }
 
+  static Future<void> _v4(Database d) async {
+    await d.execute('CREATE INDEX IF NOT EXISTS it_src_kind_id ON items(source_id, kind, id)');
+    await d.execute('CREATE INDEX IF NOT EXISTS ch_src_id ON channels(source_id, id)');
+  }
+
   // ---------- Canlı kanallar ----------
   static Future<int> countChannels(String src) async {
     final d = await db;
@@ -107,26 +124,26 @@ class Db {
 
   static Future<void> replaceChannels(String src, List<Channel> list) async {
     final d = await db;
-    await d.transaction((t) async {
-      await t.delete('channels', where: 'source_id = ?', whereArgs: [src]);
-      for (var i = 0; i < list.length; i += 2000) {
-        final b = t.batch();
-        for (final c in list.sublist(i, min(i + 2000, list.length))) {
-          b.insert('channels', {
-            'source_id': src,
-            'name': c.name,
-            'name_norm': normName(c.name),
-            'url': c.url,
-            'grp': c.group,
-            'logo': c.logo,
-            'epg_id': c.epgId,
-            'stream_id': c.streamId,
-            'catchup_days': c.catchupDays,
-          });
-        }
-        await b.commit(noResult: true);
+    await d.delete('channels', where: 'source_id = ?', whereArgs: [src]);
+    const chunk = 500;
+    for (var i = 0; i < list.length; i += chunk) {
+      final b = d.batch();
+      for (final c in list.sublist(i, min(i + chunk, list.length))) {
+        b.insert('channels', {
+          'source_id': src,
+          'name': c.name,
+          'name_norm': normName(c.name),
+          'url': c.url,
+          'grp': c.group,
+          'logo': c.logo,
+          'epg_id': c.epgId,
+          'stream_id': c.streamId,
+          'catchup_days': c.catchupDays,
+        });
       }
-    });
+      await b.commit(noResult: true);
+      if (i + chunk < list.length) await Future<void>.delayed(Duration.zero);
+    }
   }
 
   static Future<void> deleteSource(String src) async {
@@ -389,30 +406,31 @@ class Db {
   static Future<void> replaceEpg(
       String src, List<Map<String, Object?>> chans, List<Map<String, Object?>> progs) async {
     final d = await db;
-    await d.transaction((t) async {
-      await t.delete('programmes', where: 'src = ?', whereArgs: [src]);
-      await t.delete('epg_channels', where: 'src = ?', whereArgs: [src]);
-      for (var i = 0; i < chans.length; i += 3000) {
-        final b = t.batch();
-        for (final m in chans.sublist(i, min(i + 3000, chans.length))) {
-          b.insert('epg_channels', {...m, 'src': src});
-        }
-        await b.commit(noResult: true);
+    await d.delete('programmes', where: 'src = ?', whereArgs: [src]);
+    await d.delete('epg_channels', where: 'src = ?', whereArgs: [src]);
+    const chunk = 500;
+    for (var i = 0; i < chans.length; i += chunk) {
+      final b = d.batch();
+      for (final m in chans.sublist(i, min(i + chunk, chans.length))) {
+        b.insert('epg_channels', {...m, 'src': src});
       }
-      for (var i = 0; i < progs.length; i += 3000) {
-        final b = t.batch();
-        for (final m in progs.sublist(i, min(i + 3000, progs.length))) {
-          b.insert('programmes', {...m, 'src': src});
-        }
-        await b.commit(noResult: true);
+      await b.commit(noResult: true);
+      if (i + chunk < chans.length) await Future<void>.delayed(Duration.zero);
+    }
+    for (var i = 0; i < progs.length; i += chunk) {
+      final b = d.batch();
+      for (final m in progs.sublist(i, min(i + chunk, progs.length))) {
+        b.insert('programmes', {...m, 'src': src});
       }
-      await t.rawUpdate(
-          "UPDATE channels SET epg_id = COALESCE((SELECT e.chan FROM epg_channels e "
-          "WHERE e.src = channels.source_id AND e.name_norm = channels.name_norm AND e.name_norm != '' LIMIT 1), '') "
-          "WHERE source_id = ? AND (epg_id IS NULL OR epg_id = '' "
-          "OR epg_id NOT IN (SELECT chan FROM epg_channels WHERE src = ?))",
-          [src, src]);
-    });
+      await b.commit(noResult: true);
+      if (i + chunk < progs.length) await Future<void>.delayed(Duration.zero);
+    }
+    await d.rawUpdate(
+        "UPDATE channels SET epg_id = COALESCE((SELECT e.chan FROM epg_channels e "
+        "WHERE e.src = channels.source_id AND e.name_norm = channels.name_norm AND e.name_norm != '' LIMIT 1), '') "
+        "WHERE source_id = ? AND (epg_id IS NULL OR epg_id = '' "
+        "OR epg_id NOT IN (SELECT chan FROM epg_channels WHERE src = ?))",
+        [src, src]);
   }
 
   // ---------- Özel Gruplar & Kanal Düzenleme ----------
@@ -490,27 +508,27 @@ class Db {
   // ---------- Film / dizi ----------
   static Future<void> replaceItems(String src, String kind, List<MediaItem> list) async {
     final d = await db;
-    await d.transaction((t) async {
-      await t.delete('items', where: 'source_id = ? AND kind = ?', whereArgs: [src, kind]);
-      for (var i = 0; i < list.length; i += 2000) {
-        final b = t.batch();
-        for (final m in list.sublist(i, min(i + 2000, list.length))) {
-          b.insert('items', {
-            'source_id': src,
-            'kind': kind,
-            'ext_id': m.extId,
-            'key': m.key,
-            'name': m.name,
-            'name_norm': normName(m.name),
-            'cat': m.cat,
-            'poster': m.poster,
-            'rating': m.rating,
-            'ext': m.ext,
-          });
-        }
-        await b.commit(noResult: true);
+    await d.delete('items', where: 'source_id = ? AND kind = ?', whereArgs: [src, kind]);
+    const chunk = 500;
+    for (var i = 0; i < list.length; i += chunk) {
+      final b = d.batch();
+      for (final m in list.sublist(i, min(i + chunk, list.length))) {
+        b.insert('items', {
+          'source_id': src,
+          'kind': kind,
+          'ext_id': m.extId,
+          'key': m.key,
+          'name': m.name,
+          'name_norm': normName(m.name),
+          'cat': m.cat,
+          'poster': m.poster,
+          'rating': m.rating,
+          'ext': m.ext,
+        });
       }
-    });
+      await b.commit(noResult: true);
+      if (i + chunk < list.length) await Future<void>.delayed(Duration.zero);
+    }
   }
 
   static Future<List<String>> cats(String src, String? kind, {bool kids = false}) async {
@@ -684,6 +702,22 @@ class Db {
     final d = await db;
     final r = await d.query('history', where: 'profile = ? AND key = ?', whereArgs: [_pf(profile), key], limit: 1);
     return r.isEmpty ? null : _hist(r.first);
+  }
+
+  /// Bir dizinin tüm bölümlerine ait izleme geçmişini (en son izlenenden eskiye) döndürür.
+  static Future<Map<String, HistoryEntry>> seriesProgress(String profile, String seriesKey) async {
+    final d = await db;
+    final prefix = '$seriesKey|';
+    final r = await d.query(
+      'history',
+      where: 'profile = ? AND key LIKE ?',
+      whereArgs: [_pf(profile), '$prefix%'],
+      orderBy: 'updated DESC',
+    );
+    return {
+      for (final x in r.map(_hist))
+        if (x.key.startsWith(prefix)) x.key: x,
+    };
   }
 
   static HistoryEntry _hist(Map<String, Object?> r) => HistoryEntry('${r['key']}', '${r['kind']}', '${r['title']}',

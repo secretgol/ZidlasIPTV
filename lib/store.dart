@@ -6,13 +6,17 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'addons.dart';
 import 'db.dart';
 import 'epg.dart';
 import 'l10n.dart';
 import 'm3u.dart';
 import 'media_manager.dart';
 import 'models.dart';
+import 'secure_vault.dart';
 import 'stalker.dart';
+import 'theme.dart';
+import 'tv_launcher.dart';
 import 'updater.dart';
 import 'util.dart';
 import 'xtream.dart';
@@ -23,6 +27,8 @@ class AppState extends ChangeNotifier {
 
   List<Source> sources = [];
   Source? active;
+  List<StremioAddon> addons = [];
+  List<AddonRepo> addonRepos = [];
   List<Profile> profiles = [];
   late Profile profile;
 
@@ -37,7 +43,7 @@ class AppState extends ChangeNotifier {
   String cardSize = 'normal'; // 'small' | 'normal' | 'large'
   int gridColumns = 6; // 4 | 5 | 6 | 7
   String sidebarMode = 'auto'; // 'auto' | 'icons' | 'labels'
-  String sidebarSide = 'top'; // 'top' (tvOS) | 'left' | 'right'
+  String sidebarSide = 'left'; // 'left' | 'right' | 'top'
   String fontStyle = 'modern'; // 'modern' | 'cinema' | 'bold'
   double textScale = 1.0; // 0.9 .. 1.25
   bool simpleMode = false; // Basit Mod (büyük sade kutucuklar)
@@ -55,6 +61,15 @@ class AppState extends ChangeNotifier {
   Map<String, Map<String, String>> trackPrefs = {};
   Set<String> watchedKeys = {};
   String appLang = 'en'; // 'en' | 'tr' | 'de' | 'es' | 'pt' | 'fr' | 'it' | 'nl' | 'ru' | 'ar'
+  bool launcherModeEnabled = false;
+  String launcherSceneId = 'alpine_aurora';
+  List<String> dockPinnedPackages = [];
+  List<String> hiddenAppPackages = [];
+  int nightDimLevel = 0; // 0 = off, 1 = warm dim, 2 = deep night
+  String weatherCity = '';
+  int sleepTimerMin = 0;
+  Timer? _sleepTimer;
+  VoidCallback? onSleepTimerExpired;
   String hwdecMode = 'auto-safe'; // 'auto-safe' | 'auto' | 'no'
   String playerEngine = 'exo'; // 'exo' (Android Media3/ExoPlayer) | 'mpv' (libmpv)
   String tmdbApiKey = '';
@@ -68,28 +83,42 @@ class AppState extends ChangeNotifier {
   List<RecentChannel> recentChannels = [];
 
   bool loading = false;
+  double loadProgress = 0.0;
+  String loadStage = '';
   String? error;
+  String lastError = '';
   String epgStatus = '', vodStatus = '';
   String? syncNotice;
   UpdateInfo? availableUpdate;
   ReminderItem? dueReminder;
 
-  int dataVersion = 0, favVersion = 0, vodVersion = 0, watchVersion = 0, histVersion = 0, mediaVersion = 0;
+  int dataVersion = 0, favVersion = 0, vodVersion = 0, watchVersion = 0, histVersion = 0, mediaVersion = 0, addonVersion = 0;
   int _lastMacSyncAt = 0;
   Timer? _reminderTimer;
   Timer? _macSyncTimer;
   Timer? _updateTimer;
   final Set<int> _firedReminders = {};
 
+  String _detectDeviceLang() {
+    final supportedCodes = AppL10n.supported.map((e) => e.$1).toSet();
+    final sysCode = PlatformDispatcher.instance.locale.languageCode.trim().toLowerCase();
+    if (supportedCodes.contains(sysCode)) return sysCode;
+    final raw = Platform.localeName.split(RegExp(r'[-_.]')).first.trim().toLowerCase();
+    if (supportedCodes.contains(raw)) return raw;
+    return 'en';
+  }
+
   Future<void> init() async {
     _prefs = await SharedPreferences.getInstance();
-    appLang = _prefs.getString('app_lang') ?? 'en';
+    final savedLang = _prefs.getString('app_lang');
+    appLang = (savedLang != null && savedLang.isNotEmpty) ? savedLang : _detectDeviceLang();
     AppL10n.setCurrent(appLang);
     media.urlResolver = resolvePlayUrl;
     media.addListener(_onMediaChanged);
 
     try {
-      sources = [for (final j in jsonDecode(_prefs.getString('sources') ?? '[]')) Source.fromJson(j)];
+      final rawSources = await SecureVault.readPref(_prefs, 'sources', fallback: '[]');
+      sources = [for (final j in jsonDecode(rawSources)) Source.fromJson(j)];
     } catch (_) {
       sources = [];
     }
@@ -105,9 +134,25 @@ class AppState extends ChangeNotifier {
         refreshHours: 24,
       );
       sources = [freeSrc];
-      await _prefs.setString('sources', jsonEncode([for (final x in sources) x.toJson()]));
+      await _saveSources();
       await _prefs.setString('active', freeSrc.id);
       await _prefs.setBool('seeded_free_tr', true);
+    }
+    try {
+      addons = [
+        for (final j in jsonDecode(_prefs.getString('stremio_addons') ?? '[]'))
+          if (j is Map) StremioAddon.fromManifestJson(Map<String, dynamic>.from(j), manifestUrl: '${j['manifestUrl'] ?? ''}'),
+      ];
+    } catch (_) {
+      addons = [];
+    }
+    try {
+      addonRepos = [
+        for (final j in jsonDecode(_prefs.getString('addon_repos') ?? '[]'))
+          if (j is Map) AddonRepo.fromJson(Map<String, dynamic>.from(j)),
+      ];
+    } catch (_) {
+      addonRepos = [];
     }
     final id = _prefs.getString('active');
     active = sources.where((s) => s.id == id).firstOrNull ?? (sources.isEmpty ? null : sources.first);
@@ -133,7 +178,13 @@ class AppState extends ChangeNotifier {
     cardSize = _prefs.getString('card_size') ?? 'normal';
     gridColumns = (_prefs.getInt('grid_columns') ?? 6).clamp(4, 7);
     sidebarMode = _prefs.getString('sidebar_mode') ?? 'auto';
-    sidebarSide = _prefs.getString('sidebar_side') ?? (themeId == 'tvos_glass' ? 'top' : 'left');
+    sidebarSide = _prefs.getString('sidebar_side') ?? 'left';
+    launcherModeEnabled = _prefs.getBool('launcher_mode') ?? false;
+    launcherSceneId = _prefs.getString('launcher_scene') ?? 'alpine_aurora';
+    dockPinnedPackages = List<String>.from(_prefs.getStringList('dock_pinned') ?? const []);
+    hiddenAppPackages = List<String>.from(_prefs.getStringList('hidden_apps') ?? const []);
+    nightDimLevel = (_prefs.getInt('night_dim') ?? 0).clamp(0, 2);
+    weatherCity = _prefs.getString('weather_city') ?? '';
     fontStyle = _prefs.getString('font_style') ?? 'modern';
     textScale = (_prefs.getDouble('text_scale') ?? 1.0).clamp(0.85, 1.3);
     simpleMode = _prefs.getBool('simple_mode') ?? false;
@@ -142,10 +193,10 @@ class AppState extends ChangeNotifier {
     audioDelayMs = (_prefs.getInt('audio_delay_ms') ?? 0).clamp(-1000, 1000);
     webdavUrl = _prefs.getString('webdav_url') ?? '';
     webdavUser = _prefs.getString('webdav_user') ?? '';
-    webdavPass = _prefs.getString('webdav_pass') ?? '';
+    webdavPass = await SecureVault.readPref(_prefs, 'webdav_pass');
     timeshiftBufferMb = (_prefs.getInt('timeshift_buffer_mb') ?? 512).clamp(256, 2048);
     autoNextEpisode = _prefs.getBool('auto_next_episode') ?? true;
-    openSubtitlesApiKey = _prefs.getString('opensubtitles_key') ?? '';
+    openSubtitlesApiKey = await SecureVault.readPref(_prefs, 'opensubtitles_key');
     favoriteTeams = (_prefs.getStringList('favorite_teams') ?? const []).toSet();
     hiddenHomeRows = (_prefs.getStringList('hidden_home_rows') ?? const []).toSet();
     try {
@@ -165,8 +216,8 @@ class AppState extends ChangeNotifier {
     watchedKeys = (_prefs.getStringList('watched_keys') ?? const []).toSet();
     hwdecMode = _prefs.getString('hwdec_mode') ?? 'auto-safe';
     playerEngine = _prefs.getString('player_engine') ?? 'exo';
-    tmdbApiKey = _prefs.getString('tmdb_key') ?? '';
-    subdlApiKey = _prefs.getString('subdl_key') ?? '';
+    tmdbApiKey = await SecureVault.readPref(_prefs, 'tmdb_key');
+    subdlApiKey = await SecureVault.readPref(_prefs, 'subdl_key');
     hiddenCats = (_prefs.getStringList('hidden_cats') ?? const []).toSet();
     try {
       recentChannels = [
@@ -181,12 +232,12 @@ class AppState extends ChangeNotifier {
       deviceMac = generateDeviceMac();
       await _prefs.setString('device_mac', deviceMac);
     }
-    deviceToken = _prefs.getString('device_token') ?? '';
+    deviceToken = await SecureVault.readPref(_prefs, 'device_token');
     if (deviceToken.length < 32) {
       deviceToken = generateDeviceToken();
-      await _prefs.setString('device_token', deviceToken);
+      await SecureVault.writePref(_prefs, 'device_token', deviceToken);
     }
-    deviceKey = _prefs.getString('device_key') ?? '';
+    deviceKey = await SecureVault.readPref(_prefs, 'device_key');
     macPanelUrl = _prefs.getString('mac_panel_url') ?? '';
     if (macPanelUrl.isEmpty && kDefaultMacPanelUrl.isNotEmpty) {
       macPanelUrl = kDefaultMacPanelUrl;
@@ -242,7 +293,7 @@ class AppState extends ChangeNotifier {
     webdavPass = pass;
     await _prefs.setString('webdav_url', webdavUrl);
     await _prefs.setString('webdav_user', webdavUser);
-    await _prefs.setString('webdav_pass', webdavPass);
+    await SecureVault.writePref(_prefs, 'webdav_pass', webdavPass);
     notifyListeners();
   }
 
@@ -311,6 +362,7 @@ class AppState extends ChangeNotifier {
     _reminderTimer?.cancel();
     _macSyncTimer?.cancel();
     _updateTimer?.cancel();
+    _sleepTimer?.cancel();
     media.removeListener(_onMediaChanged);
     super.dispose();
   }
@@ -464,13 +516,13 @@ class AppState extends ChangeNotifier {
 
   Future<void> setTmdbKey(String key) async {
     tmdbApiKey = key.trim();
-    await _prefs.setString('tmdb_key', tmdbApiKey);
+    await SecureVault.writePref(_prefs, 'tmdb_key', tmdbApiKey);
     notifyListeners();
   }
 
   Future<void> setSubdlKey(String key) async {
     subdlApiKey = key.trim();
-    await _prefs.setString('subdl_key', subdlApiKey);
+    await SecureVault.writePref(_prefs, 'subdl_key', subdlApiKey);
     notifyListeners();
   }
 
@@ -478,6 +530,92 @@ class AppState extends ChangeNotifier {
     AppL10n.setCurrent(lang);
     appLang = AppL10n.currentLang;
     await _prefs.setString('app_lang', appLang);
+    notifyListeners();
+  }
+
+  Future<void> setLauncherMode(bool v) async {
+    launcherModeEnabled = v;
+    await _prefs.setBool('launcher_mode', v);
+    notifyListeners();
+  }
+
+  Future<void> setLauncherScene(String id) async {
+    launcherSceneId = launcherSceneById(id).id;
+    await _prefs.setString('launcher_scene', launcherSceneId);
+    notifyListeners();
+  }
+
+  Future<void> cycleLauncherScene() async {
+    final idx = kLauncherScenes.indexWhere((s) => s.id == launcherSceneId);
+    final next = kLauncherScenes[(idx + 1) % kLauncherScenes.length];
+    await setLauncherScene(next.id);
+  }
+
+  Future<void> togglePinApp(String pkg) async {
+    if (pkg.isEmpty) return;
+    if (dockPinnedPackages.contains(pkg)) {
+      dockPinnedPackages.remove(pkg);
+    } else {
+      hiddenAppPackages.remove(pkg);
+      dockPinnedPackages.add(pkg);
+    }
+    await _prefs.setStringList('dock_pinned', dockPinnedPackages);
+    await _prefs.setStringList('hidden_apps', hiddenAppPackages);
+    notifyListeners();
+  }
+
+  Future<void> toggleHideApp(String pkg) async {
+    if (pkg.isEmpty) return;
+    if (hiddenAppPackages.contains(pkg)) {
+      hiddenAppPackages.remove(pkg);
+    } else {
+      dockPinnedPackages.remove(pkg);
+      hiddenAppPackages.add(pkg);
+    }
+    await _prefs.setStringList('dock_pinned', dockPinnedPackages);
+    await _prefs.setStringList('hidden_apps', hiddenAppPackages);
+    notifyListeners();
+  }
+
+  Future<void> setNightDimLevel(int level) async {
+    nightDimLevel = level.clamp(0, 2);
+    await _prefs.setInt('night_dim', nightDimLevel);
+    notifyListeners();
+  }
+
+  Future<void> cycleNightDim() => setNightDimLevel((nightDimLevel + 1) % 3);
+
+  void setSleepTimer(int minutes) {
+    _sleepTimer?.cancel();
+    _sleepTimer = null;
+    sleepTimerMin = minutes.clamp(0, 240);
+    if (sleepTimerMin > 0) {
+      _sleepTimer = Timer.periodic(const Duration(minutes: 1), (t) {
+        if (sleepTimerMin <= 1) {
+          t.cancel();
+          _sleepTimer = null;
+          sleepTimerMin = 0;
+          onSleepTimerExpired?.call();
+          syncNotice = AppL10n.tr('sleep_timer_triggered');
+          notifyListeners();
+        } else {
+          sleepTimerMin--;
+          notifyListeners();
+        }
+      });
+    }
+    notifyListeners();
+  }
+
+  void cycleSleepTimer() {
+    const steps = [0, 15, 30, 60, 90];
+    final idx = steps.indexWhere((m) => m > sleepTimerMin);
+    setSleepTimer(idx >= 0 ? steps[idx] : 0);
+  }
+
+  Future<void> setWeatherCity(String city) async {
+    weatherCity = city.trim();
+    await _prefs.setString('weather_city', weatherCity);
     notifyListeners();
   }
 
@@ -555,7 +693,7 @@ class AppState extends ChangeNotifier {
 
   Future<void> setOpenSubtitlesKey(String key) async {
     openSubtitlesApiKey = key.trim();
-    await _prefs.setString('opensubtitles_key', openSubtitlesApiKey);
+    await SecureVault.writePref(_prefs, 'opensubtitles_key', openSubtitlesApiKey);
     notifyListeners();
   }
 
@@ -609,13 +747,20 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> markWatched(String key) async {
+    if (key.isEmpty || watchedKeys.contains(key)) return;
+    watchedKeys.add(key);
+    await _prefs.setStringList('watched_keys', watchedKeys.toList());
+    notifyListeners();
+  }
+
   Future<void> resetAppearanceDefaults() async {
     themeId = 'tvos_glass';
     customAccentHex = 0;
     cardSize = 'normal';
     gridColumns = 6;
     sidebarMode = 'auto';
-    sidebarSide = 'top';
+    sidebarSide = 'left';
     fontStyle = 'modern';
     textScale = 1.0;
     simpleMode = false;
@@ -719,7 +864,7 @@ class AppState extends ChangeNotifier {
         final dk = '${j['device_key'] ?? ''}'.trim();
         if (dk.isNotEmpty) {
           deviceKey = dk;
-          await _prefs.setString('device_key', dk);
+          await SecureVault.writePref(_prefs, 'device_key', dk);
           notifyListeners();
         }
         return AppL10n.tr('mac_reg_ok', {'key': dk.isNotEmpty ? ' ($dk)' : ''});
@@ -769,7 +914,7 @@ class AppState extends ChangeNotifier {
       }
       if (j is Map && j['device_key'] != null && '${j['device_key']}'.isNotEmpty) {
         deviceKey = '${j['device_key']}';
-        await _prefs.setString('device_key', deviceKey);
+        await SecureVault.writePref(_prefs, 'device_key', deviceKey);
       }
       final remoteUpdated = (j is Map && j['updated_at'] is int) ? j['updated_at'] as int : 0;
       if (silent && remoteUpdated > 0 && remoteUpdated == _lastMacSyncAt) {
@@ -805,8 +950,8 @@ class AppState extends ChangeNotifier {
     deviceToken = generateDeviceToken();
     deviceKey = '';
     await _prefs.setString('device_mac', deviceMac);
-    await _prefs.setString('device_token', deviceToken);
-    await _prefs.setString('device_key', '');
+    await SecureVault.writePref(_prefs, 'device_token', deviceToken);
+    await SecureVault.writePref(_prefs, 'device_key', '');
     notifyListeners();
     if (macSyncEnabled && macPanelUrl.isNotEmpty) {
       await registerDeviceWithMacPanel();
@@ -849,8 +994,113 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  // ---------- Stremio Eklentileri & JSON Repolar ----------
+  Future<void> _saveAddons() async {
+    await _prefs.setString('stremio_addons', jsonEncode([for (final a in addons) a.toJson()]));
+    await _prefs.setString('addon_repos', jsonEncode([for (final r in addonRepos) r.toJson()]));
+  }
+
+  Future<({int addonsAdded, int sourcesAdded, String repoName})> installAddonOrRepoUrl(String rawUrl) async {
+    final normRepo = StremioClient.normalizeRepoUrl(rawUrl);
+    final res = await StremioClient.fetchRepo(normRepo);
+    var addonsAdded = 0;
+    var sourcesAdded = 0;
+
+    final isSingleManifest = res.addonManifestUrls.length == 1 &&
+        StremioClient.normalizeManifestUrl(normRepo) == res.addonManifestUrls.first &&
+        res.directSources.isEmpty;
+    final repoTag = isSingleManifest ? '' : normRepo;
+
+    if (res.addonManifestUrls.isNotEmpty) {
+      final fetched = await Future.wait(
+        res.addonManifestUrls.map((u) async {
+          try {
+            return await StremioClient.fetchManifest(u, repoUrl: repoTag);
+          } catch (_) {
+            return null;
+          }
+        }),
+      );
+      for (final a in fetched) {
+        if (a == null) continue;
+        final idx = addons.indexWhere((x) => x.manifestUrl == a.manifestUrl);
+        if (idx >= 0) {
+          addons[idx] = a.copyWith(enabled: addons[idx].enabled);
+        } else {
+          addons.add(a);
+          addonsAdded++;
+        }
+      }
+      if (!isSingleManifest) {
+        final rIdx = addonRepos.indexWhere((r) => r.url == normRepo);
+        final repoObj = AddonRepo(
+          url: normRepo,
+          name: res.name,
+          description: res.description,
+          addonUrls: res.addonManifestUrls,
+          updatedAt: DateTime.now().millisecondsSinceEpoch,
+        );
+        if (rIdx >= 0) {
+          addonRepos[rIdx] = repoObj;
+        } else {
+          addonRepos.add(repoObj);
+        }
+      }
+    }
+
+    if (res.directSources.isNotEmpty) {
+      for (final s in res.directSources) {
+        if (s.url.isEmpty && s.type != 'xtream' && s.type != 'stalker') continue;
+        final exists = sources.any((x) => x.id == s.id || (s.url.isNotEmpty && x.url == s.url));
+        if (!exists) {
+          sources.add(s);
+          sourcesAdded++;
+        }
+      }
+      if (sourcesAdded > 0) {
+        await _saveSources();
+        active ??= sources.first;
+        if (active != null) {
+          await _prefs.setString('active', active!.id);
+          unawaited(refresh(active!));
+        }
+      }
+    }
+
+    await _saveAddons();
+    addonVersion++;
+    notifyListeners();
+    return (addonsAdded: addonsAdded, sourcesAdded: sourcesAdded, repoName: res.name);
+  }
+
+  Future<void> toggleAddonEnabled(String manifestUrl) async {
+    final idx = addons.indexWhere((a) => a.manifestUrl == manifestUrl);
+    if (idx < 0) return;
+    addons[idx] = addons[idx].copyWith(enabled: !addons[idx].enabled);
+    await _saveAddons();
+    addonVersion++;
+    notifyListeners();
+  }
+
+  Future<void> removeAddon(String manifestUrl) async {
+    addons.removeWhere((a) => a.manifestUrl == manifestUrl);
+    await _saveAddons();
+    addonVersion++;
+    notifyListeners();
+  }
+
+  Future<void> removeAddonRepo(String repoUrl, {bool removeAddons = true}) async {
+    addonRepos.removeWhere((r) => r.url == repoUrl);
+    if (removeAddons) {
+      addons.removeWhere((a) => a.repoUrl == repoUrl);
+    }
+    await _saveAddons();
+    addonVersion++;
+    notifyListeners();
+  }
+
   // ---------- Playlistler ----------
-  Future<void> _saveSources() => _prefs.setString('sources', jsonEncode([for (final s in sources) s.toJson()]));
+  Future<void> _saveSources() => SecureVault.writePref(_prefs, 'sources', jsonEncode([for (final s in sources) s.toJson()]));
 
   Future<void> addSource(Source s) async {
     sources.add(s);
@@ -858,18 +1108,26 @@ class AppState extends ChangeNotifier {
     await select(s);
   }
 
-  Future<void> addFreeNationalSource() async {
-    final existing = sources.where((x) => x.id == kFreeTrSourceId || x.url == kFreeTrPlaylistUrl).firstOrNull;
+  Future<void> addFreeNationalSource({String? countryCode}) async {
+    final localeTag = PlatformDispatcher.instance.locale.countryCode?.isNotEmpty == true
+        ? PlatformDispatcher.instance.locale.countryCode
+        : Platform.localeName;
+    final cc = countryCode ?? detectDefaultFreeCountry(localeTag: localeTag, appLang: appLang);
+    final country = freeTvCountryByCode(cc);
+    syncNotice = AppL10n.t(appLang, 'free_community_loading_note', {'country': country.name});
+    notifyListeners();
+
+    final existing = sources.where((x) => x.id == country.sourceId || x.url == country.playlistUrl).firstOrNull;
     if (existing != null) {
       await select(existing);
       await refresh(existing);
       return;
     }
-    const freeSrc = Source(
-      id: kFreeTrSourceId,
-      name: kFreeTrSourceName,
+    final freeSrc = Source(
+      id: country.sourceId,
+      name: '${AppL10n.t(appLang, 'free_tv_source_prefix')} (${country.code.toUpperCase()})',
       type: 'm3u',
-      url: kFreeTrPlaylistUrl,
+      url: country.playlistUrl,
       refreshHours: 24,
     );
     await addSource(freeSrc);
@@ -911,6 +1169,8 @@ class AppState extends ChangeNotifier {
 
   Future<void> refresh(Source s) async {
     loading = true;
+    loadProgress = 0.08;
+    loadStage = 'Kaynak indiriliyor...';
     error = null;
     notifyListeners();
     String? epg = s.epgUrl.isEmpty ? null : s.epgUrl;
@@ -948,6 +1208,9 @@ class AppState extends ChangeNotifier {
         m3uMovies = const [];
         m3uSeries = const [];
       }
+      loadProgress = 0.45;
+      loadStage = 'Kanallar kaydediliyor (${list.length})...';
+      notifyListeners();
       await Db.replaceChannels(s.id, list);
       if (s.contentMode == 'live') {
         await Db.replaceItems(s.id, 'movie', const []);
@@ -955,6 +1218,9 @@ class AppState extends ChangeNotifier {
         vodVersion++;
       }
       if (m3uMovies.isNotEmpty) {
+        loadProgress = 0.65;
+        loadStage = 'Filmler kaydediliyor (${m3uMovies.length})...';
+        notifyListeners();
         final tagged = [
           for (final m in m3uMovies)
             MediaItem(
@@ -971,6 +1237,9 @@ class AppState extends ChangeNotifier {
         vodVersion++;
       }
       if (m3uSeries.isNotEmpty) {
+        loadProgress = 0.85;
+        loadStage = 'Diziler kaydediliyor (${m3uSeries.length})...';
+        notifyListeners();
         final taggedS = [
           for (final sr in m3uSeries)
             MediaItem(
@@ -987,11 +1256,17 @@ class AppState extends ChangeNotifier {
         vodVersion++;
       }
       await _prefs.setInt('last_${s.id}', DateTime.now().millisecondsSinceEpoch);
+      loadProgress = 1.0;
+      loadStage = '';
       loading = false;
       dataVersion++;
       notifyListeners();
     } catch (e) {
-      error = AppL10n.tr('playlist_load_err', {'err': sanitizeError(e)});
+      final msg = AppL10n.tr('playlist_load_err', {'err': sanitizeError(e)});
+      error = msg;
+      lastError = msg;
+      loadProgress = 0.0;
+      loadStage = '';
       loading = false;
       notifyListeners();
       return;

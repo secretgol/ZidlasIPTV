@@ -1,0 +1,16 @@
+{
+  "id": "com.zidlas.iptv",
+  "version": "1.6.6",
+  "vendor": "Zidlas",
+  "type": "web",
+  "main": "index.html",
+  "title": "Zidlas IPTV",
+  "appDescription": "Free, ad-free Bring-Your-Own-Playlist IPTV player. No content is included.",
+  "icon": "store_assets/icon_80x80.png",
+  "largeIcon": "store_assets/icon_130x130.png",
+  "resolution": "1920x1080",
+  "bgColor": "#05060B",
+  "iconColor": "#05060B",
+  "disableBackHistoryAPI": true,
+  "supportsAudioGuidance": false
+}

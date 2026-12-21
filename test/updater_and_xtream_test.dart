@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:open_iptv/epg.dart';
 import 'package:open_iptv/l10n.dart';
+import 'package:open_iptv/theme.dart';
+import 'package:open_iptv/tv_launcher.dart';
 import 'package:open_iptv/updater.dart';
 import 'package:open_iptv/util.dart';
 import 'package:open_iptv/views.dart';
@@ -305,6 +307,68 @@ invalid line
       expect(r2.channels.length, 1);
       expect(r2.progs.length, 1);
       expect(r2.progs.first['descr'], 'Gunluk bulten');
+    });
+  });
+
+  group('Multi-Country Free Open TV Helpers', () {
+    test('FreeTvCountry preserves legacy TR source ID and builds country playlist URLs', () {
+      final tr = freeTvCountryByCode('tr');
+      expect(tr.code, 'tr');
+      expect(tr.sourceId, kFreeTrSourceId);
+      expect(tr.playlistUrl, kFreeTrPlaylistUrl);
+
+      final de = freeTvCountryByCode('DE');
+      expect(de.code, 'de');
+      expect(de.sourceId, 'free_national_de');
+      expect(de.playlistUrl, 'https://iptv-org.github.io/iptv/countries/de.m3u');
+
+      expect(freeTvCountryByCode('uk').code, 'gb');
+      expect(freeTvCountryByCode('unknown').code, 'us');
+    });
+
+    test('detectDefaultFreeCountry resolves locale country tags and falls back to appLang', () {
+      expect(detectDefaultFreeCountry(localeTag: 'US', appLang: 'en'), 'us');
+      expect(detectDefaultFreeCountry(localeTag: 'en_GB', appLang: 'en'), 'gb');
+      expect(detectDefaultFreeCountry(localeTag: 'pt-BR', appLang: 'pt'), 'br');
+      expect(detectDefaultFreeCountry(localeTag: 'es_MX.UTF-8', appLang: 'es'), 'mx');
+      expect(detectDefaultFreeCountry(localeTag: 'uk', appLang: 'en'), 'gb');
+      expect(detectDefaultFreeCountry(localeTag: '', appLang: 'de'), 'de');
+      expect(detectDefaultFreeCountry(localeTag: 'xx_YY', appLang: 'tr'), 'tr');
+      expect(detectDefaultFreeCountry(localeTag: null, appLang: 'ar'), 'sa');
+      expect(detectDefaultFreeCountry(localeTag: null, appLang: 'en'), 'us');
+    });
+
+    test('isFreeCommunitySource detects both legacy TR and multi-country iptv-org sources', () {
+      expect(isFreeCommunitySource(kFreeTrSourceId, kFreeTrPlaylistUrl), isTrue);
+      expect(isFreeCommunitySource('free_national_de', 'https://iptv-org.github.io/iptv/countries/de.m3u'), isTrue);
+      expect(isFreeCommunitySource('custom_1', 'https://iptv-org.github.io/iptv/countries/fr.m3u'), isTrue);
+      expect(isFreeCommunitySource('custom_2', 'https://example.com/my.m3u'), isFalse);
+    });
+  });
+
+  group('Liquid Glass Theme & TV Launcher Helpers', () {
+    test('kAppThemes includes Liquid Glass (tvOS 26) and helper predicates', () {
+      expect(kAppThemes.any((t) => t.id == 'liquid_glass'), isTrue);
+      expect(isGlassTheme('liquid_glass'), isTrue);
+      expect(isGlassTheme('tvos_glass'), isTrue);
+      expect(isGlassTheme('crimson'), isFalse);
+      expect(isLiquidGlassTheme('liquid_glass'), isTrue);
+      expect(isLiquidGlassTheme('tvos_glass'), isFalse);
+      expect(launcherSceneById('deep_cosmos').id, 'deep_cosmos');
+      expect(launcherSceneById('non_existent').id, kLauncherScenes.first.id);
+    });
+
+    test('InstalledTvApp.fromMap and buildDockApps honor pinned and hidden packages', () {
+      final apps = [
+        InstalledTvApp.fromMap({'packageName': 'com.yt', 'label': 'YouTube', 'isTvApp': true}),
+        InstalledTvApp.fromMap({'packageName': 'com.nf', 'label': 'Netflix', 'isTvApp': true}),
+        InstalledTvApp.fromMap({'packageName': 'com.prime', 'label': 'Prime', 'isTvApp': true}),
+        InstalledTvApp.fromMap({'packageName': 'com.util', 'label': 'Files', 'isTvApp': false}),
+      ];
+      final dock = buildDockApps(apps, ['com.util'], ['com.nf'], maxAuto: 2);
+      expect(dock.first.packageName, 'com.util');
+      expect(dock.any((a) => a.packageName == 'com.nf'), isFalse);
+      expect(dock.any((a) => a.packageName == 'com.yt'), isTrue);
     });
   });
 }
