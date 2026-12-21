@@ -134,6 +134,7 @@ class _CategorySidebar extends StatefulWidget {
     required this.selectedId,
     required this.selectedIsCustom,
     required this.onSelect,
+    // ignore: unused_element_parameter
     this.onManageHidden,
   });
 
@@ -1176,27 +1177,6 @@ class _ChannelsViewState extends State<ChannelsView> {
     );
   }
 
-  Widget _subtitle(Channel c) {
-    if (widget.mode != ViewMode.guide) {
-      return Text(c.nowTitle.isNotEmpty ? c.nowTitle : c.group, maxLines: 1, overflow: TextOverflow.ellipsis);
-    }
-    final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final prog =
-        c.nowStop > c.nowStart ? ((now - c.nowStart) / (c.nowStop - c.nowStart)).clamp(0.0, 1.0).toDouble() : 0.0;
-    final small = Theme.of(context).textTheme.bodySmall;
-    if (c.nowTitle.isEmpty) return Text(AppL10n.tr('no_prog_now'), style: small);
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      Text('${hm(c.nowStart)}  ${c.nowTitle}', maxLines: 1, overflow: TextOverflow.ellipsis),
-      const SizedBox(height: 4),
-      LinearProgressIndicator(value: prog, minHeight: 3, color: kCyan, borderRadius: BorderRadius.circular(2)),
-      if (c.nextTitle.isNotEmpty)
-        Padding(
-          padding: const EdgeInsets.only(top: 4),
-          child: Text(AppL10n.tr('next_prog', {'title': c.nextTitle}), style: small, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
-    ]);
-  }
-
   Widget _catRow({
     IconData? icon,
     Color? iconColor,
@@ -2103,7 +2083,7 @@ class _VodViewState extends State<VodView> {
       if (src == null) return;
       try {
         final d = await fetchVodDetail(src, it, tmdbApiKey: s.tmdbApiKey);
-        if (mounted && d != null) {
+        if (mounted) {
           setState(() => _detailCache[it.key] = d);
         }
       } catch (_) {}

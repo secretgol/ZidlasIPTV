@@ -1,5 +1,10 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.8
+### Kod Temizliği & Analiz Düzeltmeleri
+- **Statik Analiz Temizliği:** `flutter analyze` uyarıları giderildi (kullanılmayan importlar, ölü kod ve gereksiz null kontrolleri kaldırıldı).
+- Uygulama davranışında değişiklik yoktur; bakım sürümüdür.
+
 ## v1.6.7
 ### Stremio Eklenti Motoru, QR Eşleştirme, Performans (WAL/Tembel Sekmeler), Yeni Arayüz & Smart TV Güncellemesi
 - **Stremio Uyumlu Eklenti & JSON Repo Motoru:** Önerilen eklentiler, tek tıkla eklenti kurulumu ve katalog/akış entegrasyonu eklendi.

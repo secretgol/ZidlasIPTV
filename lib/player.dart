@@ -1004,7 +1004,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (query.isEmpty) return;
     try {
       final headers = <String, String>{
-        'User-Agent': 'ZidlasIPTV v1.6.7',
+        'User-Agent': 'ZidlasIPTV v1.6.8',
         'Accept': 'application/json',
         if (widget.state.openSubtitlesApiKey.isNotEmpty) 'Api-Key': widget.state.openSubtitlesApiKey,
       };

@@ -15,7 +15,6 @@ import 'media_manager.dart';
 import 'models.dart';
 import 'secure_vault.dart';
 import 'stalker.dart';
-import 'theme.dart';
 import 'tv_launcher.dart';
 import 'updater.dart';
 import 'util.dart';
