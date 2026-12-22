@@ -60,7 +60,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   void _setFocusedHero(MediaItem it) {
     if (_focusedHero?.key == it.key) return;
     _heroDeb?.cancel();
-    _heroDeb = Timer(const Duration(milliseconds: 160), () {
+    _heroDeb = Timer(const Duration(milliseconds: 320), () {
       if (mounted) setState(() => _focusedHero = it);
     });
   }
@@ -123,40 +123,45 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
       child: Row(children: [
         Expanded(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 380),
-            child: StatefulBuilder(builder: (ctx, setLocal) {
-              return InkWell(
-                borderRadius: BorderRadius.circular(24),
-                onFocusChange: (_) => setLocal(() {}),
-                onTap: () => widget.onNavigateTab(1),
-                child: Builder(builder: (innerCtx) {
-                  final focused = Focus.of(innerCtx).hasFocus;
-                  return Container(
-                    height: 42,
-                    padding: const EdgeInsets.symmetric(horizontal: 16),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFECEFF4),
-                      borderRadius: BorderRadius.circular(24),
-                      border: focused ? Border.all(color: Colors.white, width: 2.5) : null,
-                      boxShadow: focused ? [BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 12)] : null,
-                    ),
-                    child: Row(children: [
-                      const Icon(Icons.search_rounded, color: Color(0xFF1F2430), size: 20),
-                      const SizedBox(width: 10),
-                      Expanded(
-                        child: Text(
-                          AppL10n.t(s.appLang, 'search_hint'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(color: Color(0xFF4B5563), fontSize: 13.5, fontWeight: FontWeight.w500),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: SizedBox(
+              width: 260,
+              child: StatefulBuilder(builder: (ctx, setLocal) {
+                return InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onFocusChange: (_) => setLocal(() {}),
+                  onTap: () => widget.onNavigateTab(1),
+                  child: Builder(builder: (innerCtx) {
+                    final focused = Focus.of(innerCtx).hasFocus;
+                    return Container(
+                      height: 34,
+                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      decoration: BoxDecoration(
+                        color: focused ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: focused ? Colors.white : Colors.white.withValues(alpha: 0.18),
+                          width: focused ? 2.0 : 1.0,
                         ),
                       ),
-                    ]),
-                  );
-                }),
-              );
-            }),
+                      child: Row(children: [
+                        Icon(Icons.search_rounded, color: focused ? Colors.white : kTextSoft, size: 17),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Text(
+                            AppL10n.t(s.appLang, 'search_hint'),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(color: focused ? Colors.white : kTextSoft, fontSize: 12.5, fontWeight: FontWeight.w500),
+                          ),
+                        ),
+                      ]),
+                    );
+                  }),
+                );
+              }),
+            ),
           ),
         ),
         const SizedBox(width: 14),
@@ -735,8 +740,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                                   color: focused ? Colors.white : Colors.white.withValues(alpha: 0.12),
                                   width: focused ? 2.6 : 1,
                                 ),
-                                boxShadow: focused
-                                    ? [BoxShadow(color: Colors.white.withValues(alpha: 0.30), blurRadius: 16, spreadRadius: 1)]
+                                boxShadow: (!s.lowRamMode && focused)
+                                    ? [BoxShadow(color: Colors.white.withValues(alpha: 0.25), blurRadius: 12)]
                                     : null,
                               ),
                               clipBehavior: Clip.antiAlias,
