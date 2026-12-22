@@ -110,6 +110,7 @@ class PlayItem {
   final int zapIndex;
   final List<PlayItem> playlist;
   final int playlistIndex;
+  final int? startOverrideSec;
 
   const PlayItem({
     required this.title,
@@ -125,6 +126,7 @@ class PlayItem {
     this.zapIndex = -1,
     this.playlist = const [],
     this.playlistIndex = -1,
+    this.startOverrideSec,
   }) : _key = key;
 
   String get key => _key.isEmpty ? url : _key;

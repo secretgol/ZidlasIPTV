@@ -35,6 +35,16 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 | **Samsung Tizen TV** | `ZidlasIPTV-Samsung-Tizen-x.x.x.wgt` | [Smart TV Kurulum Rehberi](docs/SMART_TV_KURULUM.md) ile 3 adımda kurun *(yerel HLS.js)*. |
 | **LG webOS TV** | `ZidlasIPTV-LG-webOS-x.x.x.ipk` | [Smart TV Kurulum Rehberi](docs/SMART_TV_KURULUM.md) ile 3 adımda kurun. |
 
+## Ekran Görüntüleri (`v1.6.9` — Android TV)
+
+| Ana Sayfa (Sol Yan Menü & Kompakt Arama) | Filmler (Kaydırınca Gizlenen Hero & Kompakt Afişler) |
+| :---: | :---: |
+| ![Ana Sayfa v1.6.9](docs/screenshots/v169_home.png) | ![Filmler v1.6.9](docs/screenshots/v169_movies.png) |
+
+| Birleşik Favoriler (Canlı / Film / Dizi) | 5 Sütunlu Ayarlar & Gelişmiş Araçlar |
+| :---: | :---: |
+| ![Favoriler v1.6.9](docs/screenshots/v169_favorites.png) | ![Ayarlar v1.6.9](docs/screenshots/v169_settings.png) |
+
 ## Desteklenen Akış Biçimleri & Kodekler
 
 | Kategori | Desteklenen Biçimler |

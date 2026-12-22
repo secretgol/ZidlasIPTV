@@ -675,8 +675,12 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     if (mounted && _error != null) setState(() => _error = null);
     Duration? start;
     if (!_cur.isLive && overrideUrl == null) {
-      final h = await Db.progress(widget.state.profile.id, _cur.key);
-      if (h != null && h.pos > 10 && (h.dur == 0 || h.pos < h.dur * 0.95)) start = Duration(seconds: h.pos);
+      if (_cur.startOverrideSec != null) {
+        start = _cur.startOverrideSec! > 0 ? Duration(seconds: _cur.startOverrideSec!) : Duration.zero;
+      } else {
+        final h = await Db.progress(widget.state.profile.id, _cur.key);
+        if (h != null && h.pos > 10 && (h.dur == 0 || h.pos < h.dur * 0.95)) start = Duration(seconds: h.pos);
+      }
     }
     if (!mounted || myGen != _startGen) return;
     final rawUrl = overrideUrl ?? _cur.url;

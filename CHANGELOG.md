@@ -1,5 +1,19 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.9
+### Birleşik Favoriler, Film Devam Et/Baştan Başlat, Uygulama İçi APK Güncelleyici & Yeni TV Araçları
+- **Birleşik Favoriler Ekranı (`FavoritesView`):** Canlı TV, Filmler ve Diziler tek ekranda sayaçlarıyla (`Canlı (X) · Filmler (Y) · Diziler (Z)`) birleştirildi; canlı favori yoksa dolu sekmeye otomatik geçiş eklendi.
+- **Film Devam Et & Baştan Başlat:** Film detay ekranına kalınan süreyi gösteren **`Devam Et (dk:sn)`** ve **`Baştan Başlat`** butonları eklendi (`startOverrideSec` desteğiyle). Dizilerde bölüm sonu **"Sonraki Bölüm"** sayacı ve butonu doğrulandı.
+- **Android Uygulama İçi Otomatik APK Güncelleme (GitHub APK):** Play Store (AAB) derlemesine dokunmadan yalnızca GitHub APK derlemelerinde `REQUEST_INSTALL_PACKAGES`, `FileProvider` ve SHA-256 doğrulamalı doğrudan kurulum akışı aktif edildi.
+- **Kompakt TV Arayüzü & D-Pad İyileştirmeleri:**
+  - Ana Sayfa arama çubuğu ince koyu cam stile (`260×34px`) küçültüldü, Hero yüksekliği `214px` yapıldı ve D-pad odak takılması (`320ms` debounce + düşük RAM gölge optimizasyonu) azaltıldı.
+  - Filmler/Diziler ekranında üst Hero ve kategori/filtre çubuğu `ListView` içine alınarak aşağı kaydırıldığında otomatik gizlenecek şekilde düzenlendi; tek satırda 6 afiş sığacak boyutlara indirildi.
+- **Yeni Gelişmiş Ayar & Teşhis Ekranları:**
+  - **Gelişmiş Araçlar & Teşhis (2 sütunlu TV düzeni):** Özel DNS/DoH + canlı test, Host Failover yedek sunucu, WireGuard `.conf` doğrulama, Ölü Link Tarayıcı, Ses Seviyesi Dengeleme (Loudness), Otomatik Kalite Düşürme, Cihaz Performans Profili, Altyazı Çeviri Dili.
+  - **Türler ve kategoriler:** İçerik dilleri, Grupları yoksay, arama + sayaçlı (`X/Y`) katlanır Kategorileri göster/gizle ve Otomatik türler.
+  - **Bölge, Playlist & Spor:** Saat biçimi (12/24), Saat dilimi, `İçeriği yüklemeden önce seç`, `Yalnızca seçilen kategorileri indir`, `Sezonları birleştir` ve Spor branş filtreleri.
+  - **Detaylı Tanılama Raporu:** `Raporu kopyala`, ekran `dp / DPR`, playlist host, içerik/favori sayıları, TMDB ve düşük RAM durumu.
+
 ## v1.6.8
 ### Kod Temizliği & Analiz Düzeltmeleri
 - **Statik Analiz Temizliği:** `flutter analyze` uyarıları giderildi (kullanılmayan importlar, ölü kod ve gereksiz null kontrolleri kaldırıldı).
