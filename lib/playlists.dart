@@ -6,6 +6,7 @@ import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'db.dart';
+import 'ipvio_settings_views.dart';
 import 'l10n.dart';
 import 'launcher_ui.dart';
 import 'local_pair.dart';
@@ -1983,6 +1984,42 @@ class SettingsView extends StatelessWidget {
               title: 'Gelişmiş Araçlar & Teşhis',
               subtitle: 'DNS/DoH • WireGuard • Failover • Ölü Link • Ses • Profil',
               onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProToolsScreen(s))),
+            ),
+          ),
+          (
+            'İçerik',
+            'genres categories languages ignore groups auto türler kategoriler',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.category_outlined,
+              iconColor: kGold,
+              title: 'Türler ve kategoriler',
+              subtitle: 'İçerik dilleri • Grupları yoksay • Göster/gizle',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => GenresAndCategoriesScreen(s))),
+            ),
+          ),
+          (
+            'İçerik',
+            'timezone clock format combine seasons preselect sports filter bölge saat spor',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.public_rounded,
+              iconColor: kCyan,
+              title: 'Bölge, Playlist & Spor',
+              subtitle: 'Saat biçimi • Sezon birleştir • Spor filtreleri',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ExtraPrefsScreen(s))),
+            ),
+          ),
+          (
+            'Sistem',
+            'diagnostics report copy ram dp tanılama rapor kopyala',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.monitor_heart_outlined,
+              iconColor: kOk,
+              title: 'Detaylı Tanılama Raporu',
+              subtitle: 'Raporu kopyala • RAM • Ekran • EPG',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => DetailedDiagnosticsScreen(s))),
             ),
           ),
           (

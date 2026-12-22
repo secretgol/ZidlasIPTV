@@ -86,18 +86,44 @@ if 'android.intent.category.LEANBACK_LAUNCHER' not in txt:
         1,
     )
 
-# Ensure no REQUEST_INSTALL_PACKAGES or FileProvider remains
+# Ensure REQUEST_INSTALL_PACKAGES & FileProvider ONLY for direct GitHub APK builds (never Play Store)
 txt = re.sub(r'\s*<uses-permission android:name="android\.permission\.REQUEST_INSTALL_PACKAGES"\s*/>', "", txt)
 txt = re.sub(
     r'\s*<provider[^>]*android:name="androidx\.core\.content\.FileProvider"[\s\S]*?</provider>',
     "",
     txt,
 )
-manifest.write_text(txt, encoding="utf-8")
-
 fp_file = Path("android/app/src/main/res/xml/file_paths.xml")
-if fp_file.exists():
+if not is_play_store:
+    txt = txt.replace(
+        "<application",
+        '    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES"/>\n    <application',
+        1,
+    )
+    provider_block = (
+        '        <provider\n'
+        '            android:name="androidx.core.content.FileProvider"\n'
+        '            android:authorities="${applicationId}.fileprovider"\n'
+        '            android:exported="false"\n'
+        '            android:grantUriPermissions="true">\n'
+        '            <meta-data\n'
+        '                android:name="android.support.FILE_PROVIDER_PATHS"\n'
+        '                android:resource="@xml/file_paths"/>\n'
+        '        </provider>\n'
+    )
+    txt = txt.replace("</application>", f"{provider_block}    </application>", 1)
+    fp_file.parent.mkdir(parents=True, exist_ok=True)
+    fp_file.write_text(
+        '<?xml version="1.0" encoding="utf-8"?>\n'
+        '<paths xmlns:android="http://schemas.android.com/apk/res/android">\n'
+        '    <cache-path name="updates" path="." />\n'
+        '    <external-cache-path name="ext_updates" path="." />\n'
+        '</paths>\n',
+        encoding="utf-8",
+    )
+elif fp_file.exists():
     fp_file.unlink()
+manifest.write_text(txt, encoding="utf-8")
 
 # Hybrid network security config: enforce HTTPS + system CAs on official API/update domains
 # while preserving cleartext HTTP compatibility for user-supplied IPTV/Xtream/Stalker streams.
@@ -257,12 +283,14 @@ import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
 import java.io.ByteArrayOutputStream
+import java.io.File
 import java.security.KeyStore
 import java.util.concurrent.Executors
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import androidx.core.content.FileProvider
 
 class MainActivity : FlutterActivity() {{
     private val ioExecutor = Executors.newSingleThreadExecutor()
@@ -276,6 +304,25 @@ class MainActivity : FlutterActivity() {{
             .setMethodCallHandler {{ call, result ->
                 when (call.method) {{
                     "getSupportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
+                    "installApk" -> {{
+                        val path = call.argument<String>("path") ?: ""
+                        try {{
+                            val file = File(path)
+                            if (!file.exists()) {{
+                                result.error("MISSING", "APK file not found", null)
+                            }} else {{
+                                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                                val intent = Intent(Intent.ACTION_VIEW).apply {{
+                                    setDataAndType(uri, "application/vnd.android.package-archive")
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }}
+                                startActivity(intent)
+                                result.success(true)
+                            }}
+                        }} catch (e: Exception) {{
+                            result.error("INSTALL_ERR", e.message, null)
+                        }}
+                    }}
                     else -> result.notImplemented()
                 }}
             }}
