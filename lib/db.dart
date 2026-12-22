@@ -122,6 +122,26 @@ class Db {
     return Sqflite.firstIntValue(await d.rawQuery('SELECT COUNT(*) FROM watchlist WHERE profile = ?', [_pf(profile)])) ?? 0;
   }
 
+  static Future<int> countFavChannels(String src, {required String profile, bool kids = false}) async {
+    final d = await db;
+    final fe = _fav(profile);
+    final kSql = kids ? kidsClause('c.grp') : '';
+    return Sqflite.firstIntValue(await d.rawQuery("SELECT COUNT(*) FROM channels c WHERE c.source_id = ? AND $fe $kSql", [src])) ?? 0;
+  }
+
+  static Future<int> countWatchByKind(String src, {required String profile, required String kind, bool kids = false}) async {
+    final d = await db;
+    final we = _watch(profile);
+    final kSql = kids ? kidsClause('i.cat') : '';
+    if (src == '*') {
+      return Sqflite.firstIntValue(await d.rawQuery("SELECT COUNT(*) FROM items i WHERE i.kind = ? AND $we $kSql", [kind])) ?? 0;
+    }
+    return Sqflite.firstIntValue(
+          await d.rawQuery("SELECT COUNT(*) FROM items i WHERE i.source_id = ? AND i.kind = ? AND $we $kSql", [src, kind]),
+        ) ??
+        0;
+  }
+
   static Future<void> replaceChannels(String src, List<Channel> list) async {
     final d = await db;
     await d.delete('channels', where: 'source_id = ?', whereArgs: [src]);

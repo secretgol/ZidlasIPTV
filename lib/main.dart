@@ -614,7 +614,7 @@ class _HomeScreenState extends State<HomeScreen> {
       _visitedTabs.contains(6) ? LibraryView(s) : const SizedBox.shrink(),
       _visitedTabs.contains(7) ? SettingsView(s) : const SizedBox.shrink(),
       _visitedTabs.contains(8) ? SportsHubView(s) : const SizedBox.shrink(),
-      _visitedTabs.contains(9) ? ChannelsView(s, mode: ViewMode.favorites, onNavigateTab: _setTab) : const SizedBox.shrink(),
+      _visitedTabs.contains(9) ? FavoritesView(s, onNavigateTab: _setTab) : const SizedBox.shrink(),
       _visitedTabs.contains(10) ? AddonsHubView(s) : const SizedBox.shrink(),
     ]);
 

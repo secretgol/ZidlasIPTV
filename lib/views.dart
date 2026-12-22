@@ -3727,6 +3727,147 @@ class _SeriesScreenState extends State<SeriesScreen> {
   }
 }
 
+// ===================== Birleşik Favoriler (Canlı TV + Film + Dizi) =====================
+class FavoritesView extends StatefulWidget {
+  final AppState s;
+  final void Function(int tab)? onNavigateTab;
+  const FavoritesView(this.s, {this.onNavigateTab, super.key});
+  @override
+  State<FavoritesView> createState() => _FavoritesViewState();
+}
+
+class _FavoritesViewState extends State<FavoritesView> {
+  int _tab = 0;
+  bool _autoSelected = false;
+  int _liveCount = 0;
+  int _movieCount = 0;
+  int _seriesCount = 0;
+  int _dv = -1, _fv = -1, _wv = -1, _vv = -1;
+
+  AppState get s => widget.s;
+
+  @override
+  void initState() {
+    super.initState();
+    s.addListener(_onState);
+    _loadCounts();
+  }
+
+  @override
+  void dispose() {
+    s.removeListener(_onState);
+    super.dispose();
+  }
+
+  void _onState() {
+    if (_dv != s.dataVersion || _fv != s.favVersion || _wv != s.watchVersion || _vv != s.vodVersion) {
+      _loadCounts();
+    }
+  }
+
+  Future<void> _loadCounts() async {
+    _dv = s.dataVersion;
+    _fv = s.favVersion;
+    _wv = s.watchVersion;
+    _vv = s.vodVersion;
+    final src = s.active?.id;
+    final vodSrc = s.mergeVodSources ? '*' : src;
+    final live = src == null ? 0 : await Db.countFavChannels(src, profile: s.profile.id, kids: s.profile.kids);
+    final movies = (vodSrc == null || vodSrc.isEmpty)
+        ? 0
+        : await Db.countWatchByKind(vodSrc, profile: s.profile.id, kind: 'movie', kids: s.profile.kids);
+    final series = (vodSrc == null || vodSrc.isEmpty)
+        ? 0
+        : await Db.countWatchByKind(vodSrc, profile: s.profile.id, kind: 'series', kids: s.profile.kids);
+    if (!mounted) return;
+    setState(() {
+      _liveCount = live;
+      _movieCount = movies;
+      _seriesCount = series;
+      if (!_autoSelected) {
+        _autoSelected = true;
+        if (live == 0 && movies > 0) {
+          _tab = 1;
+        } else if (live == 0 && series > 0) {
+          _tab = 2;
+        }
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tabs = [
+      (Icons.live_tv_rounded, '${AppL10n.tr('live_short')} ($_liveCount)'),
+      (Icons.movie_outlined, '${AppL10n.tr('movies')} ($_movieCount)'),
+      (Icons.tv_outlined, '${AppL10n.tr('series')} ($_seriesCount)'),
+    ];
+    return Column(children: [
+      Container(
+        height: 52,
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        child: SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(children: [
+            for (var i = 0; i < tabs.length; i++) ...[
+              if (i > 0) const SizedBox(width: 8),
+              StatefulBuilder(builder: (ctx, setLocal) {
+                return InkWell(
+                  borderRadius: BorderRadius.circular(20),
+                  onFocusChange: (_) => setLocal(() {}),
+                  onTap: () => setState(() => _tab = i),
+                  child: Builder(builder: (innerCtx) {
+                    final focused = Focus.of(innerCtx).hasFocus;
+                    final sel = _tab == i;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: focused
+                            ? Colors.white
+                            : sel
+                                ? kCyan.withValues(alpha: 0.22)
+                                : Colors.white.withValues(alpha: 0.08),
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: focused ? Colors.white : (sel ? kCyan : Colors.white.withValues(alpha: 0.14)),
+                          width: focused ? 2.5 : 1.2,
+                        ),
+                      ),
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        Icon(
+                          tabs[i].$1,
+                          size: 16,
+                          color: focused ? const Color(0xFF0B0E17) : (sel ? kCyan : kTextSoft),
+                        ),
+                        const SizedBox(width: 6),
+                        Text(
+                          tabs[i].$2,
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: (focused || sel) ? FontWeight.w800 : FontWeight.w600,
+                            color: focused ? const Color(0xFF0B0E17) : (sel ? kCyan : kTextSoft),
+                          ),
+                        ),
+                      ]),
+                    );
+                  }),
+                );
+              }),
+            ],
+          ]),
+        ),
+      ),
+      Expanded(
+        child: IndexedStack(index: _tab, children: [
+          ChannelsView(s, mode: ViewMode.favorites, onNavigateTab: widget.onNavigateTab),
+          VodView(s, kind: 'movie', watchOnly: true),
+          VodView(s, kind: 'series', watchOnly: true),
+        ]),
+      ),
+    ]);
+  }
+}
+
 // ===================== Kitaplık (Devam Et, İzleme Listesi, Favoriler, İndirilenler, Kayıtlar) =====================
 class LibraryView extends StatefulWidget {
   final AppState s;
