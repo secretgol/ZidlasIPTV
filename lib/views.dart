@@ -2668,15 +2668,15 @@ class _VodViewState extends State<VodView> {
                       ),
                     )
                   : LayoutBuilder(builder: (_, c) {
-                      final cols = c.maxWidth >= 900 ? s.gridColumns : (c.maxWidth >= 560 ? 4 : 3);
+                      final cols = c.maxWidth >= 900 ? s.gridColumns.clamp(5, 8) : (c.maxWidth >= 560 ? 4 : 3);
                       return GridView.builder(
                         controller: scroll,
                         padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                           crossAxisCount: cols,
-                          childAspectRatio: 0.56,
-                          crossAxisSpacing: 14,
-                          mainAxisSpacing: 14,
+                          childAspectRatio: 0.64,
+                          crossAxisSpacing: 12,
+                          mainAxisSpacing: 12,
                         ),
                         itemCount: items.length,
                         itemBuilder: (_, i) => _tile(items[i]),
@@ -3805,7 +3805,7 @@ class _FavoritesViewState extends State<FavoritesView> {
     return Column(children: [
       Container(
         height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
@@ -3892,7 +3892,7 @@ class _LibraryViewState extends State<LibraryView> {
     return Column(children: [
       Container(
         height: 52,
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [

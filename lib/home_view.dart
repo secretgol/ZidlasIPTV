@@ -332,8 +332,8 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
     return RepaintBoundary(
       child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-        height: 252,
+        margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
+        height: 214,
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(isGlass ? 24 : 20),
           color: Theme.of(context).colorScheme.surface,
@@ -701,13 +701,13 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
   }
 
   Widget _posterRail(List<MediaItem> list, {bool showRank = false}) => SizedBox(
-        height: 256,
+        height: 208,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           addAutomaticKeepAlives: false,
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
           itemCount: list.length,
-          separatorBuilder: (_, __) => const SizedBox(width: 14),
+          separatorBuilder: (_, __) => const SizedBox(width: 12),
           itemBuilder: (_, i) {
             final it = list[i];
             return RepaintBoundary(
@@ -723,9 +723,9 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                     final focused = Focus.of(innerCtx).hasFocus;
                     return AnimatedScale(
                       duration: const Duration(milliseconds: 120),
-                      scale: focused ? 1.06 : 1.0,
+                      scale: focused ? 1.04 : 1.0,
                       child: SizedBox(
-                        width: 128,
+                        width: 110,
                         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                           Expanded(
                             child: Container(
@@ -889,7 +889,7 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       _hdr('$title (${list.length})'),
       SizedBox(
-        height: 236,
+        height: 196,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           addAutomaticKeepAlives: false,

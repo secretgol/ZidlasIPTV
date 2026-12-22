@@ -10,6 +10,7 @@ import 'l10n.dart';
 import 'launcher_ui.dart';
 import 'local_pair.dart';
 import 'models.dart';
+import 'pro_tools_views.dart';
 import 'stalker.dart';
 import 'store.dart';
 import 'theme.dart';
@@ -1970,6 +1971,18 @@ class SettingsView extends StatelessWidget {
               title: _t('player_title'),
               subtitle: Platform.isAndroid ? '$engineLabel · $hwLabel' : hwLabel,
               onTap: () => _showPlayerDialog(context),
+            ),
+          ),
+          (
+            'Oynatma',
+            'dns doh vpn wireguard failover deadlink loudness translate perf diag',
+            () => _bentoTile(
+              context: context,
+              icon: Icons.build_circle_outlined,
+              iconColor: kCyan,
+              title: 'Gelişmiş Araçlar & Teşhis',
+              subtitle: 'DNS/DoH • WireGuard • Failover • Ölü Link • Ses • Profil',
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => ProToolsScreen(s))),
             ),
           ),
           (
