@@ -7,7 +7,7 @@ import 'network_tools.dart';
 import 'store.dart';
 import 'theme.dart';
 
-/// Gelişmiş Araçlar & Teşhis (IPVIO-Stream + IPTV Deck özellik paketi).
+/// Gelişmiş Araçlar & Teşhis (TV için kompakt 2 sütunlu tasarım).
 class ProToolsScreen extends StatefulWidget {
   final AppState s;
   const ProToolsScreen(this.s, {super.key});
@@ -24,16 +24,14 @@ class _ProToolsScreenState extends State<ProToolsScreen> {
   WireguardSummary? _wgSummary;
   bool _loudness = false;
   bool _autoQuality = true;
-  String _perfProfile = 'balanced'; // balanced | performance | quality
+  String _perfProfile = 'balanced';
   String _subTarget = 'tr';
 
-  // Ölü link tarayıcı
   bool _scanning = false;
   int _scanDone = 0;
   int _scanTotal = 0;
   final List<Channel> _deadChannels = [];
 
-  // Teşhis
   int _chanCount = 0;
   int _movieCount = 0;
   int _seriesCount = 0;
@@ -172,220 +170,280 @@ class _ProToolsScreenState extends State<ProToolsScreen> {
     await _savePref('perf_profile', mode);
     await s.setLowRamMode(mode == 'performance');
     if (mounted) {
-      setState(() => _diagNote = 'Profil uygulandı: $mode (lowRam=${mode == 'performance'})');
+      setState(() => _diagNote = 'Profil: $mode (lowRam=${mode == 'performance'})');
     }
   }
 
   @override
   Widget build(BuildContext context) {
     final accent = Theme.of(context).colorScheme.primary;
-    return Scaffold(
-      appBar: AppBar(title: const Text('Gelişmiş Araçlar & Teşhis')),
-      body: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          _section('Ağ, Özel DNS (DoH) & Yedek Sunucu', Icons.dns_rounded, [
-            Wrap(spacing: 8, runSpacing: 8, children: [
-              for (final entry in kDohPresets.entries)
-                ChoiceChip(
-                  label: Text(entry.value.label),
-                  selected: _dohMode == entry.key,
-                  onSelected: (_) {
-                    setState(() => _dohMode = entry.key);
-                    _savePref('doh_mode', entry.key);
-                  },
-                ),
-              ChoiceChip(
-                label: const Text('Özel URL'),
-                selected: _dohMode == 'custom',
-                onSelected: (_) {
-                  setState(() => _dohMode = 'custom');
-                  _savePref('doh_mode', 'custom');
-                },
-              ),
-            ]),
-            if (_dohMode == 'custom') ...[
-              const SizedBox(height: 10),
-              TextField(
-                controller: _dohCustomCtrl,
-                decoration: const InputDecoration(
-                  labelText: 'Özel DoH URL (https://.../dns-query)',
-                  border: OutlineInputBorder(),
-                ),
-                onChanged: (v) => _savePref('doh_custom_url', v.trim()),
-              ),
-            ],
-            const SizedBox(height: 10),
-            Row(children: [
-              FilledButton.icon(
-                onPressed: _dohMode == 'off' ? null : _testDoh,
-                icon: const Icon(Icons.network_check_rounded),
-                label: const Text('DoH Test Et'),
-              ),
-              const SizedBox(width: 12),
-              Expanded(child: Text(_dohResult, style: const TextStyle(color: kTextSoft, fontSize: 12.5))),
-            ]),
-            const Divider(height: 24),
-            TextField(
-              controller: _failoverCtrl,
-              decoration: const InputDecoration(
-                labelText: 'Host Failover — Yedek Sunucular (virgülle ayırın)',
-                hintText: 'backup1.domain.com, backup2.domain.com:8080',
-                border: OutlineInputBorder(),
-              ),
-              onChanged: (v) => _savePref('failover_hosts', v.trim()),
+    final wide = MediaQuery.of(context).size.width >= 820;
+
+    final dohCard = _section('DNS (DoH) & Yedek Sunucu', Icons.dns_rounded, [
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final entry in kDohPresets.entries)
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            labelStyle: const TextStyle(fontSize: 11.5),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+            label: Text(entry.value.label),
+            selected: _dohMode == entry.key,
+            onSelected: (_) {
+              setState(() => _dohMode = entry.key);
+              _savePref('doh_mode', entry.key);
+            },
+          ),
+        ChoiceChip(
+          visualDensity: VisualDensity.compact,
+          labelStyle: const TextStyle(fontSize: 11.5),
+          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0),
+          label: const Text('Özel'),
+          selected: _dohMode == 'custom',
+          onSelected: (_) {
+            setState(() => _dohMode = 'custom');
+            _savePref('doh_mode', 'custom');
+          },
+        ),
+      ]),
+      if (_dohMode == 'custom') ...[
+        const SizedBox(height: 8),
+        TextField(
+          controller: _dohCustomCtrl,
+          style: const TextStyle(fontSize: 12),
+          decoration: const InputDecoration(
+            isDense: true,
+            labelText: 'Özel DoH URL',
+            border: OutlineInputBorder(),
+          ),
+          onChanged: (v) => _savePref('doh_custom_url', v.trim()),
+        ),
+      ],
+      const SizedBox(height: 8),
+      Row(children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          onPressed: _dohMode == 'off' ? null : _testDoh,
+          icon: const Icon(Icons.network_check_rounded, size: 15),
+          label: const Text('DoH Test'),
+        ),
+        const SizedBox(width: 8),
+        Expanded(child: Text(_dohResult, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kTextSoft, fontSize: 11.5))),
+      ]),
+      const SizedBox(height: 8),
+      TextField(
+        controller: _failoverCtrl,
+        style: const TextStyle(fontSize: 12),
+        decoration: const InputDecoration(
+          isDense: true,
+          labelText: 'Host Failover (virgülle ayırın)',
+          hintText: 'backup1.domain.com, backup2.domain.com',
+          border: OutlineInputBorder(),
+        ),
+        onChanged: (v) => _savePref('failover_hosts', v.trim()),
+      ),
+    ]);
+
+    final wgCard = _section('WireGuard VPN (.conf)', Icons.vpn_lock_rounded, [
+      const Text(
+        'Doğrulama ve kayıt için yapıştırın (sistem tüneli için Android VpnService gerekir).',
+        style: TextStyle(color: kTextSoft, fontSize: 11),
+      ),
+      const SizedBox(height: 6),
+      TextField(
+        controller: _wgCtrl,
+        maxLines: 3,
+        style: const TextStyle(fontSize: 11.5),
+        decoration: const InputDecoration(
+          isDense: true,
+          hintText: '[Interface]\nPrivateKey = ...\n[Peer]\nPublicKey = ...',
+          border: OutlineInputBorder(),
+        ),
+      ),
+      const SizedBox(height: 8),
+      Row(children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          onPressed: _saveWireguard,
+          icon: const Icon(Icons.verified_user_outlined, size: 15),
+          label: const Text('Kaydet'),
+        ),
+        const SizedBox(width: 8),
+        if (_wgSummary != null)
+          Expanded(
+            child: Text(
+              _wgSummary!.valid ? 'Hazır • ${_wgSummary!.endpoint}' : _wgSummary!.error,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: _wgSummary!.valid ? kOk : kLive, fontSize: 11.5),
             ),
-          ]),
-          const SizedBox(height: 16),
-          _section('WireGuard VPN Yapılandırması', Icons.vpn_lock_rounded, [
-            const Text(
-              'WireGuard .conf içeriğini yapıştırıp doğrulayabilirsiniz. (Tam sistem tüneli için Android VpnService izni gerekir.)',
-              style: TextStyle(color: kTextSoft, fontSize: 12.5),
-            ),
-            const SizedBox(height: 10),
-            TextField(
-              controller: _wgCtrl,
-              maxLines: 4,
-              decoration: const InputDecoration(
-                hintText: '[Interface]\nPrivateKey = ...\nAddress = ...\n[Peer]\nPublicKey = ...\nEndpoint = ...',
-                border: OutlineInputBorder(),
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(children: [
-              FilledButton.icon(
-                onPressed: _saveWireguard,
-                icon: const Icon(Icons.verified_user_outlined),
-                label: const Text('Doğrula ve Kaydet'),
-              ),
-              const SizedBox(width: 12),
-              if (_wgSummary != null)
-                Expanded(
-                  child: Text(
-                    _wgSummary!.valid
-                        ? 'Hazır • ${_wgSummary!.endpoint} • DNS: ${_wgSummary!.dns}'
-                        : _wgSummary!.error,
-                    style: TextStyle(color: _wgSummary!.valid ? kOk : kLive, fontSize: 12.5),
-                  ),
-                ),
-            ]),
-          ]),
-          const SizedBox(height: 16),
-          _section('Oynatıcı, Ses Dengeleme & Performans Profili', Icons.tune_rounded, [
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Ses Seviyesi Dengeleme (Loudness)'),
-              subtitle: const Text('Kanallar arası ani ses farklarını yumuşatır'),
-              value: _loudness,
-              onChanged: (v) {
-                setState(() => _loudness = v);
-                _savePref('loudness_normalize', v);
-              },
-            ),
-            SwitchListTile(
-              contentPadding: EdgeInsets.zero,
-              title: const Text('Otomatik Kalite Düşürme'),
-              subtitle: const Text('Takılma durumunda 4K → FHD → HD varyantına geçer'),
-              value: _autoQuality,
-              onChanged: (v) {
-                setState(() => _autoQuality = v);
-                _savePref('auto_quality_fallback', v);
-              },
-            ),
-            const SizedBox(height: 8),
-            const Text('Cihaz Performans Profili', style: TextStyle(fontWeight: FontWeight.w700)),
-            const SizedBox(height: 6),
-            Wrap(spacing: 8, children: [
-              for (final m in const [
-                ('balanced', 'Dengeli'),
-                ('performance', 'Hızlı TV (Düşük RAM)'),
-                ('quality', 'Yüksek Kalite'),
-              ])
-                ChoiceChip(
-                  label: Text(m.$2),
-                  selected: _perfProfile == m.$1,
-                  onSelected: (_) => _applyPerfProfile(m.$1),
-                ),
-            ]),
-            const SizedBox(height: 12),
-            Row(children: [
-              const Text('Altyazı Çeviri Dili: ', style: TextStyle(fontWeight: FontWeight.w700)),
-              const SizedBox(width: 8),
-              DropdownButton<String>(
-                value: _subTarget,
-                items: const [
-                  DropdownMenuItem(value: 'off', child: Text('Kapalı')),
-                  DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
-                  DropdownMenuItem(value: 'en', child: Text('English')),
-                  DropdownMenuItem(value: 'de', child: Text('Deutsch')),
-                  DropdownMenuItem(value: 'fr', child: Text('Français')),
-                  DropdownMenuItem(value: 'es', child: Text('Español')),
-                  DropdownMenuItem(value: 'ar', child: Text('العربية')),
-                ],
-                onChanged: (v) {
-                  if (v == null) return;
-                  setState(() => _subTarget = v);
-                  _savePref('sub_translate_lang', v);
-                },
-              ),
-            ]),
-            if (_diagNote.isNotEmpty)
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
-                child: Text(_diagNote, style: TextStyle(color: accent, fontSize: 12)),
-              ),
-          ]),
-          const SizedBox(height: 16),
-          _section('Ölü Link Tarayıcı & Veritabanı Teşhisi', Icons.health_and_safety_outlined, [
-            Text(
-              'Canlı: $_chanCount  •  Film: $_movieCount  •  Dizi: $_seriesCount  •  Favori Kanal: $_favCount  •  Listem: $_watchCount',
-              style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13),
-            ),
-            const SizedBox(height: 12),
-            if (_scanning) ...[
-              LinearProgressIndicator(value: _scanTotal > 0 ? _scanDone / _scanTotal : null),
-              const SizedBox(height: 6),
-              Text('Taranıyor: $_scanDone / $_scanTotal  •  Çalışmayan: ${_deadChannels.length}'),
-            ],
-            const SizedBox(height: 8),
-            Wrap(spacing: 10, runSpacing: 8, children: [
-              FilledButton.icon(
-                onPressed: _scanning ? () => setState(() => _scanning = false) : _scanDeadLinks,
-                icon: Icon(_scanning ? Icons.stop_rounded : Icons.radar_rounded),
-                label: Text(_scanning ? 'Durdur' : 'İlk 60 Kanalı Tara'),
-              ),
-              if (_deadChannels.isNotEmpty && !_scanning)
-                OutlinedButton.icon(
-                  onPressed: _hideDeadChannels,
-                  icon: const Icon(Icons.visibility_off_outlined, color: kLive),
-                  label: Text('${_deadChannels.length} Ölü Kanalı Gizle'),
-                ),
-              OutlinedButton.icon(
-                onPressed: _loadDiagCounts,
-                icon: const Icon(Icons.refresh_rounded),
-                label: const Text('Sayıları Yenile'),
-              ),
-            ]),
-          ]),
+          ),
+      ]),
+    ]);
+
+    final playerCard = _section('Oynatıcı, Ses & Performans', Icons.tune_rounded, [
+      SwitchListTile(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Ses Seviyesi Dengeleme', style: TextStyle(fontSize: 12.5)),
+        value: _loudness,
+        onChanged: (v) {
+          setState(() => _loudness = v);
+          _savePref('loudness_normalize', v);
+        },
+      ),
+      SwitchListTile(
+        dense: true,
+        visualDensity: VisualDensity.compact,
+        contentPadding: EdgeInsets.zero,
+        title: const Text('Otomatik Kalite Düşürme (4K→HD)', style: TextStyle(fontSize: 12.5)),
+        value: _autoQuality,
+        onChanged: (v) {
+          setState(() => _autoQuality = v);
+          _savePref('auto_quality_fallback', v);
+        },
+      ),
+      const SizedBox(height: 4),
+      Wrap(spacing: 6, runSpacing: 4, children: [
+        for (final m in const [
+          ('balanced', 'Dengeli'),
+          ('performance', 'Hızlı TV'),
+          ('quality', 'Yüksek Kalite'),
+        ])
+          ChoiceChip(
+            visualDensity: VisualDensity.compact,
+            labelStyle: const TextStyle(fontSize: 11.5),
+            label: Text(m.$2),
+            selected: _perfProfile == m.$1,
+            onSelected: (_) => _applyPerfProfile(m.$1),
+          ),
+      ]),
+      const SizedBox(height: 6),
+      Row(children: [
+        const Text('Altyazı Çeviri: ', style: TextStyle(fontSize: 12, fontWeight: FontWeight.w600)),
+        DropdownButton<String>(
+          isDense: true,
+          value: _subTarget,
+          style: const TextStyle(fontSize: 12, color: Colors.white),
+          items: const [
+            DropdownMenuItem(value: 'off', child: Text('Kapalı')),
+            DropdownMenuItem(value: 'tr', child: Text('Türkçe')),
+            DropdownMenuItem(value: 'en', child: Text('English')),
+            DropdownMenuItem(value: 'de', child: Text('Deutsch')),
+            DropdownMenuItem(value: 'fr', child: Text('Français')),
+            DropdownMenuItem(value: 'es', child: Text('Español')),
+            DropdownMenuItem(value: 'ar', child: Text('العربية')),
+          ],
+          onChanged: (v) {
+            if (v == null) return;
+            setState(() => _subTarget = v);
+            _savePref('sub_translate_lang', v);
+          },
+        ),
+        if (_diagNote.isNotEmpty) ...[
+          const SizedBox(width: 8),
+          Expanded(child: Text(_diagNote, overflow: TextOverflow.ellipsis, style: TextStyle(color: accent, fontSize: 11))),
         ],
+      ]),
+    ]);
+
+    final diagCard = _section('Ölü Link Tarayıcı & Teşhis', Icons.health_and_safety_outlined, [
+      Text(
+        'Canlı: $_chanCount • Film: $_movieCount • Dizi: $_seriesCount • Fav: $_favCount • Listem: $_watchCount',
+        style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 12),
+      ),
+      if (_scanning) ...[
+        const SizedBox(height: 6),
+        LinearProgressIndicator(value: _scanTotal > 0 ? _scanDone / _scanTotal : null, minHeight: 4),
+        const SizedBox(height: 4),
+        Text('$_scanDone / $_scanTotal • Ölü: ${_deadChannels.length}', style: const TextStyle(fontSize: 11.5)),
+      ],
+      const SizedBox(height: 8),
+      Wrap(spacing: 8, runSpacing: 6, children: [
+        FilledButton.icon(
+          style: FilledButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+            textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600),
+          ),
+          onPressed: _scanning ? () => setState(() => _scanning = false) : _scanDeadLinks,
+          icon: Icon(_scanning ? Icons.stop_rounded : Icons.radar_rounded, size: 15),
+          label: Text(_scanning ? 'Durdur' : 'İlk 60 Kanalı Tara'),
+        ),
+        if (_deadChannels.isNotEmpty && !_scanning)
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(
+              visualDensity: VisualDensity.compact,
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              textStyle: const TextStyle(fontSize: 12),
+            ),
+            onPressed: _hideDeadChannels,
+            icon: const Icon(Icons.visibility_off_outlined, size: 15, color: kLive),
+            label: Text('${_deadChannels.length} Ölü Gizle'),
+          ),
+        OutlinedButton.icon(
+          style: OutlinedButton.styleFrom(
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            textStyle: const TextStyle(fontSize: 12),
+          ),
+          onPressed: _loadDiagCounts,
+          icon: const Icon(Icons.refresh_rounded, size: 15),
+          label: const Text('Yenile'),
+        ),
+      ]),
+    ]);
+
+    return Scaffold(
+      appBar: AppBar(
+        toolbarHeight: 44,
+        title: const Text('Gelişmiş Araçlar & Teşhis', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
+      ),
+      body: ListView(
+        padding: const EdgeInsets.all(12),
+        children: wide
+            ? [
+                Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Expanded(child: Column(children: [dohCard, const SizedBox(height: 10), playerCard])),
+                  const SizedBox(width: 10),
+                  Expanded(child: Column(children: [wgCard, const SizedBox(height: 10), diagCard])),
+                ]),
+              ]
+            : [
+                dohCard,
+                const SizedBox(height: 10),
+                wgCard,
+                const SizedBox(height: 10),
+                playerCard,
+                const SizedBox(height: 10),
+                diagCard,
+              ],
       ),
     );
   }
 
   Widget _section(String title, IconData icon, List<Widget> children) => Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
           color: Theme.of(context).colorScheme.surface,
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
         ),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
-            Icon(icon, size: 19, color: kCyan),
-            const SizedBox(width: 8),
-            Expanded(child: Text(title, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800))),
+            Icon(icon, size: 16, color: kCyan),
+            const SizedBox(width: 6),
+            Expanded(child: Text(title, style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700))),
           ]),
-          const SizedBox(height: 12),
+          const SizedBox(height: 8),
           ...children,
         ]),
       );

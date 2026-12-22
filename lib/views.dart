@@ -2610,7 +2610,7 @@ class _VodViewState extends State<VodView> {
           top: 0,
           left: 0,
           right: 0,
-          height: 360,
+          height: 300,
           child: Stack(fit: StackFit.expand, children: [
             Opacity(
               opacity: 0.48,
@@ -2655,11 +2655,11 @@ class _VodViewState extends State<VodView> {
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         if (s.vodStatus.isNotEmpty)
           Padding(padding: const EdgeInsets.only(top: 6, left: 22), child: Text(s.vodStatus, style: Theme.of(context).textTheme.bodySmall)),
-        if (!widget.watchOnly && hero != null)
+        if (!widget.watchOnly && !_showRows && hero != null)
           _cinemaHeroHeader(hero, accent, visibleCats, catPrefix),
         Expanded(
           child: _showRows
-              ? _buildNetflixRows(accent)
+              ? _buildNetflixRows(accent, hero: hero, visibleCats: visibleCats, catPrefix: catPrefix)
               : (items.isEmpty && !busy
                   ? Center(
                       child: Padding(
@@ -2687,7 +2687,12 @@ class _VodViewState extends State<VodView> {
     ]);
   }
 
-  Widget _buildNetflixRows(Color accent) {
+  Widget _buildNetflixRows(
+    Color accent, {
+    MediaItem? hero,
+    List<String> visibleCats = const [],
+    String catPrefix = 'vod',
+  }) {
     if (_rowsLoading && _recentItems.isEmpty && _catRows.isEmpty) {
       return const Center(child: CircularProgressIndicator());
     }
@@ -2700,8 +2705,10 @@ class _VodViewState extends State<VodView> {
       );
     }
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 6, 16, 24),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       children: [
+        if (!widget.watchOnly && hero != null)
+          _cinemaHeroHeader(hero, accent, visibleCats, catPrefix),
         if (_recentItems.isNotEmpty)
           _posterRowSection(
             title: AppL10n.tr('recently_added'),
@@ -2733,18 +2740,18 @@ class _VodViewState extends State<VodView> {
     required VoidCallback onSeeAll,
   }) {
     final (cardW, rowH) = switch (s.cardSize) {
-      'small' => (114.0, 212.0),
-      'large' => (158.0, 276.0),
-      _ => (134.0, 240.0),
+      'small' => (100.0, 182.0),
+      'large' => (132.0, 232.0),
+      _ => (114.0, 204.0),
     };
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
       child: Padding(
-        padding: const EdgeInsets.only(bottom: 16),
+        padding: const EdgeInsets.only(bottom: 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           Row(children: [
             Expanded(
-              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 15.5, fontWeight: FontWeight.w800)),
+              child: Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w800)),
             ),
             TextButton.icon(
               onPressed: onSeeAll,
