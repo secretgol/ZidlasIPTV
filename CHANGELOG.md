@@ -1,5 +1,9 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.10
+### Güncelleme Kontrolü Sürüm Senkronizasyonu Düzeltmesi
+- **`kAppVersion` Düzeltmesi:** `lib/util.dart` içinde sabit kalan `'1.6.8'` sürüm numarası `String.fromEnvironment('APP_VERSION', defaultValue: '1.6.10')` olarak değiştirildi ve GitHub Actions derlemesinde `pubspec.yaml` sürümü otomatik aktarılacak şekilde bağlandı. Böylece en güncel sürüm kurulu olduğu halde sürekli "Yeni sürüm mevcut" uyarısı çıkma sorunu kalıcı olarak giderildi.
+
 ## v1.6.9
 ### Birleşik Favoriler, Film Devam Et/Baştan Başlat, Uygulama İçi APK Güncelleyici & Yeni TV Araçları
 - **Birleşik Favoriler Ekranı (`FavoritesView`):** Canlı TV, Filmler ve Diziler tek ekranda sayaçlarıyla (`Canlı (X) · Filmler (Y) · Diziler (Z)`) birleştirildi; canlı favori yoksa dolu sekmeye otomatik geçiş eklendi.
