@@ -121,48 +121,58 @@ class _SettingsBodyHostState extends State<_SettingsBodyHost> {
 
   @override
   Widget build(BuildContext context) {
-    final searchBar = Focus(
-      onKeyEvent: (_, ev) {
-        if (ev is KeyDownEvent && ev.logicalKey == LogicalKeyboardKey.arrowDown) {
-          FocusScope.of(context).nextFocus();
-          return KeyEventResult.handled;
-        }
-        return KeyEventResult.ignored;
-      },
-      child: TextField(
-        controller: _ctrl,
-        focusNode: _focus,
-        textInputAction: TextInputAction.search,
-        onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
-        onSubmitted: (_) => FocusScope.of(context).nextFocus(),
-        style: const TextStyle(fontSize: 12),
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: widget.hintText,
-          prefixIcon: const Icon(Icons.search_rounded, size: 16),
-          suffixIcon: _q.isNotEmpty
-              ? IconButton(
-                  icon: const Icon(Icons.close_rounded, size: 15),
-                  onPressed: () {
-                    _ctrl.clear();
-                    setState(() => _q = '');
-                  },
-                )
-              : null,
-          filled: true,
-          fillColor: const Color(0xFF171C26),
-          contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
-          border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9),
-            borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(9),
-            borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
+    final searchBar = Align(
+      alignment: Alignment.centerLeft,
+      child: SizedBox(
+        width: 280,
+        height: 34,
+        child: Focus(
+          onKeyEvent: (_, ev) {
+            if (ev is KeyDownEvent && ev.logicalKey == LogicalKeyboardKey.arrowDown) {
+              FocusScope.of(context).nextFocus();
+              return KeyEventResult.handled;
+            }
+            return KeyEventResult.ignored;
+          },
+          child: TextField(
+            controller: _ctrl,
+            focusNode: _focus,
+            textInputAction: TextInputAction.search,
+            onChanged: (v) => setState(() => _q = v.trim().toLowerCase()),
+            onSubmitted: (_) => FocusScope.of(context).nextFocus(),
+            style: const TextStyle(fontSize: 12),
+            decoration: InputDecoration(
+              isDense: true,
+              hintText: widget.hintText,
+              prefixIcon: const Icon(Icons.search_rounded, size: 15),
+              prefixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              suffixIcon: _q.isNotEmpty
+                  ? IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                      icon: const Icon(Icons.close_rounded, size: 14),
+                      onPressed: () {
+                        _ctrl.clear();
+                        setState(() => _q = '');
+                      },
+                    )
+                  : null,
+              filled: true,
+              fillColor: const Color(0xFF171C26),
+              contentPadding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: Colors.white.withValues(alpha: 0.12)),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(18),
+                borderSide: BorderSide(color: Theme.of(context).colorScheme.primary, width: 1.8),
+              ),
+            ),
           ),
         ),
       ),

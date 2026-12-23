@@ -126,7 +126,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           child: Align(
             alignment: Alignment.centerLeft,
             child: SizedBox(
-              width: 260,
+              width: 210,
               child: StatefulBuilder(builder: (ctx, setLocal) {
                 return InkWell(
                   borderRadius: BorderRadius.circular(20),
@@ -135,7 +135,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                   child: Builder(builder: (innerCtx) {
                     final focused = Focus.of(innerCtx).hasFocus;
                     return Container(
-                      height: 34,
+                      height: 32,
                       padding: const EdgeInsets.symmetric(horizontal: 12),
                       decoration: BoxDecoration(
                         color: focused ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.08),
