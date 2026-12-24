@@ -105,13 +105,32 @@ class _ZidlasRootAppState extends State<_ZidlasRootApp> {
       theme: buildTheme(s.themeId, s.customAccentHex, s.fontStyle),
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        return MediaQuery(
-          data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
+        final isOversizedTv = Platform.isAndroid &&
+            mq.size.width > mq.size.height &&
+            mq.size.width >= 760 &&
+            mq.size.width < 1180 &&
+            mq.devicePixelRatio > 1.15;
+        final tvScale = isOversizedTv ? (mq.size.width / 1280.0).clamp(0.72, 0.92) : 1.0;
+        final virtualSize = tvScale < 1.0 ? mq.size / tvScale : mq.size;
+        Widget content = MediaQuery(
+          data: mq.copyWith(
+            size: virtualSize,
+            padding: tvScale < 1.0 ? mq.padding / tvScale : mq.padding,
+            viewPadding: tvScale < 1.0 ? mq.viewPadding / tvScale : mq.viewPadding,
+            textScaler: TextScaler.linear(s.textScale),
+          ),
           child: Directionality(
             textDirection: AppL10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
             child: child ?? const SizedBox.shrink(),
           ),
         );
+        if (tvScale < 1.0) {
+          content = FittedBox(
+            fit: BoxFit.contain,
+            child: SizedBox(width: virtualSize.width, height: virtualSize.height, child: content),
+          );
+        }
+        return content;
       },
       // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
       // Not: LogicalKeyboardKey.enter burada ezilmez; aksi halde TextField ve ekran klavyesi girişini bozar.
@@ -136,13 +155,17 @@ class _HomeScreenState extends State<HomeScreen> {
   int tab = 0;
   final Set<int> _visitedTabs = <int>{0};
   final Map<int, FocusNode> _topNavFocusNodes = <int, FocusNode>{};
+  final Map<int, FocusNode> _sideNavFocusNodes = <int, FocusNode>{};
   bool _sidebarHasFocus = false;
   DateTime? _lastBackPress;
 
   FocusNode _navFocusNode(int index) =>
       _topNavFocusNodes.putIfAbsent(index, () => FocusNode(debugLabel: 'topNav_$index'));
 
-  void _setTab(int index, {bool focusPill = false}) {
+  FocusNode _sideFocusNode(int index) =>
+      _sideNavFocusNodes.putIfAbsent(index, () => FocusNode(debugLabel: 'sideNav_$index'));
+
+  void _setTab(int index, {bool focusPill = false, bool focusSide = false}) {
     setState(() {
       tab = index;
       _visitedTabs.add(index);
@@ -152,12 +175,35 @@ class _HomeScreenState extends State<HomeScreen> {
       if (node != null && node.canRequestFocus) {
         node.requestFocus();
       }
+    } else if (focusSide) {
+      final node = _sideNavFocusNodes[index];
+      if (node != null && node.canRequestFocus) {
+        node.requestFocus();
+      }
+    } else {
+      final sideHadFocus = _sideNavFocusNodes.values.any((n) => n.hasFocus);
+      if (sideHadFocus) {
+        final node = _sideNavFocusNodes[index];
+        if (node != null && node.canRequestFocus) {
+          node.requestFocus();
+        }
+      }
+      final topHadFocus = _topNavFocusNodes.values.any((n) => n.hasFocus);
+      if (topHadFocus) {
+        final node = _topNavFocusNodes[index];
+        if (node != null && node.canRequestFocus) {
+          node.requestFocus();
+        }
+      }
     }
   }
 
   @override
   void dispose() {
     for (final node in _topNavFocusNodes.values) {
+      node.dispose();
+    }
+    for (final node in _sideNavFocusNodes.values) {
       node.dispose();
     }
     super.dispose();
@@ -238,89 +284,108 @@ class _HomeScreenState extends State<HomeScreen> {
     final mm = now.minute.toString().padLeft(2, '0');
     final isGlass = isGlassTheme(s.themeId);
     final isLiquid = isLiquidGlassTheme(s.themeId);
-    return Container(
-      height: 62,
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: isLiquid ? 0.72 : 0.96),
-            Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.0),
-          ],
-        ),
-      ),
-      child: Row(children: [
-        // Sol: Zıdlas IPTV Cam Rozet
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: isGlass ? 0.12 : 0.08),
-            borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.22 : 0.12)),
-          ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 22,
-              height: 22,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(colors: [accent, const Color(0xFF22D3EE)]),
-                borderRadius: BorderRadius.circular(6),
+    return LayoutBuilder(builder: (context, bc) {
+      final showBrandText = bc.maxWidth >= 1140;
+      return Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 1220),
+          child: Container(
+            height: 48,
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Theme.of(context).scaffoldBackgroundColor.withValues(alpha: isLiquid ? 0.70 : 0.94),
+                  Theme.of(context).scaffoldBackgroundColor.withValues(alpha: 0.0),
+                ],
               ),
-              child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 15),
             ),
-            const SizedBox(width: 8),
-            const Text('Zıdlas Stream', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 13.5, letterSpacing: -0.2)),
-          ]),
-        ),
-        const SizedBox(width: 10),
-        // Orta: tvOS Yüzen Buzlu Cam Hap Menü
-        Expanded(
-          child: Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
-              decoration: isLiquid
-                  ? liquidGlassBox(radius: 28, focused: false, accent: accent, fillAlpha: 0.62)
-                  : BoxDecoration(
-                      color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(28),
-                      border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.20 : 0.12)),
-                      boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.35), blurRadius: 16, offset: const Offset(0, 6))],
-                    ),
-              child: SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
+            child: Row(children: [
+              // Sol: Kompakt Zıdlas Rozeti
+              Container(
+                padding: EdgeInsets.symmetric(horizontal: showBrandText ? 9 : 6, vertical: 4),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: isGlass ? 0.10 : 0.07),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.18 : 0.10)),
+                ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  for (var i = 0; i < _topBarNav.length; i++)
-                    _topNavPill(_topBarNav[i].$3, _topBarNav[i].$1, AppL10n.t(s.appLang, _topBarNav[i].$2), order: i),
+                  Container(
+                    width: 19,
+                    height: 19,
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(colors: [accent, const Color(0xFF22D3EE)]),
+                      borderRadius: BorderRadius.circular(5),
+                    ),
+                    child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 13),
+                  ),
+                  if (showBrandText) ...[
+                    const SizedBox(width: 6),
+                    const Text('Zıdlas', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 12, letterSpacing: -0.2)),
+                  ],
                 ]),
               ),
-            ),
+              const SizedBox(width: 8),
+              // Orta: Kompakt Yüzen Buzlu Cam Hap Menü
+              Expanded(
+                child: Center(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
+                    decoration: isLiquid
+                        ? liquidGlassBox(radius: 22, focused: false, accent: accent, fillAlpha: 0.58)
+                        : BoxDecoration(
+                            color: isGlass ? const Color(0xCC1B253A) : Theme.of(context).colorScheme.surface.withValues(alpha: 0.92),
+                            borderRadius: BorderRadius.circular(22),
+                            border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.18 : 0.11)),
+                            boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.28), blurRadius: 12, offset: const Offset(0, 4))],
+                          ),
+                    child: SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (var i = 0; i < _topBarNav.length; i++)
+                          _topNavPill(_topBarNav[i].$3, _topBarNav[i].$1, AppL10n.t(s.appLang, _topBarNav[i].$2), order: i),
+                      ]),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              // Sağ: Kompakt Aksiyonlar + Saat
+              Row(mainAxisSize: MainAxisSize.min, children: [
+                IconButton(
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: AppL10n.t(s.appLang, 'all_apps_title'),
+                  onPressed: () => showAllAppsModal(context, s, onNavigateTab: _setTab),
+                  icon: const Icon(Icons.apps_rounded, size: 17, color: kTextSoft),
+                ),
+                IconButton(
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: AppL10n.t(s.appLang, 'control_center_title'),
+                  onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: _setTab),
+                  icon: Icon(Icons.tune_rounded, size: 17, color: accent),
+                ),
+                IconButton(
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  padding: EdgeInsets.zero,
+                  visualDensity: VisualDensity.compact,
+                  tooltip: AppL10n.t(s.appLang, 'multiview'),
+                  onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
+                  icon: const Icon(Icons.grid_view_rounded, size: 17, color: kGold),
+                ),
+                const SizedBox(width: 4),
+                Text('$hh:$mm', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSoft)),
+              ]),
+            ]),
           ),
         ),
-        const SizedBox(width: 10),
-        // Sağ: Tüm Uygulamalar + Kontrol Merkezi + Çoklu Görünüm + Saat
-        Row(mainAxisSize: MainAxisSize.min, children: [
-          IconButton(
-            tooltip: AppL10n.t(s.appLang, 'all_apps_title'),
-            onPressed: () => showAllAppsModal(context, s, onNavigateTab: _setTab),
-            icon: const Icon(Icons.apps_rounded, size: 19, color: kTextSoft),
-          ),
-          IconButton(
-            tooltip: AppL10n.t(s.appLang, 'control_center_title'),
-            onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: _setTab),
-            icon: Icon(Icons.tune_rounded, size: 19, color: accent),
-          ),
-          IconButton(
-            tooltip: AppL10n.t(s.appLang, 'multiview'),
-            onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
-            icon: const Icon(Icons.grid_view_rounded, size: 19, color: kGold),
-          ),
-          const SizedBox(width: 4),
-          Text('$hh:$mm', style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600, color: kTextSoft)),
-        ]),
-      ]),
-    );
+      );
+    });
   }
 
   Widget _topNavPill(int index, IconData icon, String label, {int order = 0}) {
@@ -328,14 +393,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final accent = Theme.of(context).colorScheme.primary;
     final focusNode = _navFocusNode(index);
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 2),
+      padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: FocusTraversalOrder(
         order: NumericFocusOrder(order.toDouble()),
         child: StatefulBuilder(builder: (ctx, setLocal) {
           return InkWell(
             focusNode: focusNode,
             autofocus: index == 0,
-            borderRadius: BorderRadius.circular(22),
+            borderRadius: BorderRadius.circular(18),
             onFocusChange: (_) => setLocal(() {}),
             onTap: () => _setTab(index, focusPill: true),
             child: Builder(builder: (innerCtx) {
@@ -343,29 +408,29 @@ class _HomeScreenState extends State<HomeScreen> {
               final textColor = active ? const Color(0xFF0A0F1D) : (focused ? Colors.white : kTextSoft);
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
-                padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 7),
+                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
                 decoration: BoxDecoration(
                   color: active
                       ? Colors.white
                       : focused
                           ? Colors.white.withValues(alpha: 0.16)
                           : Colors.transparent,
-                  borderRadius: BorderRadius.circular(22),
+                  borderRadius: BorderRadius.circular(18),
                   border: Border.all(
                     color: focused ? accent : Colors.transparent,
-                    width: focused ? 2 : 1,
+                    width: focused ? 1.8 : 1,
                   ),
                   boxShadow: (focused && active)
-                      ? [BoxShadow(color: Colors.white.withValues(alpha: 0.35), blurRadius: 12, spreadRadius: 0.5)]
+                      ? [BoxShadow(color: Colors.white.withValues(alpha: 0.30), blurRadius: 10, spreadRadius: 0.4)]
                       : null,
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 16, color: textColor),
-                  const SizedBox(width: 6),
+                  Icon(icon, size: 14, color: textColor),
+                  const SizedBox(width: 4.5),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 12.5,
+                      fontSize: 11.5,
                       fontWeight: (active || focused) ? FontWeight.w800 : FontWeight.w600,
                       color: textColor,
                     ),
@@ -533,6 +598,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _navTile(int index, IconData icon, String label, {int order = 0, bool expanded = false}) {
     final active = tab == index;
     final accent = Theme.of(context).colorScheme.primary;
+    final focusNode = _sideFocusNode(index);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 1),
       child: FocusTraversalOrder(
@@ -541,11 +607,12 @@ class _HomeScreenState extends State<HomeScreen> {
           message: label,
           child: StatefulBuilder(builder: (ctx, setLocal) {
             return InkWell(
+              focusNode: focusNode,
               autofocus: index == 0,
               borderRadius: BorderRadius.circular(9),
               focusColor: accent.withValues(alpha: 0.34),
               onFocusChange: (_) => setLocal(() {}),
-              onTap: () => _setTab(index),
+              onTap: () => _setTab(index, focusSide: true),
               child: Builder(builder: (innerCtx) {
                 final focused = Focus.of(innerCtx).hasFocus;
                 return AnimatedContainer(
@@ -758,10 +825,19 @@ class _HomeScreenState extends State<HomeScreen> {
                       ? FocusTraversalGroup(
                           policy: ReadingOrderTraversalPolicy(),
                           child: s.sidebarSide == 'top'
-                              ? Column(children: [
-                                  FocusTraversalGroup(child: _tvosTopBar(s)),
-                                  Expanded(child: FocusTraversalGroup(child: body)),
-                                ])
+                              ? Builder(builder: (ctx) {
+                                  final mq = MediaQuery.of(ctx);
+                                  final tvOverscanPad = Platform.isAndroid && mq.padding.top < 8;
+                                  return Padding(
+                                    padding: tvOverscanPad
+                                        ? const EdgeInsets.fromLTRB(22, 10, 22, 6)
+                                        : const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                                    child: Column(children: [
+                                      FocusTraversalGroup(child: _tvosTopBar(s)),
+                                      Expanded(child: FocusTraversalGroup(child: body)),
+                                    ]),
+                                  );
+                                })
                               : Row(
                                   children: s.sidebarSide == 'right'
                                       ? [

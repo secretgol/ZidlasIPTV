@@ -4025,27 +4025,118 @@ class _ContinueListState extends State<_ContinueList> {
   @override
   Widget build(BuildContext context) {
     if (list.isEmpty) return Center(child: Text(AppL10n.tr('empty_continue')));
-    return ListView(children: [
-      for (final h in list)
-        ListTile(
-          leading: SizedBox(
-            width: 44,
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(6),
-              child: h.poster.isEmpty
-                  ? const Icon(Icons.movie_outlined)
-                  : Image.network(h.poster, fit: BoxFit.cover, cacheWidth: 120, filterQuality: FilterQuality.low, errorBuilder: (_, __, ___) => const Icon(Icons.movie_outlined)),
-            ),
-          ),
-          title: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-          subtitle: Padding(
-            padding: const EdgeInsets.only(top: 6),
-            child: LinearProgressIndicator(value: (h.pos / h.dur).clamp(0.0, 1.0).toDouble(), minHeight: 3, color: kCyan),
-          ),
-          trailing: const Icon(Icons.play_arrow_rounded, color: kCyan),
-          onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(s, h.toPlay()))),
+    final accent = Theme.of(context).colorScheme.primary;
+    return LayoutBuilder(builder: (_, c) {
+      final cols = c.maxWidth >= 820 ? 2 : 1;
+      return GridView.builder(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 20),
+        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+          crossAxisCount: cols,
+          mainAxisExtent: 86,
+          crossAxisSpacing: 12,
+          mainAxisSpacing: 10,
         ),
-    ]);
+        itemCount: list.length,
+        itemBuilder: (_, i) {
+          final h = list[i];
+          final prog = h.dur > 0 ? (h.pos / h.dur).clamp(0.0, 1.0).toDouble() : 0.0;
+          final pct = h.dur > 0 ? '%${(prog * 100).round()}' : '';
+          final timeLabel = h.dur > 0
+              ? '${formatDuration(h.pos)} / ${formatDuration(h.dur)}  •  $pct'
+              : formatDuration(h.pos);
+          return StatefulBuilder(builder: (ctx, setLocal) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(12),
+              onFocusChange: (_) => setLocal(() {}),
+              onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(s, h.toPlay()))),
+              child: Builder(builder: (innerCtx) {
+                final focused = Focus.of(innerCtx).hasFocus;
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 110),
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: focused ? Colors.white.withValues(alpha: 0.12) : Theme.of(context).colorScheme.surface,
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: focused ? Colors.white : kBorderSoft,
+                      width: focused ? 2.0 : 1.0,
+                    ),
+                  ),
+                  child: Row(children: [
+                    Container(
+                      width: 52,
+                      height: 70,
+                      decoration: BoxDecoration(
+                        color: kSurface2,
+                        borderRadius: BorderRadius.circular(8),
+                        border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: h.poster.isEmpty
+                          ? Icon(h.kind == 'series' ? Icons.tv_rounded : Icons.movie_outlined, color: accent, size: 24)
+                          : Image.network(
+                              h.poster,
+                              fit: BoxFit.cover,
+                              cacheWidth: 140,
+                              filterQuality: FilterQuality.low,
+                              errorBuilder: (_, __, ___) =>
+                                  Icon(h.kind == 'series' ? Icons.tv_rounded : Icons.movie_outlined, color: accent, size: 24),
+                            ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            h.title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(height: 5),
+                          Text(
+                            timeLabel,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(fontSize: 11.5, color: kTextSoft, fontWeight: FontWeight.w500),
+                          ),
+                          const SizedBox(height: 7),
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(3),
+                            child: LinearProgressIndicator(
+                              value: prog,
+                              minHeight: 4,
+                              color: kCyan,
+                              backgroundColor: Colors.white.withValues(alpha: 0.12),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Container(
+                      width: 34,
+                      height: 34,
+                      decoration: BoxDecoration(
+                        color: focused ? kCyan : kCyan.withValues(alpha: 0.16),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(
+                        Icons.play_arrow_rounded,
+                        size: 20,
+                        color: focused ? const Color(0xFF0A0F1D) : kCyan,
+                      ),
+                    ),
+                  ]),
+                );
+              }),
+            );
+          });
+        },
+      );
+    });
   }
 }
 

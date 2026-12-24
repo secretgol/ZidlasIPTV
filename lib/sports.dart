@@ -154,7 +154,11 @@ class SportsService {
           statusLabel = shortDetail.isNotEmpty ? shortDetail : AppL10n.tr('sp_upcoming');
         }
 
-        if (competitors.length >= 2) {
+        final isTeamMatch = lg.id != 'f1' &&
+            competitors.length == 2 &&
+            competitors.every((c) => c is Map && c['team'] is Map && (c['team'] as Map).isNotEmpty);
+
+        if (isTeamMatch) {
           Map homeC = competitors.first as Map;
           Map awayC = competitors[1] as Map;
           for (final c in competitors) {
@@ -163,8 +167,9 @@ class SportsService {
           }
           final hTeam = homeC['team'] as Map? ?? const {};
           final aTeam = awayC['team'] as Map? ?? const {};
-          final homeName = '${hTeam['shortDisplayName'] ?? hTeam['displayName'] ?? hTeam['name'] ?? 'Home'}';
-          final awayName = '${aTeam['shortDisplayName'] ?? aTeam['displayName'] ?? aTeam['name'] ?? 'Away'}';
+          final homeName = '${hTeam['shortDisplayName'] ?? hTeam['displayName'] ?? hTeam['name'] ?? ''}'.trim();
+          final awayName = '${aTeam['shortDisplayName'] ?? aTeam['displayName'] ?? aTeam['name'] ?? ''}'.trim();
+          if (homeName.isEmpty || awayName.isEmpty) continue;
           out.add(SportsMatch(
             id: '${ev['id'] ?? '${lg.id}_${out.length}'}',
             leagueId: lg.id,
@@ -182,13 +187,25 @@ class SportsService {
             keywords: [homeName, awayName, ...lg.broadcasterKeywords],
           ));
         } else {
-          // F1 / tekil yarış etkinliği
-          final evName = '${ev['shortName'] ?? ev['name'] ?? lg.name}';
+          // F1 / motor sporları / tekil etkinlik
+          final rawEvName = '${ev['shortName'] ?? ev['name'] ?? ''}'.trim();
+          if (rawEvName.isEmpty) continue;
+          String leader = '';
+          if (isLive || isFinished) {
+            for (final c in competitors) {
+              if (c is Map && (c['winner'] == true || '${c['order']}' == '1')) {
+                final ath = c['athlete'] as Map? ?? const {};
+                leader = '${ath['shortName'] ?? ath['displayName'] ?? ''}'.trim();
+                if (leader.isNotEmpty) break;
+              }
+            }
+          }
+          final evTitle = leader.isNotEmpty ? '$rawEvName · $leader' : rawEvName;
           out.add(SportsMatch(
             id: '${ev['id'] ?? '${lg.id}_${out.length}'}',
             leagueId: lg.id,
             leagueName: lg.name,
-            home: evName,
+            home: evTitle,
             away: '',
             homeScore: '',
             awayScore: '',
@@ -198,7 +215,7 @@ class SportsService {
             isLive: isLive,
             isFinished: isFinished,
             startTime: dt,
-            keywords: [...lg.broadcasterKeywords, 'formula'],
+            keywords: [rawEvName, ...lg.broadcasterKeywords, 'formula'],
           ));
         }
       }

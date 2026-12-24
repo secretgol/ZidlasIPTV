@@ -112,7 +112,10 @@ class _EpgGridViewState extends State<EpgGridView> {
     );
     final from = _dayStart.millisecondsSinceEpoch ~/ 1000;
     final to = from + 86400;
-    final map = await Db.programmesBatch(src, [for (final c in list) c.epgId], from, to);
+    final rawMap = await Db.programmesBatch(src, [for (final c in list) c.epgId], from, to);
+    final map = <String, List<Programme>>{
+      for (final e in rawMap.entries) e.key: _sanitizeProgrammes(e.value),
+    };
     if (!mounted) return;
     setState(() {
       _channels = list;
@@ -490,6 +493,40 @@ class _EpgGridViewState extends State<EpgGridView> {
     ]);
   }
 
+  static List<Programme> _sanitizeProgrammes(List<Programme> raw) {
+    if (raw.isEmpty) return const [];
+    const maxNormalDur = 6 * 3600;
+    final sorted = [...raw]..sort((a, b) {
+        final cmp = a.start.compareTo(b.start);
+        if (cmp != 0) return cmp;
+        return (a.stop - a.start).compareTo(b.stop - b.start);
+      });
+    final normals = [for (final p in sorted) if (p.stop > p.start && (p.stop - p.start) <= maxNormalDur) p];
+    final filtered = <Programme>[];
+    for (final p in sorted) {
+      if (p.stop <= p.start) continue;
+      final dur = p.stop - p.start;
+      if (dur > maxNormalDur) {
+        final overlapsNormal = normals.any((n) => n.start < p.stop && n.stop > p.start);
+        if (overlapsNormal) continue;
+      }
+      if (filtered.isNotEmpty && filtered.last.start == p.start) continue;
+      filtered.add(p);
+    }
+    final out = <Programme>[];
+    for (var i = 0; i < filtered.length; i++) {
+      final cur = filtered[i];
+      var end = cur.stop > cur.start + maxNormalDur ? cur.start + 4 * 3600 : cur.stop;
+      if (i + 1 < filtered.length && end > filtered[i + 1].start) {
+        end = filtered[i + 1].start;
+      }
+      if (end - cur.start >= 60) {
+        out.add(Programme(cur.start, end, cur.title, cur.desc));
+      }
+    }
+    return out;
+  }
+
   Widget _progCell(Channel c, Programme p, int dayStart, int now) {
     final sSec = p.start < dayStart ? dayStart : p.start;
     final eSec = p.stop > dayStart + 86400 ? dayStart + 86400 : p.stop;
@@ -502,7 +539,7 @@ class _EpgGridViewState extends State<EpgGridView> {
       left: left,
       top: 4,
       bottom: 4,
-      width: w - 3,
+      width: (w - 3).clamp(16.0, 2000.0),
       child: StatefulBuilder(builder: (ctx, setLocal) {
         return InkWell(
           borderRadius: BorderRadius.circular(8),
@@ -518,6 +555,7 @@ class _EpgGridViewState extends State<EpgGridView> {
           child: Builder(builder: (innerCtx) {
             final focused = Focus.of(innerCtx).hasFocus;
             return Container(
+              clipBehavior: Clip.hardEdge,
               padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
               decoration: BoxDecoration(
                 color: focused
