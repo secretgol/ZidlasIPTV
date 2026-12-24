@@ -288,10 +288,10 @@ class _HomeScreenState extends State<HomeScreen> {
       final showBrandText = bc.maxWidth >= 1140;
       return Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1220),
+          constraints: const BoxConstraints(maxWidth: 1380),
           child: Container(
-            height: 48,
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+            height: 46,
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -408,7 +408,7 @@ class _HomeScreenState extends State<HomeScreen> {
               final textColor = active ? const Color(0xFF0A0F1D) : (focused ? Colors.white : kTextSoft);
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 120),
-                padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 5),
                 decoration: BoxDecoration(
                   color: active
                       ? Colors.white
@@ -425,12 +425,12 @@ class _HomeScreenState extends State<HomeScreen> {
                       : null,
                 ),
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 14, color: textColor),
-                  const SizedBox(width: 4.5),
+                  Icon(icon, size: 13.5, color: textColor),
+                  const SizedBox(width: 4),
                   Text(
                     label,
                     style: TextStyle(
-                      fontSize: 11.5,
+                      fontSize: 11,
                       fontWeight: (active || focused) ? FontWeight.w800 : FontWeight.w600,
                       color: textColor,
                     ),
