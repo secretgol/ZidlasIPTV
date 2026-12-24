@@ -105,32 +105,13 @@ class _ZidlasRootAppState extends State<_ZidlasRootApp> {
       theme: buildTheme(s.themeId, s.customAccentHex, s.fontStyle),
       builder: (context, child) {
         final mq = MediaQuery.of(context);
-        final isOversizedTv = Platform.isAndroid &&
-            mq.size.width > mq.size.height &&
-            mq.size.width >= 760 &&
-            mq.size.width < 1180 &&
-            mq.devicePixelRatio > 1.15;
-        final tvScale = isOversizedTv ? (mq.size.width / 1280.0).clamp(0.72, 0.92) : 1.0;
-        final virtualSize = tvScale < 1.0 ? mq.size / tvScale : mq.size;
-        Widget content = MediaQuery(
-          data: mq.copyWith(
-            size: virtualSize,
-            padding: tvScale < 1.0 ? mq.padding / tvScale : mq.padding,
-            viewPadding: tvScale < 1.0 ? mq.viewPadding / tvScale : mq.viewPadding,
-            textScaler: TextScaler.linear(s.textScale),
-          ),
+        return MediaQuery(
+          data: mq.copyWith(textScaler: TextScaler.linear(s.textScale)),
           child: Directionality(
             textDirection: AppL10n.isRtl ? TextDirection.rtl : TextDirection.ltr,
             child: child ?? const SizedBox.shrink(),
           ),
         );
-        if (tvScale < 1.0) {
-          content = FittedBox(
-            fit: BoxFit.contain,
-            child: SizedBox(width: virtualSize.width, height: virtualSize.height, child: content),
-          );
-        }
-        return content;
       },
       // Android TV / Google TV / Fire TV kumanda OK (select) tuşu desteği
       // Not: LogicalKeyboardKey.enter burada ezilmez; aksi halde TextField ve ekran klavyesi girişini bozar.
@@ -285,13 +266,14 @@ class _HomeScreenState extends State<HomeScreen> {
     final isGlass = isGlassTheme(s.themeId);
     final isLiquid = isLiquidGlassTheme(s.themeId);
     return LayoutBuilder(builder: (context, bc) {
-      final showBrandText = bc.maxWidth >= 1140;
+      final showBrandText = bc.maxWidth >= 1160;
+      final compactPills = bc.maxWidth < 1120;
       return Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 1380),
+          constraints: const BoxConstraints(maxWidth: 1320),
           child: Container(
             height: 46,
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
             decoration: BoxDecoration(
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
@@ -327,7 +309,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   ],
                 ]),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               // Orta: Kompakt Yüzen Buzlu Cam Hap Menü
               Expanded(
                 child: Center(
@@ -345,41 +327,47 @@ class _HomeScreenState extends State<HomeScreen> {
                       scrollDirection: Axis.horizontal,
                       child: Row(mainAxisSize: MainAxisSize.min, children: [
                         for (var i = 0; i < _topBarNav.length; i++)
-                          _topNavPill(_topBarNav[i].$3, _topBarNav[i].$1, AppL10n.t(s.appLang, _topBarNav[i].$2), order: i),
+                          _topNavPill(
+                            _topBarNav[i].$3,
+                            _topBarNav[i].$1,
+                            AppL10n.t(s.appLang, _topBarNav[i].$2),
+                            order: i,
+                            compact: compactPills,
+                          ),
                       ]),
                     ),
                   ),
                 ),
               ),
-              const SizedBox(width: 8),
+              const SizedBox(width: 6),
               // Sağ: Kompakt Aksiyonlar + Saat
               Row(mainAxisSize: MainAxisSize.min, children: [
                 IconButton(
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   tooltip: AppL10n.t(s.appLang, 'all_apps_title'),
                   onPressed: () => showAllAppsModal(context, s, onNavigateTab: _setTab),
-                  icon: const Icon(Icons.apps_rounded, size: 17, color: kTextSoft),
+                  icon: const Icon(Icons.apps_rounded, size: 16.5, color: kTextSoft),
                 ),
                 IconButton(
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   tooltip: AppL10n.t(s.appLang, 'control_center_title'),
                   onPressed: () => showControlCenterDrawer(context, s, onNavigateTab: _setTab),
-                  icon: Icon(Icons.tune_rounded, size: 17, color: accent),
+                  icon: Icon(Icons.tune_rounded, size: 16.5, color: accent),
                 ),
                 IconButton(
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
                   padding: EdgeInsets.zero,
                   visualDensity: VisualDensity.compact,
                   tooltip: AppL10n.t(s.appLang, 'multiview'),
                   onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
-                  icon: const Icon(Icons.grid_view_rounded, size: 17, color: kGold),
+                  icon: const Icon(Icons.grid_view_rounded, size: 16.5, color: kGold),
                 ),
                 const SizedBox(width: 4),
-                Text('$hh:$mm', style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: kTextSoft)),
+                Text('$hh:$mm', style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w600, color: kTextSoft)),
               ]),
             ]),
           ),
@@ -388,7 +376,9 @@ class _HomeScreenState extends State<HomeScreen> {
     });
   }
 
-  Widget _topNavPill(int index, IconData icon, String label, {int order = 0}) {
+  static const Set<int> _secondaryTopTabs = <int>{10, 1, 9, 6, 7};
+
+  Widget _topNavPill(int index, IconData icon, String label, {int order = 0, bool compact = false}) {
     final active = tab == index;
     final accent = Theme.of(context).colorScheme.primary;
     final focusNode = _navFocusNode(index);
@@ -396,50 +386,56 @@ class _HomeScreenState extends State<HomeScreen> {
       padding: const EdgeInsets.symmetric(horizontal: 1.5),
       child: FocusTraversalOrder(
         order: NumericFocusOrder(order.toDouble()),
-        child: StatefulBuilder(builder: (ctx, setLocal) {
-          return InkWell(
-            focusNode: focusNode,
-            autofocus: index == 0,
-            borderRadius: BorderRadius.circular(18),
-            onFocusChange: (_) => setLocal(() {}),
-            onTap: () => _setTab(index, focusPill: true),
-            child: Builder(builder: (innerCtx) {
-              final focused = Focus.of(innerCtx).hasFocus;
-              final textColor = active ? const Color(0xFF0A0F1D) : (focused ? Colors.white : kTextSoft);
-              return AnimatedContainer(
-                duration: const Duration(milliseconds: 120),
-                padding: const EdgeInsets.symmetric(horizontal: 7.5, vertical: 5),
-                decoration: BoxDecoration(
-                  color: active
-                      ? Colors.white
-                      : focused
-                          ? Colors.white.withValues(alpha: 0.16)
-                          : Colors.transparent,
-                  borderRadius: BorderRadius.circular(18),
-                  border: Border.all(
-                    color: focused ? accent : Colors.transparent,
-                    width: focused ? 1.8 : 1,
-                  ),
-                  boxShadow: (focused && active)
-                      ? [BoxShadow(color: Colors.white.withValues(alpha: 0.30), blurRadius: 10, spreadRadius: 0.4)]
-                      : null,
-                ),
-                child: Row(mainAxisSize: MainAxisSize.min, children: [
-                  Icon(icon, size: 13.5, color: textColor),
-                  const SizedBox(width: 4),
-                  Text(
-                    label,
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: (active || focused) ? FontWeight.w800 : FontWeight.w600,
-                      color: textColor,
+        child: Tooltip(
+          message: label,
+          child: StatefulBuilder(builder: (ctx, setLocal) {
+            return InkWell(
+              focusNode: focusNode,
+              autofocus: index == 0,
+              borderRadius: BorderRadius.circular(18),
+              onFocusChange: (_) => setLocal(() {}),
+              onTap: () => _setTab(index, focusPill: true),
+              child: Builder(builder: (innerCtx) {
+                final focused = Focus.of(innerCtx).hasFocus;
+                final showLabel = !compact || active || focused || !_secondaryTopTabs.contains(index);
+                final textColor = active ? const Color(0xFF0A0F1D) : (focused ? Colors.white : kTextSoft);
+                return AnimatedContainer(
+                  duration: const Duration(milliseconds: 120),
+                  padding: EdgeInsets.symmetric(horizontal: showLabel ? 8 : 7, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: active
+                        ? Colors.white
+                        : focused
+                            ? Colors.white.withValues(alpha: 0.16)
+                            : Colors.transparent,
+                    borderRadius: BorderRadius.circular(18),
+                    border: Border.all(
+                      color: focused ? accent : Colors.transparent,
+                      width: focused ? 1.8 : 1,
                     ),
+                    boxShadow: (focused && active)
+                        ? [BoxShadow(color: Colors.white.withValues(alpha: 0.30), blurRadius: 10, spreadRadius: 0.4)]
+                        : null,
                   ),
-                ]),
-              );
-            }),
-          );
-        }),
+                  child: Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(icon, size: 13.5, color: textColor),
+                    if (showLabel) ...[
+                      const SizedBox(width: 4),
+                      Text(
+                        label,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: (active || focused) ? FontWeight.w800 : FontWeight.w600,
+                          color: textColor,
+                        ),
+                      ),
+                    ],
+                  ]),
+                );
+              }),
+            );
+          }),
+        ),
       ),
     );
   }
@@ -828,15 +824,20 @@ class _HomeScreenState extends State<HomeScreen> {
                               ? Builder(builder: (ctx) {
                                   final mq = MediaQuery.of(ctx);
                                   final tvOverscanPad = Platform.isAndroid && mq.padding.top < 8;
-                                  return Padding(
-                                    padding: tvOverscanPad
-                                        ? const EdgeInsets.fromLTRB(22, 10, 22, 6)
-                                        : const EdgeInsets.fromLTRB(8, 4, 8, 0),
-                                    child: Column(children: [
-                                      FocusTraversalGroup(child: _tvosTopBar(s)),
-                                      Expanded(child: FocusTraversalGroup(child: body)),
-                                    ]),
-                                  );
+                                  return Column(children: [
+                                    Padding(
+                                      padding: tvOverscanPad
+                                          ? const EdgeInsets.fromLTRB(18, 10, 18, 2)
+                                          : const EdgeInsets.fromLTRB(8, 4, 8, 0),
+                                      child: FocusTraversalGroup(child: _tvosTopBar(s)),
+                                    ),
+                                    Expanded(
+                                      child: Padding(
+                                        padding: EdgeInsets.symmetric(horizontal: tvOverscanPad ? 10 : 0),
+                                        child: FocusTraversalGroup(child: body),
+                                      ),
+                                    ),
+                                  ]);
                                 })
                               : Row(
                                   children: s.sidebarSide == 'right'

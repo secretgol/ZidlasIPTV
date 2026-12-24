@@ -2413,7 +2413,13 @@ class _VodViewState extends State<VodView> {
     });
   }
 
-  Widget _cinemaHeroHeader(MediaItem hero, Color accent, List<String> visibleCats, String catPrefix) {
+  Widget _cinemaHeroHeader(
+    MediaItem hero,
+    Color accent,
+    List<String> visibleCats,
+    String catPrefix, {
+    bool inScrollList = false,
+  }) {
     final d = _detailCache[hero.key];
     final rating = (d?.rating.isNotEmpty == true) ? d!.rating : hero.rating;
     final genres = (d?.genres.isNotEmpty == true) ? d!.genres : hero.cat;
@@ -2426,7 +2432,7 @@ class _VodViewState extends State<VodView> {
     final isSeries = hero.kind == 'series';
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(22, 14, 22, 10),
+      padding: EdgeInsets.fromLTRB(inScrollList ? 0 : 20, inScrollList ? 8 : 14, inScrollList ? 0 : 20, 10),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -2708,7 +2714,7 @@ class _VodViewState extends State<VodView> {
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       children: [
         if (!widget.watchOnly && hero != null)
-          _cinemaHeroHeader(hero, accent, visibleCats, catPrefix),
+          _cinemaHeroHeader(hero, accent, visibleCats, catPrefix, inScrollList: true),
         if (_recentItems.isNotEmpty)
           _posterRowSection(
             title: AppL10n.tr('recently_added'),
@@ -2740,9 +2746,9 @@ class _VodViewState extends State<VodView> {
     required VoidCallback onSeeAll,
   }) {
     final (cardW, rowH) = switch (s.cardSize) {
-      'small' => (100.0, 182.0),
-      'large' => (132.0, 232.0),
-      _ => (114.0, 204.0),
+      'small' => (108.0, 196.0),
+      'large' => (144.0, 252.0),
+      _ => (124.0, 222.0),
     };
     return FocusTraversalGroup(
       policy: ReadingOrderTraversalPolicy(),
