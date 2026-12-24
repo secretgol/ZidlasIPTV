@@ -2260,18 +2260,18 @@ class _VodViewState extends State<VodView> {
                           : (isLiquid ? Colors.white.withValues(alpha: 0.22) : kBorderSoft),
                       width: focused ? 3.0 : 1,
                     ),
-                    boxShadow: focused
+                    boxShadow: (!Platform.isWindows && focused)
                         ? [BoxShadow(color: accent.withValues(alpha: 0.6), blurRadius: 16, spreadRadius: 1)]
                         : null,
                   ),
-                  clipBehavior: Clip.antiAlias,
+                  clipBehavior: Platform.isWindows ? Clip.hardEdge : Clip.antiAlias,
                   child: Stack(fit: StackFit.expand, children: [
                     it.poster.isEmpty
                         ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36, color: kTextMuted))
                         : Image.network(
                             it.poster,
                             fit: BoxFit.cover,
-                            cacheWidth: 260,
+                            cacheWidth: Platform.isWindows ? 180 : 260,
                             filterQuality: FilterQuality.low,
                             errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined, size: 36)),
                           ),
@@ -2618,16 +2618,15 @@ class _VodViewState extends State<VodView> {
           right: 0,
           height: 300,
           child: Stack(fit: StackFit.expand, children: [
-            Opacity(
-              opacity: 0.48,
-              child: Image.network(
-                heroBg,
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                cacheWidth: 960,
-                filterQuality: FilterQuality.low,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
+            Image.network(
+              heroBg,
+              fit: BoxFit.cover,
+              alignment: Alignment.topCenter,
+              cacheWidth: Platform.isWindows ? 640 : 960,
+              color: Colors.white.withValues(alpha: 0.48),
+              colorBlendMode: BlendMode.modulate,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
             Container(
               decoration: BoxDecoration(
@@ -2710,32 +2709,36 @@ class _VodViewState extends State<VodView> {
         ),
       );
     }
-    return ListView(
+    final sections = <Widget>[
+      if (!widget.watchOnly && hero != null)
+        _cinemaHeroHeader(hero, accent, visibleCats, catPrefix, inScrollList: true),
+      if (_recentItems.isNotEmpty)
+        _posterRowSection(
+          title: AppL10n.tr('recently_added'),
+          list: _recentItems,
+          accent: accent,
+          onSeeAll: () {
+            _rowMode = false;
+            _filterChanged();
+          },
+        ),
+      for (final row in _catRows)
+        _posterRowSection(
+          title: row.title,
+          list: row.items,
+          accent: accent,
+          onSeeAll: () {
+            cat = row.title;
+            _filterChanged();
+          },
+        ),
+    ];
+    return ListView.builder(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
-      children: [
-        if (!widget.watchOnly && hero != null)
-          _cinemaHeroHeader(hero, accent, visibleCats, catPrefix, inScrollList: true),
-        if (_recentItems.isNotEmpty)
-          _posterRowSection(
-            title: AppL10n.tr('recently_added'),
-            list: _recentItems,
-            accent: accent,
-            onSeeAll: () {
-              _rowMode = false;
-              _filterChanged();
-            },
-          ),
-        for (final row in _catRows)
-          _posterRowSection(
-            title: row.title,
-            list: row.items,
-            accent: accent,
-            onSeeAll: () {
-              cat = row.title;
-              _filterChanged();
-            },
-          ),
-      ],
+      addAutomaticKeepAlives: false,
+      cacheExtent: Platform.isWindows ? 220 : null,
+      itemCount: sections.length,
+      itemBuilder: (_, i) => sections[i],
     );
   }
 
@@ -2771,6 +2774,8 @@ class _VodViewState extends State<VodView> {
             height: rowH,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
+              addAutomaticKeepAlives: false,
+              cacheExtent: Platform.isWindows ? 180 : null,
               padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 4),
               itemCount: list.length,
               separatorBuilder: (_, __) => const SizedBox(width: 14),

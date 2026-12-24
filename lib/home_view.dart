@@ -347,16 +347,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         clipBehavior: Clip.antiAlias,
         child: Stack(fit: StackFit.expand, children: [
           if (imageUrl.isNotEmpty)
-            Opacity(
-              opacity: 0.48,
-              child: Image.network(
-                imageUrl,
-                fit: BoxFit.cover,
-                gaplessPlayback: true,
-                cacheWidth: s.lowRamMode ? 640 : 1080,
-                filterQuality: FilterQuality.low,
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
+            Image.network(
+              imageUrl,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              cacheWidth: (s.lowRamMode || Platform.isWindows) ? 640 : 1080,
+              color: Colors.white.withValues(alpha: 0.48),
+              colorBlendMode: BlendMode.modulate,
+              filterQuality: FilterQuality.low,
+              errorBuilder: (_, __, ___) => const SizedBox.shrink(),
             ),
           Container(
             decoration: BoxDecoration(
