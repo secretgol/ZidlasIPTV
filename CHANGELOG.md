@@ -1,5 +1,15 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.11
+### TV Arayüzü, Üst Bar Overscan, EPG, Spor Merkezi ve Kitaplık Düzeltmeleri
+- **Kompakt Arama Kutuları:** Ayarlar arama çubuğu `280×34` ve Ana Sayfa arama çubuğu `210×32` kompakt hap boyutuna küçültüldü.
+- **Üst Bar (`tvOS Üst`) Düzeltmesi:** TV overscan güvenli kenar boşlukları ve adaptif kompakt hap menü eklendi; yüksek DPI TV'lerde taşma ve kesilme giderildi.
+- **Sol Yan Menü Odak Senkronu:** Sekme değişimlerinde beyaz D-pad odak kutusu aktif sekmeyle senkronize ediliyor.
+- **Filmler / Diziler Hizalama & Ölçek:** Global `tvScale` küçültmesi kaldırılarak doğal `1:1` afiş/Hero boyutları geri getirildi ve Hero başlığındaki `22px` kayma düzeltildi.
+- **TV Rehberi (EPG) Saat Kırpma:** Bozuk `6+` saatlik ve çakışan program blokları bir sonraki programın başlangıcına kırpıldı.
+- **Spor Merkezi F1 Kartı:** `Home - Away` yerine Grand Prix adı (ve varsa kazanan pilot) gösteriliyor.
+- **Kitaplık → Devam Et Kartları:** Posterli, süre ve yüzde bilgili, D-pad odaklı 2 sütunlu TV kartlarına dönüştürüldü.
+
 ## v1.6.10
 ### Güncelleme Kontrolü Sürüm Senkronizasyonu Düzeltmesi
 - **`kAppVersion` Düzeltmesi:** `lib/util.dart` içinde sabit kalan `'1.6.8'` sürüm numarası `String.fromEnvironment('APP_VERSION', defaultValue: '1.6.10')` olarak değiştirildi ve GitHub Actions derlemesinde `pubspec.yaml` sürümü otomatik aktarılacak şekilde bağlandı. Böylece en güncel sürüm kurulu olduğu halde sürekli "Yeni sürüm mevcut" uyarısı çıkma sorunu kalıcı olarak giderildi.

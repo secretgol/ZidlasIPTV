@@ -2,7 +2,7 @@ Unicode True
 !include "MUI2.nsh"
 
 !ifndef AppVersion
-  !define AppVersion "1.6.10"
+  !define AppVersion "1.6.11"
 !endif
 
 Name "Zıdlas IPTV ${AppVersion}"
