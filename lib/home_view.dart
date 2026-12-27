@@ -95,7 +95,15 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     if (!mounted) return;
     final allVod = <MediaItem>[...m, ...sr];
     allVod.sort((a, b) => (double.tryParse(b.rating) ?? 0).compareTo(double.tryParse(a.rating) ?? 0));
-    final t10 = allVod.take(10).toList();
+    final seenT10 = <String>{};
+    final t10 = <MediaItem>[];
+    for (final item in allVod) {
+      final norm = item.name.trim().toLowerCase();
+      if (norm.isEmpty || seenT10.add(norm)) {
+        t10.add(item);
+        if (t10.length >= 10) break;
+      }
+    }
     final rec = <MediaItem>[...sr.take(6), ...m.skip(2).take(10)];
     setState(() {
       history = h;
@@ -553,7 +561,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         if (!hidden.contains('continue') && history.isNotEmpty) ...[
           _sectionHeader(AppL10n.t(s.appLang, 'continue_watching'), onMore: () => widget.onNavigateTab(6)),
           SizedBox(
-            height: 146,
+            height: 224,
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               addAutomaticKeepAlives: false,
@@ -563,6 +571,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
               itemBuilder: (_, i) {
                 final h = history[i];
                 final prog = h.dur > 0 ? (h.pos / h.dur).clamp(0.0, 1.0) : 0.0;
+                final pct = (prog * 100).round();
                 return RepaintBoundary(
                   child: StatefulBuilder(builder: (ctx, setLocal) {
                     return InkWell(
@@ -575,7 +584,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                           duration: const Duration(milliseconds: 120),
                           scale: focused ? 1.04 : 1.0,
                           child: Container(
-                            width: 210,
+                            width: 132,
                             decoration: BoxDecoration(
                               color: kPanel,
                               borderRadius: BorderRadius.circular(14),
@@ -588,7 +597,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                                 child: Stack(fit: StackFit.expand, children: [
                                   h.poster.isEmpty
                                       ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, color: kTextMuted, size: 32))
-                                      : Image.network(h.poster, fit: BoxFit.cover, cacheWidth: s.lowRamMode ? 240 : 320, filterQuality: FilterQuality.low,
+                                      : Image.network(h.poster, fit: BoxFit.cover, alignment: Alignment.topCenter, cacheWidth: s.lowRamMode ? 200 : 280, filterQuality: FilterQuality.low,
                                           errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined))),
                                   const Center(
                                     child: CircleAvatar(
@@ -597,17 +606,27 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                                       child: Icon(Icons.play_arrow_rounded, color: kCyan),
                                     ),
                                   ),
+                                  if (pct > 0)
+                                    Positioned(
+                                      top: 6,
+                                      right: 6,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                        decoration: BoxDecoration(color: const Color(0xCC05060B), borderRadius: BorderRadius.circular(6)),
+                                        child: Text('%$pct', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: kCyan)),
+                                      ),
+                                    ),
                                   Positioned(
                                     left: 0,
                                     right: 0,
                                     bottom: 0,
-                                    child: LinearProgressIndicator(value: prog, minHeight: 3, color: kCyan, backgroundColor: Colors.black54),
+                                    child: LinearProgressIndicator(value: prog, minHeight: 3.5, color: kCyan, backgroundColor: Colors.black54),
                                   ),
                                 ]),
                               ),
                               Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-                                child: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600)),
+                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
+                                child: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
                               ),
                             ]),
                           ),

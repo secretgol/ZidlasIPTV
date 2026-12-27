@@ -100,7 +100,7 @@ class _ZidlasRootAppState extends State<_ZidlasRootApp> {
   Widget build(BuildContext context) {
     final s = widget.state;
     return MaterialApp(
-      title: 'Zıdlas Stream',
+      title: 'Zıdlas IPTV',
       debugShowCheckedModeBanner: false,
       theme: buildTheme(s.themeId, s.customAccentHex, s.fontStyle),
       builder: (context, child) {
@@ -147,6 +147,12 @@ class _HomeScreenState extends State<HomeScreen> {
       _sideNavFocusNodes.putIfAbsent(index, () => FocusNode(debugLabel: 'sideNav_$index'));
 
   void _setTab(int index, {bool focusPill = false, bool focusSide = false}) {
+    if (index != tab) {
+      if (index == 3) widget.state.trackEvent('open_epg');
+      if (index == 6) widget.state.trackEvent('open_media');
+      if (index == 8) widget.state.trackEvent('open_sports');
+      if (index == 10) widget.state.trackEvent('open_addons');
+    }
     setState(() {
       tab = index;
       _visitedTabs.add(index);

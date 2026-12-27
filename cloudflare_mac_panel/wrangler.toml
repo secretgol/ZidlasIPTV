@@ -5,3 +5,8 @@ compatibility_date = "2025-01-01"
 [[kv_namespaces]]
 binding = "MAC_KV"
 id = "a5144d1152934a6d833e8201a1fc5eca"
+
+[[d1_databases]]
+binding = "ANALYTICS_DB"
+database_name = "open-iptv-analytics"
+database_id = "4048670c-d05a-4627-8854-c2befb328a6c"

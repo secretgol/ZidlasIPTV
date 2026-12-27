@@ -78,7 +78,7 @@ if 'android:networkSecurityConfig=' not in txt:
     txt = txt.replace("<application", '<application\n        android:networkSecurityConfig="@xml/network_security_config"', 1)
 if 'android:banner=' not in txt and Path("docs/store_assets/tv_banner_320x180.png").exists():
     txt = txt.replace("<application", '<application\n        android:banner="@drawable/tv_banner"', 1)
-txt = txt.replace('android:label="open_iptv"', 'android:label="Zıdlas Stream"')
+txt = txt.replace('android:label="open_iptv"', 'android:label="Zıdlas IPTV"')
 if 'android.intent.category.LEANBACK_LAUNCHER' not in txt:
     txt = txt.replace(
         '<category android:name="android.intent.category.LAUNCHER"/>',
@@ -272,6 +272,7 @@ import android.media.tv.TvContract
 import android.media.tv.TvInputManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
+import android.net.Uri
 import android.os.Build
 import android.os.Handler
 import android.os.Looper
@@ -304,9 +305,32 @@ class MainActivity : FlutterActivity() {{
             .setMethodCallHandler {{ call, result ->
                 when (call.method) {{
                     "getSupportedAbis" -> result.success(Build.SUPPORTED_ABIS.toList())
+                    "getAppVersion" -> {{
+                        try {{
+                            val pi = packageManager.getPackageInfo(packageName, 0)
+                            result.success(pi.versionName ?: "")
+                        }} catch (_: Exception) {{
+                            result.success("")
+                        }}
+                    }}
                     "installApk" -> {{
                         val path = call.argument<String>("path") ?: ""
                         try {{
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && !packageManager.canRequestPackageInstalls()) {{
+                                val permIntent = Intent(
+                                    Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                                    Uri.parse("package:$packageName")
+                                ).apply {{
+                                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+                                }}
+                                startActivity(permIntent)
+                                result.error(
+                                    "NEED_INSTALL_PERMISSION",
+                                    "Lütfen açılan ekranda 'Bilinmeyen uygulamalara izin ver' seçeneğini açıp tekrar deneyin.",
+                                    null
+                                )
+                                return@setMethodCallHandler
+                            }}
                             val file = File(path)
                             if (!file.exists()) {{
                                 result.error("MISSING", "APK file not found", null)

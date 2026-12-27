@@ -930,10 +930,10 @@ class SettingsView extends StatelessWidget {
               : (focused ? Colors.white : Colors.white.withValues(alpha: 0.12));
           return AnimatedContainer(
             duration: const Duration(milliseconds: 100),
-            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
             decoration: BoxDecoration(
               color: focused ? Colors.white : const Color(0xFF171C26),
-              borderRadius: BorderRadius.circular(9),
+              borderRadius: BorderRadius.circular(8),
               border: Border.all(color: borderCol, width: focused ? 2 : 1),
             ),
             child: Row(children: [
@@ -2270,27 +2270,28 @@ class SettingsView extends StatelessWidget {
                   : allEntries.where((e) => e.$1.toLowerCase().contains(q) || e.$2.toLowerCase().contains(q)).toList();
 
               return LayoutBuilder(builder: (_, c) {
-                final useFiveCols = c.maxWidth >= 660;
+                final useFiveCols = c.maxWidth >= 1240;
+                final gridCols = c.maxWidth >= 1240 ? 5 : (c.maxWidth >= 820 ? 4 : (c.maxWidth >= 560 ? 3 : 2));
                 return SingleChildScrollView(
-                  padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
+                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 10),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                     Row(children: [
-                      Text(_t('settings'), style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800)),
+                      Text(_t('settings'), style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
                       const Spacer(),
                       FilledButton.icon(
                         style: FilledButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                          minimumSize: const Size(0, 32),
-                          textStyle: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                          minimumSize: const Size(0, 30),
+                          textStyle: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700),
                         ),
                         onPressed: () => _editSource(context),
-                        icon: const Icon(Icons.add, size: 15),
+                        icon: const Icon(Icons.add, size: 14),
                         label: Text(_t('add_source')),
                       ),
                     ]),
                     const SizedBox(height: 6),
                     searchBar,
-                    const SizedBox(height: 10),
+                    const SizedBox(height: 8),
                     if (useFiveCols && q.isEmpty)
                       Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -2300,12 +2301,12 @@ class SettingsView extends StatelessWidget {
                             Expanded(
                               child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                                 Padding(
-                                  padding: const EdgeInsets.only(left: 2, bottom: 5),
-                                  child: Text(groups[gi], style: const TextStyle(fontSize: 11.2, fontWeight: FontWeight.w800, color: Colors.white)),
+                                  padding: const EdgeInsets.only(left: 2, bottom: 4),
+                                  child: Text(groups[gi], style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Colors.white)),
                                 ),
                                 for (final e in allEntries.where((x) => x.$1 == groups[gi])) ...[
-                                  SizedBox(height: 54, child: e.$3()),
-                                  const SizedBox(height: 6),
+                                  SizedBox(height: 44, child: e.$3()),
+                                  const SizedBox(height: 5),
                                 ],
                               ]),
                             ),
@@ -2318,10 +2319,10 @@ class SettingsView extends StatelessWidget {
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: filtered.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: c.maxWidth >= 660 ? 5 : (c.maxWidth >= 480 ? 3 : 2),
+                          crossAxisCount: gridCols,
                           crossAxisSpacing: 6,
                           mainAxisSpacing: 6,
-                          mainAxisExtent: 54,
+                          mainAxisExtent: 44,
                         ),
                         itemBuilder: (_, i) => filtered[i].$3(),
                       ),

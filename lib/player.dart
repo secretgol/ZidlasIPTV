@@ -48,7 +48,8 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
 
   // ExoPlayer (video_player) yalnızca Canlı TV'de hızlı zap için kullanılır;
   // Film ve Dizilerde (!_cur.isLive) çoklu ses dili, altyazı, hız ve senkron için doğrudan libmpv çalışır.
-  bool get _useExo => _cur.isLive && Platform.isAndroid && widget.state.playerEngine == 'exo' && !_exoFailed;
+  // Amlogic vb. cihazlarda MediaCodec/Decoder hatası alınırsa oturum boyu doğrudan libmpv kullanılır.
+  bool get _useExo => _cur.isLive && Platform.isAndroid && widget.state.playerEngine == 'exo' && !_exoFailed && !widget.state.exoDecoderFailed;
 
   Player get player => _ensureMpv();
   VideoController get controller {
@@ -255,6 +256,7 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
     _muted = _volume <= 0.1;
     _bumpHud();
     _start();
+    widget.state.trackEvent(_cur.isLive ? 'play_live' : (_cur.kind == 'series' ? 'play_series' : 'play_movie'));
     unawaited(_hydrateSeriesPlaylist());
   }
 
@@ -773,8 +775,17 @@ class _PlayerScreenState extends State<PlayerScreen> with WidgetsBindingObserver
             _saveTimer = Timer.periodic(const Duration(seconds: 10), (_) => _save());
           }
           return;
-        } catch (_) {
+        } catch (e) {
           await _disposeExo();
+          final errLow = e.toString().toLowerCase();
+          if (errLow.contains('decoder') ||
+              errLow.contains('mediacodec') ||
+              errLow.contains('codecexception') ||
+              errLow.contains('omx.') ||
+              errLow.contains('exoplayback')) {
+            widget.state.exoDecoderFailed = true;
+            break;
+          }
         }
       }
       _exoFailed = true;

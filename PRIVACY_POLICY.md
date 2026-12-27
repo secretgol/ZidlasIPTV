@@ -1,12 +1,12 @@
 # Gizlilik Politikası / Privacy Policy — Zıdlas IPTV
 
-**Son Güncelleme / Last Updated:** 2026-12-03
+**Son Güncelleme / Last Updated:** 2026-12-24
 
 ## Türkçe
 **Zıdlas IPTV**, kullanıcıların kendi yasal M3U, Xtream Codes, Stalker/MAG veya Jellyfin/Emby medya kaynaklarını oynatmaları için geliştirilmiş açık kaynaklı (GNU GPLv3) bir medya oynatıcıdır.
 
 - **İçerik Sağlamaz:** Zıdlas IPTV hiçbir TV kanalı, film, dizi veya medya akışı barındırmaz ve sağlamaz.
-- **Kişisel Veri ve Analitik Toplamaz:** Uygulama ad, e-posta, konum, reklam kimliği (AAID/IDFA) veya kullanım telemetrisi/analitiği toplamaz ve geliştirici sunucularına göndermez.
+- **Kişisel Veri Toplamaz (İsteğe Bağlı Anonim İstatistikler):** Uygulama ad, e-posta, konum, reklam kimliği (AAID/IDFA), playlist adresi, kullanıcı adı/şifre veya izlenen kanal adını **kesinlikle toplamaz**. Uygulamayı geliştirmek için yalnızca rastgele anonim cihaz kimliği, platform/sürüm bilgisi ve genel özellik kullanım sayaçları (ör. Canlı TV / EPG / Çoklu Ekran) toplu olarak gönderilir. Bu seçenek **Ayarlar → Gizlilik ve İstatistikler** bölümünden tek dokunuşla kapatılabilir.
 - **Yerel Depolama:** Eklediğiniz playlist adresleri, favoriler, izleme geçmişi ve tercihler yalnızca kendi cihazınızda (`SQLite` ve `SharedPreferences`) saklanır.
 - **Ağ İstekleri ve Üçüncü Taraf Servisler:** Zıdlas IPTV, seçtiğiniz özelliklere bağlı olarak yalnızca aşağıdaki harici servislerle doğrudan cihazınızdan iletişim kurar (tüm bu servisler kendi gizlilik politikalarına tabidir):
   - **Kullanıcının Kendi Medya Sağlayıcıları:** Eklediğiniz M3U, Xtream Codes, Stalker/MAG veya Jellyfin/Emby sunucuları.
@@ -23,7 +23,7 @@
 **Zıdlas IPTV** is an open-source (GNU GPLv3) media player for playing users' own legal M3U, Xtream Codes, Stalker/MAG, or Jellyfin/Emby sources.
 
 - **No Media Provided:** Zıdlas IPTV does not host, supply, or sell any TV channels, movies, series, or streams.
-- **No Analytics or Tracking:** The app does not collect names, emails, location, advertising IDs (AAID/IDFA), or usage analytics/telemetry, and operates no developer tracking servers.
+- **No Personal Data (Optional Anonymous Usage Stats):** The app **never** collects names, emails, location, advertising IDs (AAID/IDFA), playlist URLs, credentials, or watched channel names. To improve the app, it sends only an anonymous random install ID, platform/version, and aggregate feature counters (e.g., Live TV / EPG / Multiview). You can disable this anytime in **Settings → Privacy & Statistics**.
 - **On-Device Storage:** All playlists, favorites, watch history, and settings remain strictly on your device (`SQLite` and `SharedPreferences`).
 - **Network Requests & Third-Party Services:** Depending on the features you use, the app communicates directly from your device with the following external services (each subject to its own privacy policy):
   - **User-Configured Media Providers:** Your own M3U, Xtream Codes, Stalker/MAG, or Jellyfin/Emby servers.

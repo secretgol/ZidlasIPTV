@@ -127,6 +127,16 @@ const ADMIN_HTML = `<!doctype html>
   .hidden{display:none!important}
   .src-box{background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:12px;margin-top:10px}
   .grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .tabs{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+  .tab-btn{background:var(--surf);color:var(--muted);border:1px solid var(--line);border-radius:999px;padding:8px 16px;font:600 13px inherit;cursor:pointer}
+  .tab-btn.active{background:var(--cyan);color:#041418;border-color:var(--cyan)}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin-bottom:18px}
+  .kpi{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:14px}
+  .kpi .lbl{font-size:11.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.3px}
+  .kpi .val{font-size:24px;font-weight:800;margin-top:4px;color:var(--txt)}
+  .kpi .sub{font-size:11.5px;color:var(--cyan);margin-top:2px}
+  .bar-wrap{background:rgba(255,255,255,.06);border-radius:999px;height:8px;overflow:hidden;min-width:110px}
+  .bar-fill{background:linear-gradient(90deg,var(--cyan),var(--ok));height:100%;border-radius:999px}
   @media(max-width:720px){.grid2{grid-template-columns:1fr}}
 </style>
 </head>
@@ -151,11 +161,17 @@ const ADMIN_HTML = `<!doctype html>
   </div>
 
   <div id="appArea" class="hidden">
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnMac" onclick="switchTab('mac')">MAC Yönetimi</button>
+      <button class="tab-btn" id="tabBtnStats" onclick="switchTab('stats')">Kullanıcı İstatistikleri</button>
+    </div>
+
+    <div id="panelMac">
     <div class="card">
       <div class="row" style="justify-content:space-between;margin-bottom:12px">
         <div>
           <strong style="font-size:16px">MAC Adresine Uzaktan Yayın Gönder</strong>
-          <div class="muted">Dünyanın herhangi bir yerindeki Open IPTV cihazının MAC adresini girip yayın atayın — 15 saniye içinde cihaza otomatik düşer.</div>
+          <div class="muted">Dünyanın herhangi bir yerindeki Zıdlas IPTV cihazının MAC adresini girip yayın atayın — cihaz açıldığında veya yenilendiğinde otomatik düşer.</div>
         </div>
         <button class="sec" onclick="clearForm()">Formu Temizle</button>
       </div>
@@ -198,6 +214,36 @@ const ADMIN_HTML = `<!doctype html>
           <thead><tr><th>MAC Adresi</th><th>Not</th><th>Liste</th><th>Durum</th><th>Son Bağlantı</th><th>İşlem</th></tr></thead>
           <tbody id="devRows"></tbody>
         </table>
+      </div>
+    </div>
+    </div>
+
+    <div id="panelStats" class="hidden">
+      <div class="card">
+        <div class="row" style="justify-content:space-between;margin-bottom:14px">
+          <div>
+            <strong style="font-size:16px">Anonim Kullanım İstatistikleri (Cloudflare D1)</strong>
+            <div class="muted">Kişisel veri veya yayın adresi toplanmaz; yalnızca anonim cihaz aktivitesi ve özellik sayaçları gösterilir.</div>
+          </div>
+          <button class="sec" onclick="loadStats()">Yenile</button>
+        </div>
+        <div class="kpis" id="statsKpis"></div>
+        <div class="grid2">
+          <div class="src-box">
+            <strong style="font-size:13.5px;color:var(--cyan)">En Çok Kullanılan Özellikler (Son 30 Gün)</strong>
+            <table><thead><tr><th>Özellik</th><th>Kullanım</th><th>Oran</th></tr></thead><tbody id="statsEvents"></tbody></table>
+          </div>
+          <div class="src-box">
+            <strong style="font-size:13.5px;color:var(--cyan)">Platform ve Sürüm Dağılımı</strong>
+            <table><thead><tr><th>Platform</th><th>Cihaz</th></tr></thead><tbody id="statsPlatforms"></tbody></table>
+            <div style="margin-top:14px"><strong style="font-size:13px;color:var(--gold)">Uygulama Sürümleri</strong></div>
+            <table><thead><tr><th>Sürüm</th><th>Cihaz</th></tr></thead><tbody id="statsVersions"></tbody></table>
+          </div>
+        </div>
+        <div class="src-box" style="margin-top:14px">
+          <strong style="font-size:13.5px;color:var(--cyan)">Son 14 Günlük Açılış Trendi</strong>
+          <table><thead><tr><th>Tarih</th><th>Açılış</th><th>Toplam Etkileşim</th></tr></thead><tbody id="statsTrend"></tbody></table>
+        </div>
       </div>
     </div>
   </div>
@@ -383,6 +429,77 @@ async function pruneEmpty(){
   await loadDevices();
 }
 
+const EVENT_LABELS = {
+  app_open: 'Uygulama Açılışı',
+  play_live: 'Canlı TV İzleme',
+  play_movie: 'Film (VOD) İzleme',
+  play_series: 'Dizi İzleme',
+  open_epg: 'EPG / Yayın Rehberi',
+  open_multiview: 'Çoklu Ekran (Multiview)',
+  open_sports: 'Spor / Maç Takibi',
+  open_addons: 'Eklentiler (Addons)',
+  open_media: 'Yerel Medya / İndirmeler',
+  source_xtream: 'Xtream Kaynak Ekleme',
+  source_m3u: 'M3U Kaynak Ekleme',
+  source_stalker: 'Stalker / MAC Portal Ekleme',
+  mac_sync: 'MAC Panel Senkronizasyon',
+  qr_pair: 'QR / Bulut Eşleştirme',
+};
+
+function switchTab(tab){
+  const isStats = tab === 'stats';
+  document.getElementById('panelMac').classList.toggle('hidden', isStats);
+  document.getElementById('panelStats').classList.toggle('hidden', !isStats);
+  document.getElementById('tabBtnMac').classList.toggle('active', !isStats);
+  document.getElementById('tabBtnStats').classList.toggle('active', isStats);
+  if(isStats) loadStats();
+}
+
+async function loadStats(){
+  const kpis = document.getElementById('statsKpis');
+  kpis.innerHTML = '<div class="muted">Yükleniyor...</div>';
+  try {
+    const s = await api('/api/admin/stats');
+    const sm = s.summary || {};
+    const total = sm.total_devices || 0;
+    const withSrc = sm.with_source || 0;
+    const empty = Math.max(0, total - withSrc);
+    const pctSrc = total ? Math.round((withSrc / total) * 100) : 0;
+    const pctRet = total ? Math.round(((sm.returning_devices || 0) / total) * 100) : 0;
+    kpis.innerHTML = \`
+      <div class="kpi"><div class="lbl">Toplam Cihaz</div><div class="val">\${total}</div><div class="sub">Anonim kurulum</div></div>
+      <div class="kpi"><div class="lbl">Bugün Aktif (DAU)</div><div class="val">\${sm.dau || 0}</div><div class="sub">Son 24 saat</div></div>
+      <div class="kpi"><div class="lbl">7 Gün Aktif (WAU)</div><div class="val">\${sm.wau || 0}</div><div class="sub">Son 7 gün</div></div>
+      <div class="kpi"><div class="lbl">30 Gün Aktif (MAU)</div><div class="val">\${sm.mau || 0}</div><div class="sub">Son 30 gün</div></div>
+      <div class="kpi"><div class="lbl">Yayın Ekleyen</div><div class="val">\${withSrc}</div><div class="sub">%\${pctSrc} aktif / \${empty} boş</div></div>
+      <div class="kpi"><div class="lbl">Geri Dönen</div><div class="val">\${sm.returning_devices || 0}</div><div class="sub">%\${pctRet} (2+ farklı gün)</div></div>
+    \`;
+    const evs = s.top_events_30d || [];
+    const maxEv = evs.length ? Math.max(...evs.map(e => e.total || 0), 1) : 1;
+    document.getElementById('statsEvents').innerHTML = evs.length ? evs.map(e => {
+      const pct = Math.max(4, Math.round(((e.total || 0) / maxEv) * 100));
+      return \`<tr><td>\${esc(EVENT_LABELS[e.event] || e.event)}</td><td><strong>\${e.total}</strong></td><td><div class="bar-wrap"><div class="bar-fill" style="width:\${pct}%"></div></div></td></tr>\`;
+    }).join('') : '<tr><td colspan="3" class="muted">Henüz veri yok</td></tr>';
+
+    const plats = s.platforms || [];
+    document.getElementById('statsPlatforms').innerHTML = plats.length ? plats.map(p =>
+      \`<tr><td>\${esc(p.platform || 'unknown')}</td><td><strong>\${p.cnt}</strong></td></tr>\`
+    ).join('') : '<tr><td colspan="2" class="muted">Veri yok</td></tr>';
+
+    const vers = s.versions || [];
+    document.getElementById('statsVersions').innerHTML = vers.length ? vers.map(v =>
+      \`<tr><td>\${esc(v.app_version || '-')}</td><td><strong>\${v.cnt}</strong></td></tr>\`
+    ).join('') : '<tr><td colspan="2" class="muted">Veri yok</td></tr>';
+
+    const trend = s.daily_trend_14d || [];
+    document.getElementById('statsTrend').innerHTML = trend.length ? trend.map(t =>
+      \`<tr><td>\${esc(t.day)}</td><td><strong>\${t.opens || 0}</strong></td><td>\${t.total || 0}</td></tr>\`
+    ).join('') : '<tr><td colspan="3" class="muted">Henüz günlük veri yok</td></tr>';
+  } catch(e){
+    kpis.innerHTML = '<div style="color:var(--red)">İstatistik alınamadı: ' + esc(e.message) + '</div>';
+  }
+}
+
 boot();
 </script>
 </body>
@@ -473,11 +590,31 @@ async function send(){
 </body>
 </html>`;
 
+const ALLOWED_EVENTS = new Set([
+  "app_open",
+  "play_live",
+  "play_movie",
+  "play_series",
+  "open_epg",
+  "open_multiview",
+  "open_sports",
+  "open_addons",
+  "open_media",
+  "source_xtream",
+  "source_m3u",
+  "source_stalker",
+  "mac_sync",
+  "qr_pair",
+]);
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const path = url.pathname;
-    const isDeviceEndpoint = path.startsWith("/api/device") || path.startsWith("/api/pair");
+    const isDeviceEndpoint =
+      path.startsWith("/api/device") ||
+      path.startsWith("/api/pair") ||
+      path.startsWith("/api/telemetry");
     const cors = isDeviceEndpoint ? DEVICE_CORS : {};
 
     if (request.method === "OPTIONS") {
@@ -486,15 +623,60 @@ export default {
 
     const ip = clientIp(request);
 
+    if (request.method === "POST" && path === "/api/telemetry/batch") {
+      if (!env.ANALYTICS_DB) return jsonResp({ ok: true, disabled: true }, 200, cors);
+      const data = await request.json().catch(() => ({}));
+      const anonId = String(data.anon_id || "").replace(/[^a-zA-Z0-9_-]/g, "").slice(0, 64);
+      if (anonId.length < 8) return jsonResp({ error: "Geçersiz anon_id" }, 400, cors);
+      const platform = String(data.platform || "unknown").toLowerCase().replace(/[^a-z0-9_-]/g, "").slice(0, 24) || "unknown";
+      const appVersion = String(data.app_version || "0.0.0").replace(/[^0-9a-zA-Z._+-]/g, "").slice(0, 24) || "0.0.0";
+      const hasSource = data.has_source ? 1 : 0;
+      const nowSec = Math.floor(Date.now() / 1000);
+      const today = new Date().toISOString().slice(0, 10);
+      const eventsObj = data.events && typeof data.events === "object" ? data.events : {};
+      const openInc = Math.min(50, Math.max(0, Number(eventsObj.app_open) || 0));
+
+      const stmts = [
+        env.ANALYTICS_DB.prepare(
+          `INSERT INTO devices_stats (anon_id, platform, app_version, has_source, first_seen, last_seen, open_count, active_days, last_day)
+           VALUES (?, ?, ?, ?, ?, ?, ?, 1, ?)
+           ON CONFLICT(anon_id) DO UPDATE SET
+             platform = excluded.platform,
+             app_version = excluded.app_version,
+             has_source = excluded.has_source,
+             last_seen = excluded.last_seen,
+             open_count = devices_stats.open_count + ?,
+             active_days = devices_stats.active_days + CASE WHEN devices_stats.last_day != excluded.last_day THEN 1 ELSE 0 END,
+             last_day = excluded.last_day`
+        ).bind(anonId, platform, appVersion, hasSource, nowSec, nowSec, Math.max(1, openInc), today, openInc),
+      ];
+
+      for (const [ev, rawCnt] of Object.entries(eventsObj)) {
+        if (!ALLOWED_EVENTS.has(ev)) continue;
+        const cnt = Math.min(1000, Math.max(0, Math.floor(Number(rawCnt) || 0)));
+        if (cnt <= 0) continue;
+        stmts.push(
+          env.ANALYTICS_DB.prepare(
+            `INSERT INTO daily_events (day, event, count) VALUES (?, ?, ?)
+             ON CONFLICT(day, event) DO UPDATE SET count = daily_events.count + excluded.count`
+          ).bind(today, ev, cnt)
+        );
+      }
+
+      try {
+        await env.ANALYTICS_DB.batch(stmts);
+      } catch (_) {
+        return jsonResp({ ok: false }, 200, cors);
+      }
+      return jsonResp({ ok: true }, 200, cors);
+    }
+
     if (request.method === "GET" && path === "/pair") {
       return new Response(PAIR_HTML, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     }
 
     // Cihaz ilk aktivasyonu: 256-bit device_token + 6 haneli device_key kaydı
     if (request.method === "POST" && path === "/api/device/register") {
-      if (!(await checkRateLimit(env, `reg:${ip}`, 20, 600))) {
-        return jsonResp({ error: "Çok fazla istek. Lütfen biraz bekleyin." }, 429, cors);
-      }
       const data = await request.json().catch(() => ({}));
       const mac = normMac(data.mac);
       const token = String(data.device_token || "").trim();
@@ -503,30 +685,46 @@ export default {
       }
       const tokenHash = await sha256Hex(token);
       const prevRaw = await env.MAC_KV.get(`dev:${mac}`);
+      const nowSec = Math.floor(Date.now() / 1000);
       if (prevRaw) {
         const prev = JSON.parse(prevRaw);
+        let dirty = false;
         if (prev.token_hash && !safeEqual(prev.token_hash, tokenHash)) {
           return jsonResp({ error: "Bu MAC başka bir cihaz anahtarıyla kayıtlı." }, 403, cors);
         }
         if (!prev.token_hash) {
           const reqKey = String(data.device_key || request.headers.get("X-Device-Key") || "").trim();
           if (!prev.device_key || !safeEqual(prev.device_key, reqKey)) {
+            if (!(await checkRateLimit(env, `regfail:${ip}`, 10, 900))) {
+              return jsonResp({ error: "Çok fazla hatalı deneme. Lütfen biraz bekleyin." }, 429, cors);
+            }
             return jsonResp({ error: "Ön-tanımlı MAC kaydı için 6 haneli Cihaz Anahtarı (device_key) gerekli." }, 403, cors);
           }
           prev.token_hash = tokenHash;
+          dirty = true;
         }
         if (!prev.device_key) {
           const rnd = new Uint32Array(1);
           crypto.getRandomValues(rnd);
           prev.device_key = String(100000 + (rnd[0] % 900000));
+          dirty = true;
         }
-        prev.last_seen = Math.floor(Date.now() / 1000);
-        await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(prev));
+        if (dirty || nowSec - (prev.last_seen || 0) >= 86400) {
+          prev.last_seen = nowSec;
+          try {
+            await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(prev));
+          } catch (_) {
+            if (dirty) throw _;
+          }
+        }
         return jsonResp({ ok: true, mac, device_key: prev.device_key }, 200, cors);
       }
       // Yalnızca admin tarafından önceden tanımlanmış cihazlara veya ALLOW_OPEN_REGISTER="true" ise yeni kayda izin ver.
       if (String(env.ALLOW_OPEN_REGISTER || "").toLowerCase() !== "true") {
         return jsonResp({ error: "Bu MAC henüz admin paneline eklenmemiş." }, 403, cors);
+      }
+      if (!(await checkRateLimit(env, `reg:${ip}`, 20, 600))) {
+        return jsonResp({ error: "Çok fazla istek. Lütfen biraz bekleyin." }, 429, cors);
       }
       const rnd = new Uint32Array(1);
       crypto.getRandomValues(rnd);
@@ -539,7 +737,7 @@ export default {
         expires_at: "",
         active: true,
         sources: [],
-        last_seen: Math.floor(Date.now() / 1000),
+        last_seen: nowSec,
         updated_at: 0,
       };
       await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(dev));
@@ -622,9 +820,6 @@ export default {
     }
 
     if (request.method === "GET" && path.startsWith("/api/device/")) {
-      if (!(await checkRateLimit(env, `dev:${ip}`, 30, 60))) {
-        return jsonResp({ error: "Çok fazla istek. Lütfen biraz bekleyin." }, 429, cors);
-      }
       const mac = normMac(decodeURIComponent(path.slice("/api/device/".length)));
       const reqToken = String(request.headers.get("X-Device-Token") || "").trim();
       if (reqToken.length < 32) {
@@ -634,6 +829,7 @@ export default {
       if (!raw) return jsonResp({ error: "Bu MAC adresine tanımlı yayın bulunamadı." }, 404, cors);
       const dev = JSON.parse(raw);
       const reqHash = await sha256Hex(reqToken);
+      let dirty = false;
       if (dev.token_hash && !safeEqual(dev.token_hash, reqHash)) {
         return jsonResp({ error: "Cihaz doğrulama anahtarı geçersiz." }, 401, cors);
       }
@@ -643,14 +839,22 @@ export default {
           return jsonResp({ error: "Cihaz henüz eşleştirilmemiş. İlk bağlantı için 6 haneli X-Device-Key gerekli." }, 401, cors);
         }
         dev.token_hash = reqHash;
+        dirty = true;
       }
       if (!dev.active) return jsonResp({ error: "Bu cihazın aboneliği pasif durumda." }, 403, cors);
       const today = new Date().toISOString().slice(0, 10);
       if (dev.expires_at && dev.expires_at < today) {
         return jsonResp({ error: `Abonelik süresi dolmuş (${dev.expires_at}).` }, 403, cors);
       }
-      dev.last_seen = Math.floor(Date.now() / 1000);
-      await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(dev));
+      const nowSec = Math.floor(Date.now() / 1000);
+      if (dirty || nowSec - (dev.last_seen || 0) >= 86400) {
+        dev.last_seen = nowSec;
+        try {
+          await env.MAC_KV.put(`dev:${mac}`, JSON.stringify(dev));
+        } catch (_) {
+          // KV günlük yazma limiti dolu olsa bile okuma yanıtını kesme
+        }
+      }
       return jsonResp({
         mac: dev.mac,
         label: dev.label || "",
@@ -691,6 +895,60 @@ export default {
       }
       await clearRateLimit(env, rlKey);
       return jsonResp({ token: await createSession(env) });
+    }
+
+    if (request.method === "GET" && path === "/api/admin/stats") {
+      if (!(await checkAuth(request, env))) return jsonResp({ error: "Yetkisiz erişim" }, 401);
+      if (!env.ANALYTICS_DB) return jsonResp({ error: "ANALYTICS_DB tanımlı değil." }, 500);
+      const nowSec = Math.floor(Date.now() / 1000);
+      const d1 = nowSec - 86400;
+      const d7 = nowSec - 7 * 86400;
+      const d30 = nowSec - 30 * 86400;
+      const day30 = new Date(Date.now() - 30 * 86400 * 1000).toISOString().slice(0, 10);
+      const day14 = new Date(Date.now() - 14 * 86400 * 1000).toISOString().slice(0, 10);
+
+      const [summaryRes, eventsRes, platRes, verRes, trendRes] = await env.ANALYTICS_DB.batch([
+        env.ANALYTICS_DB.prepare(
+          `SELECT
+             COUNT(*) AS total_devices,
+             SUM(CASE WHEN last_seen >= ? THEN 1 ELSE 0 END) AS dau,
+             SUM(CASE WHEN last_seen >= ? THEN 1 ELSE 0 END) AS wau,
+             SUM(CASE WHEN last_seen >= ? THEN 1 ELSE 0 END) AS mau,
+             SUM(CASE WHEN has_source = 1 THEN 1 ELSE 0 END) AS with_source,
+             SUM(CASE WHEN active_days >= 2 THEN 1 ELSE 0 END) AS returning_devices
+           FROM devices_stats`
+        ).bind(d1, d7, d30),
+        env.ANALYTICS_DB.prepare(
+          `SELECT event, SUM(count) AS total
+           FROM daily_events
+           WHERE day >= ?
+           GROUP BY event
+           ORDER BY total DESC`
+        ).bind(day30),
+        env.ANALYTICS_DB.prepare(
+          `SELECT platform, COUNT(*) AS cnt FROM devices_stats GROUP BY platform ORDER BY cnt DESC`
+        ),
+        env.ANALYTICS_DB.prepare(
+          `SELECT app_version, COUNT(*) AS cnt FROM devices_stats GROUP BY app_version ORDER BY cnt DESC LIMIT 12`
+        ),
+        env.ANALYTICS_DB.prepare(
+          `SELECT day,
+             SUM(CASE WHEN event = 'app_open' THEN count ELSE 0 END) AS opens,
+             SUM(count) AS total
+           FROM daily_events
+           WHERE day >= ?
+           GROUP BY day
+           ORDER BY day DESC`
+        ).bind(day14),
+      ]);
+
+      return jsonResp({
+        summary: (summaryRes.results && summaryRes.results[0]) || {},
+        top_events_30d: eventsRes.results || [],
+        platforms: platRes.results || [],
+        versions: verRes.results || [],
+        daily_trend_14d: trendRes.results || [],
+      });
     }
 
     if (request.method === "GET" && path === "/api/admin/devices") {
