@@ -1,0 +1,81 @@
+name: Build Amazon Vega OS (.vpkg)
+
+on:
+  push:
+    branches: [test, main]
+    paths:
+      - 'vega_tv_app/**'
+      - '.github/workflows/vega.yml'
+  workflow_dispatch:
+
+jobs:
+  vega_os:
+    name: Amazon Vega OS (.vpkg)
+    runs-on: ubuntu-22.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Read app version
+        id: ver
+        run: |
+          VER=$(grep -E '^version:' pubspec.yaml | head -n1 | sed -E 's/^version:\s*([^+[:space:]]+).*/\1/')
+          echo "version=${VER:-1.6.12}" >> "$GITHUB_OUTPUT"
+
+      - name: Install Amazon Vega SDK (Headless CI)
+        env:
+          NONINTERACTIVE: "true"
+          SKIP_VVD_INSTALL: "true"
+        run: |
+          curl -fsSL https://sdk-installer.vega.labcollab.net/get_vvm.sh | bash
+          for d in "$HOME/vega/bin" "$HOME/kepler/bin" "$HOME/.vega/bin"; do
+            [ -d "$d" ] && echo "$d" >> "$GITHUB_PATH"
+          done
+          ls -la "$HOME" || true
+
+      - name: Scaffold, configure and build Vega OS .vpkg
+        run: |
+          set -e
+          CLI=""
+          if command -v vega >/dev/null 2>&1; then
+            CLI="vega"
+          elif command -v kepler >/dev/null 2>&1; then
+            CLI="kepler"
+          else
+            echo "::error::Vega/Kepler CLI bulunamadı."
+            exit 1
+          fi
+          echo "Using CLI: $CLI ($($CLI --version || true))"
+
+          mkdir -p build_vega
+          $CLI project generate \
+            --template hello-world \
+            --name ZidlasIPTV \
+            --packageId com.openiptv.open_iptv \
+            --outputDir build_vega
+
+          cd build_vega
+          npm install --no-audit --no-fund
+          npm install @amazon-devices/react-native-w3cmedia --no-audit --no-fund || true
+          python3 ../vega_tv_app/configure_vega.py . "${{ steps.ver.outputs.version }}"
+
+          if grep -q '"build:app"' package.json; then
+            npm run build:app
+          elif $CLI build --help >/dev/null 2>&1; then
+            $CLI build --build-type Release
+          else
+            npx react-native build-vega --build-type Release || npx react-native build-kepler --build-type Release
+          fi
+
+          mkdir -p ../out_vega
+          find . -name '*.vpkg' -exec cp {} ../out_vega/ \;
+          ls -lh ../out_vega/
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: open-iptv-vega
+          path: out_vega/*.vpkg
+          if-no-files-found: error
