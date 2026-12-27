@@ -483,6 +483,23 @@ class _ExtraPrefsScreenState extends State<ExtraPrefsScreen> {
               },
             ),
         ]),
+        const SizedBox(height: 10),
+        _box('Gizlilik ve İstatistikler', Icons.analytics_outlined, [
+          SwitchListTile(
+            dense: true,
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Anonim kullanım istatistiklerini paylaş', style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700)),
+            subtitle: const Text(
+              'Kişisel veri, yayın adresi veya kanal adı gönderilmez; yalnızca hangi özelliklerin kullanıldığı anonim olarak sayılır.',
+              style: TextStyle(fontSize: 11.5, color: kTextSoft),
+            ),
+            value: widget.s.telemetryEnabled,
+            onChanged: (v) async {
+              await widget.s.setTelemetryEnabled(v);
+              if (mounted) setState(() {});
+            },
+          ),
+        ]),
       ]),
     );
   }

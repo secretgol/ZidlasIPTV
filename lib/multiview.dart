@@ -156,6 +156,7 @@ class _MultiviewScreenState extends State<MultiviewScreen> {
   @override
   void initState() {
     super.initState();
+    widget.state.trackEvent('open_multiview');
     _loadSaved();
   }
 

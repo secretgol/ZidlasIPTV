@@ -125,6 +125,17 @@ Future<List<String>> _getAndroidSupportedAbis() async {
   return const [];
 }
 
+Future<String> _getInstalledVersion() async {
+  if (Platform.isAndroid) {
+    try {
+      const ch = MethodChannel('com.openiptv.open_iptv/installer');
+      final v = (await ch.invokeMethod<String>('getAppVersion') ?? '').trim();
+      if (v.isNotEmpty) return v;
+    } catch (_) {}
+  }
+  return kAppVersion;
+}
+
 /// GitHub Releases üzerinden cihaz platformuna uygun en güncel sürümü kontrol eder.
 /// Google Play Store derlemelerinde (`PLAY_STORE=true`) tamamen devre dışıdır.
 Future<UpdateInfo?> checkForUpdate() async {
@@ -138,7 +149,8 @@ Future<UpdateInfo?> checkForUpdate() async {
 
     final tag = '${j['tag_name'] ?? ''}'.trim();
     final latestVer = tag.replaceFirst(RegExp(r'^[vV]'), '');
-    if (latestVer.isEmpty || compareSemver(latestVer, kAppVersion) <= 0) return null;
+    final currentVer = await _getInstalledVersion();
+    if (latestVer.isEmpty || compareSemver(latestVer, currentVer) <= 0) return null;
 
     final assets = (j['assets'] is List) ? j['assets'] as List : const [];
     String dlUrl = '';
@@ -224,9 +236,23 @@ class _UpdateDialog extends StatefulWidget {
 
 class _UpdateDialogState extends State<_UpdateDialog> {
   bool _downloading = false;
+  bool _cancelled = false;
   double? _progress;
   String _status = '';
   http.Client? _client;
+
+  void _cancelDownload() {
+    _cancelled = true;
+    _client?.close();
+    _client = null;
+    if (mounted) {
+      setState(() {
+        _downloading = false;
+        _progress = null;
+        _status = AppL10n.tr('cancel');
+      });
+    }
+  }
 
   @override
   void dispose() {
@@ -318,29 +344,35 @@ class _UpdateDialogState extends State<_UpdateDialog> {
     if (Platform.isAndroid && info.downloadUrl.toLowerCase().endsWith('.apk')) {
       setState(() {
         _downloading = true;
+        _cancelled = false;
         _progress = 0;
         _status = AppL10n.tr('update_dl_start');
       });
       final client = http.Client();
       _client = client;
       IOSink? sink;
+      File? file;
       try {
         final dir = await getTemporaryDirectory();
         final fileName = info.fileName.isNotEmpty ? info.fileName : 'ZidlasIPTV-${info.version}.apk';
-        final file = File(p.join(dir.path, fileName));
+        file = File(p.join(dir.path, fileName));
         final req = http.Request('GET', Uri.parse(info.downloadUrl));
-        req.headers['User-Agent'] = kUa;
-        final resp = await client.send(req);
+        req.headers['User-Agent'] = 'ZidlasIPTV/$kAppVersion';
+        final resp = await client.send(req).timeout(const Duration(seconds: 25));
         if (resp.statusCode < 200 || resp.statusCode >= 300) {
           throw Exception('HTTP ${resp.statusCode}');
         }
         final total = resp.contentLength ?? 0;
         var received = 0;
+        var lastUi = DateTime.fromMillisecondsSinceEpoch(0);
         sink = file.openWrite();
-        await for (final chunk in resp.stream) {
+        await for (final chunk in resp.stream.timeout(const Duration(seconds: 30))) {
+          if (_cancelled) break;
           sink.add(chunk);
           received += chunk.length;
-          if (mounted) {
+          final now = DateTime.now();
+          if (mounted && (now.difference(lastUi).inMilliseconds >= 150 || (total > 0 && received >= total))) {
+            lastUi = now;
             setState(() {
               _progress = total > 0 ? (received / total).clamp(0.0, 1.0) : null;
               final dl = '${formatBytes(received)}${total > 0 ? ' / ${formatBytes(total)}' : ''}';
@@ -350,13 +382,33 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         }
         await sink.close();
         sink = null;
+        if (_cancelled) {
+          try {
+            await file.delete();
+          } catch (_) {}
+          return;
+        }
         await _verifySha256IfAvailable(file, info.fileName, info.sha256SumsUrl);
         if (mounted) setState(() => _status = AppL10n.tr('update_verified_run'));
         const ch = MethodChannel('com.openiptv.open_iptv/installer');
         await ch.invokeMethod<bool>('installApk', {'path': file.path});
         if (mounted) Navigator.pop(context);
+      } on PlatformException catch (e) {
+        await sink?.close();
+        if (mounted) {
+          setState(() {
+            _downloading = false;
+            _status = e.message ?? sanitizeError(e);
+          });
+        }
       } catch (e) {
         await sink?.close();
+        if (_cancelled) {
+          try {
+            await file?.delete();
+          } catch (_) {}
+          return;
+        }
         if (mounted) {
           setState(() {
             _downloading = false;
@@ -365,6 +417,7 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         }
       } finally {
         client.close();
+        if (_client == client) _client = null;
       }
       return;
     }
@@ -418,7 +471,10 @@ class _UpdateDialogState extends State<_UpdateDialog> {
         ),
       ),
       actions: [
-        if (!_downloading) TextButton(onPressed: () => Navigator.pop(context), child: Text(AppL10n.tr('update_later'))),
+        if (_downloading)
+          TextButton(onPressed: _cancelDownload, child: Text(AppL10n.tr('cancel')))
+        else
+          TextButton(onPressed: () => Navigator.pop(context), child: Text(AppL10n.tr('update_later'))),
         FilledButton.icon(
           onPressed: _downloading ? null : _install,
           icon: const Icon(Icons.download_rounded, size: 18),

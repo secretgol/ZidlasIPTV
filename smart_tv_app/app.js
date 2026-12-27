@@ -34,6 +34,8 @@ const state = {
   activeSource: null,
   hls: null,
   hudTimer: null,
+  pairPollTimer: null,
+  registerAttempted: false,
   platform: "web", // tizen | webos | web
 };
 
@@ -72,6 +74,46 @@ function genMac() {
   const m = `00:1A:79:${hex()}:${hex()}:${hex()}`;
   localStorage.setItem("zidlas_tv_mac", m);
   return m;
+}
+
+const TV_APP_VERSION = "1.6.11";
+const _tvPendingEvents = {};
+let _tvLastFlush = 0;
+
+function getTvAnonId() {
+  let id = localStorage.getItem("zidlas_tv_anon_id") || "";
+  if (id.length >= 16) return id;
+  const arr = new Uint8Array(16);
+  if (window.crypto && crypto.getRandomValues) crypto.getRandomValues(arr);
+  else for (let i = 0; i < 16; i++) arr[i] = Math.floor(Math.random() * 256);
+  id = [...arr].map((b) => b.toString(16).padStart(2, "0")).join("");
+  localStorage.setItem("zidlas_tv_anon_id", id);
+  return id;
+}
+
+function trackTvEvent(ev, flushNow = false) {
+  if (localStorage.getItem("zidlas_telemetry_off") === "1") return;
+  _tvPendingEvents[ev] = (_tvPendingEvents[ev] || 0) + 1;
+  const total = Object.values(_tvPendingEvents).reduce((a, b) => a + b, 0);
+  const now = Date.now();
+  if (!flushNow && total < 5 && now - _tvLastFlush < 600000) return;
+  if (!flushNow && now - _tvLastFlush < 20000) return;
+  const base = getPanelUrl();
+  if (!base) return;
+  const snap = { ..._tvPendingEvents };
+  Object.keys(snap).forEach((k) => delete _tvPendingEvents[k]);
+  _tvLastFlush = now;
+  fetch(`${base}/api/telemetry/batch`, {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({
+      anon_id: getTvAnonId(),
+      platform: `smarttv_${state.platform || "web"}`,
+      app_version: TV_APP_VERSION,
+      has_source: !!state.activeSource,
+      events: snap,
+    }),
+  }).catch(() => {});
 }
 
 function setStatus(txt) {
@@ -115,8 +157,19 @@ async function startPairPin() {
     const j = await r.json().catch(() => ({}));
     if (r.ok && j.pin) {
       state.pairPin = j.pin;
+      trackTvEvent("qr_pair");
       setStatus(`Eşleştirme kodu hazır (${j.pin})`);
       refreshView();
+      if (state.pairPollTimer) clearInterval(state.pairPollTimer);
+      const pairDeadline = Date.now() + 300000;
+      state.pairPollTimer = setInterval(() => {
+        if (Date.now() > pairDeadline) {
+          clearInterval(state.pairPollTimer);
+          state.pairPollTimer = null;
+          return;
+        }
+        syncMacPanel();
+      }, 10000);
     } else {
       setStatus(j.error || `Kod alınamadı (HTTP ${r.status})`);
     }
@@ -136,7 +189,10 @@ async function syncMacPanel() {
       headers: { "X-Device-Token": state.deviceToken },
     });
     if (r.status === 404) {
-      await registerDevice();
+      if (!state.registerAttempted) {
+        state.registerAttempted = true;
+        await registerDevice();
+      }
       if (!state.activeSource) setStatus("Bu MAC için yayın bekleniyor…");
       refreshView();
       return;
@@ -157,6 +213,14 @@ async function syncMacPanel() {
     }
     state.lastUpdatedAt = upd;
     state.activeSource = srcs[0];
+    try {
+      localStorage.setItem("zidlas_tv_source", JSON.stringify(srcs[0]));
+      localStorage.setItem("zidlas_tv_updated_at", String(upd));
+    } catch (_) {}
+    if (state.pairPollTimer) {
+      clearInterval(state.pairPollTimer);
+      state.pairPollTimer = null;
+    }
     setStatus(`Yayın yükleniyor (${srcs[0].name || "Liste"})…`);
     await loadSource(srcs[0]);
   } catch (_) {
@@ -745,6 +809,14 @@ try {
     });
   }
 } catch (_) {}
+try {
+  const cachedSrc = localStorage.getItem("zidlas_tv_source");
+  if (cachedSrc) {
+    state.activeSource = JSON.parse(cachedSrc);
+    state.lastUpdatedAt = Number(localStorage.getItem("zidlas_tv_updated_at") || "0");
+    loadSource(state.activeSource);
+  }
+} catch (_) {}
 refreshView();
+trackTvEvent("app_open", true);
 syncMacPanel();
-setInterval(syncMacPanel, 60000);

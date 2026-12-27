@@ -15,6 +15,7 @@ import 'media_manager.dart';
 import 'models.dart';
 import 'secure_vault.dart';
 import 'stalker.dart';
+import 'telemetry.dart';
 import 'tv_launcher.dart';
 import 'updater.dart';
 import 'util.dart';
@@ -23,6 +24,18 @@ import 'xtream.dart';
 class AppState extends ChangeNotifier {
   late SharedPreferences _prefs;
   final MediaManager media = MediaManager();
+  final TelemetryService telemetry = TelemetryService();
+  bool exoDecoderFailed = false;
+
+  bool get telemetryEnabled => telemetry.enabled;
+  Future<void> setTelemetryEnabled(bool v) async {
+    await telemetry.setEnabled(v);
+    notifyListeners();
+  }
+
+  void trackEvent(String event, {bool flushNow = false}) {
+    telemetry.track(event, hasSource: sources.isNotEmpty, panelUrl: macPanelUrl, flushNow: flushNow);
+  }
 
   List<Source> sources = [];
   Source? active;
@@ -94,7 +107,6 @@ class AppState extends ChangeNotifier {
   int dataVersion = 0, favVersion = 0, vodVersion = 0, watchVersion = 0, histVersion = 0, mediaVersion = 0, addonVersion = 0;
   int _lastMacSyncAt = 0;
   Timer? _reminderTimer;
-  Timer? _macSyncTimer;
   Timer? _updateTimer;
   final Set<int> _firedReminders = {};
 
@@ -262,11 +274,12 @@ class AppState extends ChangeNotifier {
     _reminderTimer = Timer.periodic(const Duration(seconds: 30), (_) => _checkReminders());
     _checkReminders();
 
-    // Kullanıcı açıkça MAC Uzaktan Yüklemeyi etkinleştirdiyse 60 sn'de bir senkronize et (izinsiz ping yok)
-    _macSyncTimer = Timer.periodic(const Duration(seconds: 60), (_) => _autoMacTick());
+    // Kullanıcı MAC Uzaktan Yüklemeyi etkinleştirdiyse sadece açılışta 1 kez kontrol et (arka plan 60 sn ping yok)
     if (macSyncEnabled && macPanelUrl.isNotEmpty) {
       unawaited(_autoMacTick());
     }
+    await telemetry.init(_prefs);
+    trackEvent('app_open', flushNow: true);
     // Açılışta ve her 12 saatte bir periyodik güncelleme kontrolü (Play Store sürümünde kapalı)
     if (!kIsPlayStore) {
       unawaited(checkUpdateSilent());
@@ -359,7 +372,6 @@ class AppState extends ChangeNotifier {
   @override
   void dispose() {
     _reminderTimer?.cancel();
-    _macSyncTimer?.cancel();
     _updateTimer?.cancel();
     _sleepTimer?.cancel();
     media.removeListener(_onMediaChanged);
@@ -887,6 +899,7 @@ class AppState extends ChangeNotifier {
           .timeout(const Duration(seconds: 12));
       final j = jsonDecode(utf8.decode(r.bodyBytes, allowMalformed: true));
       if (r.statusCode >= 200 && r.statusCode < 300 && j is Map && j['pin'] != null) {
+        trackEvent('qr_pair');
         return (pin: '${j['pin']}', error: '');
       }
       return (pin: '', error: (j is Map && j['error'] != null) ? '${j['error']}' : 'HTTP ${r.statusCode}');
@@ -935,6 +948,7 @@ class AppState extends ChangeNotifier {
       dataVersion++;
       vodVersion++;
       syncNotice = AppL10n.tr('mac_sync_loaded', {'n': '${incoming.length}'});
+      trackEvent('mac_sync');
       notifyListeners();
       unawaited(refresh(active!));
       return syncNotice!;
@@ -1104,6 +1118,14 @@ class AppState extends ChangeNotifier {
   Future<void> addSource(Source s) async {
     sources.add(s);
     await _saveSources();
+    final t = s.type.toLowerCase();
+    if (t == 'xtream') {
+      trackEvent('source_xtream', flushNow: true);
+    } else if (t == 'stalker') {
+      trackEvent('source_stalker', flushNow: true);
+    } else {
+      trackEvent('source_m3u', flushNow: true);
+    }
     await select(s);
   }
 
@@ -1413,7 +1435,7 @@ class AppState extends ChangeNotifier {
     final dir = await getApplicationDocumentsDirectory();
     final folder = Directory(p.join(dir.path, 'OpenIPTV'));
     if (!await folder.exists()) await folder.create(recursive: true);
-    final file = File(p.join(folder.path, 'open_iptv_backup.json'));
+    final file = File(p.join(folder.path, 'zidlas_iptv_backup.json'));
     await file.writeAsString(await exportBackupJsonV2(includeSecrets: includeSecrets));
     return file.path;
   }

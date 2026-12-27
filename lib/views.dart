@@ -897,6 +897,7 @@ class _ChannelsViewState extends State<ChannelsView> {
   ];
 
   AppState get s => widget.state;
+  bool _reloading = true;
   bool get favOnly => widget.mode == ViewMode.favorites || smartGroup == 'fav';
 
   @override
@@ -929,11 +930,14 @@ class _ChannelsViewState extends State<ChannelsView> {
     _rawOffset = 0;
     more = true;
     busy = false;
+    _reloading = true;
+    if (mounted) setState(() {});
     final src = s.active?.id;
     if (src == null) {
       groupCounts = [];
       smartCounts = {};
       customGroups = [];
+      _reloading = false;
       if (mounted) setState(() {});
       return;
     }
@@ -952,6 +956,8 @@ class _ChannelsViewState extends State<ChannelsView> {
       group = visible.first.name;
     }
     await _more();
+    _reloading = false;
+    if (mounted) setState(() {});
   }
 
   Future<void> _more() async {
@@ -1614,9 +1620,11 @@ class _ChannelsViewState extends State<ChannelsView> {
         ]),
       ),
       Expanded(
-        child: items.isEmpty && !busy
-            ? Center(child: Text(AppL10n.tr('no_chans_in_cat')))
-            : ListView.builder(
+        child: (busy || _reloading) && items.isEmpty
+            ? Center(child: CircularProgressIndicator(color: accent))
+            : items.isEmpty
+                ? Center(child: Text(AppL10n.tr('no_chans_in_cat')))
+                : ListView.builder(
                 controller: scroll,
                 addAutomaticKeepAlives: false,
                 padding: const EdgeInsets.only(bottom: 16),

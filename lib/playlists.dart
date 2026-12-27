@@ -2270,7 +2270,8 @@ class SettingsView extends StatelessWidget {
                   : allEntries.where((e) => e.$1.toLowerCase().contains(q) || e.$2.toLowerCase().contains(q)).toList();
 
               return LayoutBuilder(builder: (_, c) {
-                final useFiveCols = c.maxWidth >= 660;
+                final useFiveCols = c.maxWidth >= 1240;
+                final gridCols = c.maxWidth >= 1240 ? 5 : (c.maxWidth >= 740 ? 3 : 2);
                 return SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(12, 10, 12, 14),
                   child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
@@ -2318,10 +2319,10 @@ class SettingsView extends StatelessWidget {
                         physics: const NeverScrollableScrollPhysics(),
                         itemCount: filtered.length,
                         gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: c.maxWidth >= 660 ? 5 : (c.maxWidth >= 480 ? 3 : 2),
-                          crossAxisSpacing: 6,
-                          mainAxisSpacing: 6,
-                          mainAxisExtent: 54,
+                          crossAxisCount: gridCols,
+                          crossAxisSpacing: 8,
+                          mainAxisSpacing: 8,
+                          mainAxisExtent: 58,
                         ),
                         itemBuilder: (_, i) => filtered[i].$3(),
                       ),
