@@ -16,7 +16,7 @@
 **Windows (64-Bit)**, **iOS**, **Android**, **Android TV / Google TV**, **Amazon Fire TV / Fire Stick**, **Samsung Tizen** ve **LG webOS** için modern, **GNU GPLv3** açık kaynaklı IPTV oynatıcı. **Sorumluluk Reddi:** Zıdlas IPTV hiçbir TV kanalı, film veya medya içeriği sağlamaz; yalnızca kendi yasal playlist'inizi oynatırsınız.
 
 > 📺 **Android TV / Amazon Fire TV Stick — Downloader Kodu:** **`3301338`** ([http://aftv.news/3301338](http://aftv.news/3301338))
-> 🔄 **Uyarısız Otomatik Güncelleme (Android / TV):** [Obtainium Profili (`docs/obtainium_zidlas_iptv.json`)](docs/obtainium_zidlas_iptv.json) ile GitHub Releases üzerinden doğrudan uyarısız kurup güncelleyebilirsiniz.
+> 🔄 **Uyarısız Otomatik Güncelleme (Android / TV):** [Obtainium'a Tek Tıkla Ekle](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/secretgol/ZidlasIPTV) · [JSON Profili (`docs/obtainium_zidlas_iptv.json`)](docs/obtainium_zidlas_iptv.json) ile GitHub Releases üzerinden doğrudan uyarısız kurup güncelleyebilirsiniz.
 > ⭐ **Projeyi beğendiyseniz sağ üstten Star (Yıldız) vererek veya [Buy Me a Coffee](https://buymeacoffee.com/secretgol) üzerinden destek olabilirsiniz!**
 
 ## İndir (Son Sürüm)
@@ -98,7 +98,7 @@ Tüm platformlar için hazır kurulum dosyalarını (GitHub hesabı gerekmeden) 
 
 ### Quick Install
 - **Android TV / Fire TV Downloader Code:** **`3301338`** ([http://aftv.news/3301338](http://aftv.news/3301338))
-- **Auto-Updates via Obtainium (Zero Browser Warning):** Import [`docs/obtainium_zidlas_iptv.json`](docs/obtainium_zidlas_iptv.json) in Obtainium for automatic GitHub Release updates.
+- **Auto-Updates via Obtainium (Zero Browser Warning):** [Add to Obtainium (1-Click)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/secretgol/ZidlasIPTV) or import [`docs/obtainium_zidlas_iptv.json`](docs/obtainium_zidlas_iptv.json) for automatic GitHub Release updates.
 - **All Platforms (Latest Release):** https://github.com/secretgol/ZidlasIPTV/releases/latest
   - **Windows 64-Bit:** `ZidlasIPTV-Windows-x64-Setup-x.x.x.exe` (`ZidlasIPTV.exe`) or Portable ZIP
   - **Android / Fire TV (`arm64` ~35 MB · `armv7` ~32 MB):** Lightweight split APKs
