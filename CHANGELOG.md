@@ -1,5 +1,16 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.12
+### TV Arayüz İyileştirmeleri, Amlogic Hızlı Oynatıcı Geçişi, Güncelleyici & Cloudflare D1 Analitik
+- **Ana Sayfa → İzlemeye Devam Et Dikey Afişler:** Film/dizi afişlerinin yatay kutuda kesilmesini önlemek için `2:3` dikey afiş ve yüzde rozetli kart tasarımına geçildi.
+- **Öne Çıkan Top 10 Tekilleştirme:** Aynı içeriğin Top 10 listesinde birden fazla kez görünmesi engellendi.
+- **Kompakt TV Ayarlar Ekranı:** 720p/1080p TV ekranlarında tüm 21 ayar kartının taşmadan ve başlıkları kesilmeden tek ekrana sığması için kompakt (`44px`) 3/4 sütunlu düzen eklendi.
+- **Canlı TV Yükleniyor Göstergesi:** İlk açılışta kanallar SQLite'tan yüklenirken yanlış *"Bu kategoride kanal yok"* yazısı yerine yükleme göstergesi gösteriliyor.
+- **Amlogic / MediaCodec Hızlı Fallback:** Donanım çözücü (`MediaCodec`) hatası alınan TV'lerde oturum boyunca doğrudan `libmpv` motoruna geçilerek kanal geçiş gecikmesi giderildi.
+- **Uygulama İçi Güncelleyici İyileştirmeleri:** Android gerçek kurulu sürüm kontrolü (`PackageManager.versionName`), indirme zaman aşımı (`timeout`), **İptal** butonu, 150ms UI throttle ve Android 8+ bilinmeyen kaynaklar izin yönlendirmesi eklendi.
+- **Cloudflare MAC Panel & İstatistikler:** Gereksiz 60 sn arka plan ping'leri kaldırıldı (açılışta 1 kez + manuel kontrol), Smart TV önbelleklemesi eklendi ve gizlilik odaklı isteğe bağlı anonim kullanım istatistikleri (Cloudflare D1, Ayarlar'dan kapatılabilir) entegre edildi.
+- **Marka Tutarlılığı:** Uygulama görünen adı, pencere başlığı, yedek dosya adı (`zidlas_iptv_backup.json`) ve panel metinleri **Zıdlas IPTV** olarak güncellendi.
+
 ## v1.6.11
 ### TV Arayüzü, Üst Bar Overscan, EPG, Spor Merkezi ve Kitaplık Düzeltmeleri
 - **Kompakt Arama Kutuları:** Ayarlar arama çubuğu `280×34` ve Ana Sayfa arama çubuğu `210×32` kompakt hap boyutuna küçültüldü.
