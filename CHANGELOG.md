@@ -1,5 +1,14 @@
 # Değişiklik Günlüğü (Changelog)
 
+## v1.6.13
+### Canlı TV Mini Önizleme, Kompakt TV Arayüzü, D-Pad Odak & Çözünürlük İyileştirmeleri
+- **Canlı TV Canlı Mini Önizleme & Çift Tıklama Tam Ekran:** TV/geniş ekranlarda kanal listesi dar (`268dp`) ve yarı yarıya basık satırlara indirildi; 1. tıklamada sağdaki büyük 16:9 pencerede canlı yayın açılıyor, 2. tıklamada (veya önizlemeye tıklayınca) tam ekrana geçiliyor.
+- **Canlı TV Arka Plan Yayını Koruması:** Başka sekmeye geçildiğinde (`IndexedStack`), Çoklu İzleme açıldığında veya uygulama arka plana alındığında mini önizleme yayını anında durdurulup kaynaklar serbest bırakılıyor.
+- **Canlı TV & Dizi Bölümleri D-Pad Odak Ayrımı:** Dizi bölüm kartındaki indirme butonu ile Canlı TV kanal satırındaki favori (`♡`) ve menü (`⋮`) butonları kart odağından tamamen ayrıldı (`hasPrimaryFocus`); kumanda oklarıyla gezinirken yanlışlıkla indirme/favori tetiklenmesi giderildi.
+- **Ana Sayfa Çözünürlüğe Duyarlı Düzen:** `LayoutBuilder` ile 720p/1080p/4K tüm TV çözünürlüklerine otomatik uyarlanan oranlı düzen eklendi; 5 kısayol kartı ve *İzlemeye Devam Et* afişleri kesilmeden tek ekrana sığıyor.
+- **Film & Dizi Kompakt Filtre Çubuğu & Standart Arama Kutucukları:** Film/Dizi üst filtre-kategori çubuğu 7 buton tek satıra sığacak şekilde küçültüldü; Ana Sayfa, Ara ve Eklentiler ekranlarındaki arama kutucukları tek standart boyuta (`260×34dp`) getirildi.
+- **Canlı TV Basık Sol Kategori Menüsü:** Başlangıç, TV Rehberi, Kanal Ara, Çoklu İzleme ve kategori satırları basıklaştırılarak tek ekranda çok daha fazla kategori görünmesi sağlandı.
+
 ## v1.6.12
 ### TV Arayüz İyileştirmeleri, Amlogic Hızlı Oynatıcı Geçişi, Güncelleyici & Cloudflare D1 Analitik
 - **Ana Sayfa → İzlemeye Devam Et Dikey Afişler:** Film/dizi afişlerinin yatay kutuda kesilmesini önlemek için `2:3` dikey afiş ve yüzde rozetli kart tasarımına geçildi.
