@@ -1882,10 +1882,10 @@ class _ChannelsViewState extends State<ChannelsView> {
       return channelListCol;
     }
 
-    // TV / Windows (>= 760dp): Dar 156dp kategori menüsü + Başlangıç kartları veya 3 sütunlu Canlı TV (Mini Önizleme)
+    // TV / Windows (>= 760dp): Dar 140dp kategori menüsü + Başlangıç kartları veya 3 sütunlu Canlı TV (Büyük Mini Önizleme)
     return Row(children: [
       SizedBox(
-        width: 156,
+        width: 140,
         child: FocusTraversalGroup(child: _buildCategoryColumn(visibleGroups, false)),
       ),
       if (_showStartCards && widget.mode == ViewMode.live)
@@ -1903,16 +1903,16 @@ class _ChannelsViewState extends State<ChannelsView> {
         )
       else ...[
         Expanded(
-          flex: 5,
+          flex: 4,
           child: FocusTraversalGroup(child: channelListCol),
         ),
         if (showRightInfo)
           Expanded(
-            flex: 4,
+            flex: 6,
             child: FocusTraversalGroup(
               child: Column(children: [
                 Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 16, 2),
+                  padding: const EdgeInsets.fromLTRB(10, 6, 14, 0),
                   child: Row(children: [
                     const Spacer(),
                     compactRightTools,
