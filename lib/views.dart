@@ -1276,33 +1276,33 @@ class _ChannelsViewState extends State<ChannelsView> {
   }) {
     final accent = Theme.of(context).colorScheme.primary;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 1.5),
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 0.5),
       child: StatefulBuilder(builder: (ctx, setLocal) {
         return InkWell(
-          borderRadius: BorderRadius.circular(10),
+          borderRadius: BorderRadius.circular(8),
           focusColor: accent.withValues(alpha: 0.22),
           onFocusChange: (_) => setLocal(() {}),
           onTap: onTap,
           child: Builder(builder: (innerCtx) {
             final focused = Focus.of(innerCtx).hasFocus;
             return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4.5),
               decoration: BoxDecoration(
                 color: focused
                     ? accent.withValues(alpha: 0.24)
                     : selected
                         ? Colors.white.withValues(alpha: 0.14)
                         : Colors.transparent,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: focused ? accent : Colors.transparent,
-                  width: focused ? 1.8 : 1,
+                  width: focused ? 1.6 : 1,
                 ),
               ),
               child: Row(children: [
                 if (icon != null) ...[
-                  Icon(icon, size: 17, color: iconColor ?? (selected ? kText : kTextMuted)),
-                  const SizedBox(width: 10),
+                  Icon(icon, size: 14, color: iconColor ?? (selected ? kText : kTextMuted)),
+                  const SizedBox(width: 7),
                 ],
                 Expanded(
                   child: Text(
@@ -1310,14 +1310,17 @@ class _ChannelsViewState extends State<ChannelsView> {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      fontSize: 13,
+                      fontSize: 11.5,
+                      height: 1.15,
                       color: (selected || focused) ? kText : kTextSoft,
                       fontWeight: (selected || focused) ? FontWeight.w700 : FontWeight.w500,
                     ),
                   ),
                 ),
-                if (count != null)
-                  Text('$count', style: TextStyle(fontSize: 12, color: selected ? kTextSoft : kTextMuted)),
+                if (count != null) ...[
+                  const SizedBox(width: 4),
+                  Text('$count', style: TextStyle(fontSize: 10.5, color: selected ? kTextSoft : kTextMuted)),
+                ],
               ]),
             );
           }),
