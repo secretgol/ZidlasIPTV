@@ -676,7 +676,7 @@ class _HomeScreenState extends State<HomeScreen> {
     final pages = IndexedStack(index: tab, children: [
       _visitedTabs.contains(0) ? HomeDashboardView(s, onNavigateTab: _setTab) : const SizedBox.shrink(),
       _visitedTabs.contains(1) ? GlobalSearchView(s) : const SizedBox.shrink(),
-      _visitedTabs.contains(2) ? ChannelsView(s, mode: ViewMode.live, onNavigateTab: _setTab) : const SizedBox.shrink(),
+      _visitedTabs.contains(2) ? ChannelsView(s, mode: ViewMode.live, onNavigateTab: _setTab, active: tab == 2) : const SizedBox.shrink(),
       _visitedTabs.contains(3) ? EpgGridView(s, active: tab == 3) : const SizedBox.shrink(),
       _visitedTabs.contains(4) ? VodView(s, kind: 'movie') : const SizedBox.shrink(),
       _visitedTabs.contains(5) ? VodView(s, kind: 'series') : const SizedBox.shrink(),

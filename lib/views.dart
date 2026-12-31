@@ -872,12 +872,13 @@ class ChannelsView extends StatefulWidget {
   final AppState state;
   final ViewMode mode;
   final ValueChanged<int>? onNavigateTab;
-  const ChannelsView(this.state, {required this.mode, this.onNavigateTab, super.key});
+  final bool active;
+  const ChannelsView(this.state, {required this.mode, this.onNavigateTab, this.active = true, super.key});
   @override
   State<ChannelsView> createState() => _ChannelsViewState();
 }
 
-class _ChannelsViewState extends State<ChannelsView> {
+class _ChannelsViewState extends State<ChannelsView> with WidgetsBindingObserver {
   final scroll = ScrollController();
   final List<Channel> items = [];
   int _rawOffset = 0;
@@ -914,6 +915,7 @@ class _ChannelsViewState extends State<ChannelsView> {
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     s.addListener(_onState);
     scroll.addListener(() {
       if (scroll.hasClients && scroll.position.pixels > scroll.position.maxScrollExtent - 600) _more();
@@ -922,7 +924,32 @@ class _ChannelsViewState extends State<ChannelsView> {
   }
 
   @override
+  void didUpdateWidget(covariant ChannelsView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.active && !widget.active && _previewPlayer != null) {
+      _stopPreview();
+    }
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!TickerMode.of(context) && _previewPlayer != null) {
+      _stopPreview();
+    }
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state != AppLifecycleState.resumed && _previewPlayer != null) {
+      _stopPreview();
+      if (mounted) setState(() {});
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _stopPreview();
     s.removeListener(_onState);
     deb?.cancel();
@@ -976,7 +1003,9 @@ class _ChannelsViewState extends State<ChannelsView> {
     _previewChannel = null;
     _previewIndex = -1;
     _previewLoading = false;
-    p?.dispose();
+    if (p != null) {
+      p.stop().whenComplete(p.dispose);
+    }
   }
 
   void _onState() {
@@ -1398,7 +1427,13 @@ class _ChannelsViewState extends State<ChannelsView> {
                 iconColor: kGold,
                 label: AppL10n.tr('multiview'),
                 selected: false,
-                onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
+                onTap: () {
+                  if (_previewPlayer != null) {
+                    _stopPreview();
+                    setState(() {});
+                  }
+                  Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s)));
+                },
               ),
             ],
             _catRow(
@@ -1821,7 +1856,13 @@ class _ChannelsViewState extends State<ChannelsView> {
         IconButton(
           tooltip: AppL10n.tr('multiview'),
           icon: Icon(Icons.view_quilt_rounded, color: accent, size: 20),
-          onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
+          onPressed: () {
+            if (_previewPlayer != null) {
+              _stopPreview();
+              setState(() {});
+            }
+            Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s)));
+          },
         ),
       ],
     ]);
