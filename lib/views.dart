@@ -3549,127 +3549,161 @@ class _SeriesScreenState extends State<SeriesScreen> {
                       : 0.0;
                   final img = e.thumb.isNotEmpty ? e.thumb : it.poster;
                   return RepaintBoundary(
-                    child: StatefulBuilder(builder: (ctx, setLocal) {
-                      return InkWell(
-                        borderRadius: BorderRadius.circular(16),
-                        onFocusChange: (_) => setLocal(() {}),
-                        onTap: () => _playEpisode(context, data, activeSeason, i),
-                        child: Builder(builder: (innerCtx) {
-                          final focused = Focus.of(innerCtx).hasFocus;
-                          return AnimatedScale(
-                            duration: const Duration(milliseconds: 110),
-                            scale: focused ? 1.02 : 1.0,
-                            child: Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: BoxDecoration(
-                                color: focused ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.06),
-                                borderRadius: BorderRadius.circular(16),
-                                border: Border.all(
-                                  color: focused ? Colors.white : Colors.white.withValues(alpha: 0.12),
-                                  width: focused ? 2.4 : 1,
-                                ),
-                              ),
-                              child: Row(children: [
-                                ClipRRect(
-                                  borderRadius: BorderRadius.circular(10),
-                                  child: SizedBox(
-                                    width: wide ? 156 : 112,
-                                    height: wide ? 88 : 66,
-                                    child: Stack(fit: StackFit.expand, children: [
-                                      img.isEmpty
-                                          ? Container(color: kSurface2, child: const Icon(Icons.tv_rounded, color: kTextMuted))
-                                          : Image.network(
-                                              img,
-                                              fit: BoxFit.cover,
-                                              cacheWidth: widget.state.lowRamMode ? 220 : 320,
-                                              filterQuality: FilterQuality.low,
-                                              errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.tv_rounded)),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: StatefulBuilder(builder: (ctx, setLocal) {
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(16),
+                              onFocusChange: (_) => setLocal(() {}),
+                              onTap: () => _playEpisode(context, data, activeSeason, i),
+                              child: Builder(builder: (innerCtx) {
+                                final focused = Focus.of(innerCtx).hasPrimaryFocus;
+                                return AnimatedScale(
+                                  duration: const Duration(milliseconds: 110),
+                                  scale: focused ? 1.02 : 1.0,
+                                  child: Container(
+                                    padding: const EdgeInsets.all(10),
+                                    decoration: BoxDecoration(
+                                      color: focused ? Colors.white.withValues(alpha: 0.14) : Colors.white.withValues(alpha: 0.06),
+                                      borderRadius: BorderRadius.circular(16),
+                                      border: Border.all(
+                                        color: focused ? Colors.white : Colors.white.withValues(alpha: 0.12),
+                                        width: focused ? 2.4 : 1,
+                                      ),
+                                    ),
+                                    child: Row(children: [
+                                      ClipRRect(
+                                        borderRadius: BorderRadius.circular(10),
+                                        child: SizedBox(
+                                          width: wide ? 156 : 112,
+                                          height: wide ? 88 : 66,
+                                          child: Stack(fit: StackFit.expand, children: [
+                                            img.isEmpty
+                                                ? Container(color: kSurface2, child: const Icon(Icons.tv_rounded, color: kTextMuted))
+                                                : Image.network(
+                                                    img,
+                                                    fit: BoxFit.cover,
+                                                    cacheWidth: widget.state.lowRamMode ? 220 : 320,
+                                                    filterQuality: FilterQuality.low,
+                                                    errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.tv_rounded)),
+                                                  ),
+                                            Center(
+                                              child: CircleAvatar(
+                                                radius: 16,
+                                                backgroundColor: Colors.black.withValues(alpha: 0.6),
+                                                child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                                              ),
                                             ),
-                                      Center(
-                                        child: CircleAvatar(
-                                          radius: 16,
-                                          backgroundColor: Colors.black.withValues(alpha: 0.6),
-                                          child: const Icon(Icons.play_arrow_rounded, color: Colors.white, size: 20),
+                                            Positioned(
+                                              left: 6,
+                                              top: 6,
+                                              child: Container(
+                                                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                                decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(5)),
+                                                child: Text('B${e.number}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
+                                              ),
+                                            ),
+                                            if (progRatio > 0)
+                                              Positioned(
+                                                left: 0,
+                                                right: 0,
+                                                bottom: 0,
+                                                child: Container(
+                                                  height: 3.5,
+                                                  color: Colors.black54,
+                                                  alignment: Alignment.centerLeft,
+                                                  child: FractionallySizedBox(
+                                                    widthFactor: progRatio,
+                                                    child: Container(color: watched ? kOk : kCyan),
+                                                  ),
+                                                ),
+                                              ),
+                                          ]),
                                         ),
                                       ),
-                                      Positioned(
-                                        left: 6,
-                                        top: 6,
-                                        child: Container(
-                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.75), borderRadius: BorderRadius.circular(5)),
-                                          child: Text('B${e.number}', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w800, color: Colors.white)),
-                                        ),
-                                      ),
-                                      if (progRatio > 0)
-                                        Positioned(
-                                          left: 0,
-                                          right: 0,
-                                          bottom: 0,
-                                          child: Container(
-                                            height: 3.5,
-                                            color: Colors.black54,
-                                            alignment: Alignment.centerLeft,
-                                            child: FractionallySizedBox(
-                                              widthFactor: progRatio,
-                                              child: Container(color: watched ? kOk : kCyan),
+                                      const SizedBox(width: 14),
+                                      Expanded(
+                                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                          Row(children: [
+                                            Expanded(
+                                              child: Text(
+                                                e.title,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Colors.white),
+                                              ),
                                             ),
-                                          ),
-                                        ),
+                                            if (watched) const Icon(Icons.check_circle_rounded, size: 16, color: kOk),
+                                          ]),
+                                          const SizedBox(height: 4),
+                                          Wrap(spacing: 8, children: [
+                                            if (e.duration.isNotEmpty) Text(e.duration, style: const TextStyle(fontSize: 11.5, color: kTextMuted)),
+                                            if (hist != null && hist.pos > 5)
+                                              Text(
+                                                hist.dur > 0 ? '${formatDuration(hist.pos)} / ${formatDuration(hist.dur)}' : formatDuration(hist.pos),
+                                                style: TextStyle(fontSize: 11.5, color: watched ? kOk : kCyan, fontWeight: FontWeight.w700),
+                                              ),
+                                            if (e.rating.isNotEmpty) Text('★ ${e.rating}', style: const TextStyle(fontSize: 11.5, color: kGold, fontWeight: FontWeight.w700)),
+                                          ]),
+                                          if (e.plot.isNotEmpty) ...[
+                                            const SizedBox(height: 4),
+                                            Text(e.plot, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kTextSoft, height: 1.35)),
+                                          ],
+                                        ]),
+                                      ),
                                     ]),
                                   ),
-                                ),
-                                const SizedBox(width: 14),
-                                Expanded(
-                                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                                    Row(children: [
-                                      Expanded(
-                                        child: Text(
-                                          e.title,
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: Colors.white),
-                                        ),
-                                      ),
-                                      if (watched) const Icon(Icons.check_circle_rounded, size: 16, color: kOk),
-                                    ]),
-                                    const SizedBox(height: 4),
-                                    Wrap(spacing: 8, children: [
-                                      if (e.duration.isNotEmpty) Text(e.duration, style: const TextStyle(fontSize: 11.5, color: kTextMuted)),
-                                      if (hist != null && hist.pos > 5)
-                                        Text(
-                                          hist.dur > 0 ? '${formatDuration(hist.pos)} / ${formatDuration(hist.dur)}' : formatDuration(hist.pos),
-                                          style: TextStyle(fontSize: 11.5, color: watched ? kOk : kCyan, fontWeight: FontWeight.w700),
-                                        ),
-                                      if (e.rating.isNotEmpty) Text('★ ${e.rating}', style: const TextStyle(fontSize: 11.5, color: kGold, fontWeight: FontWeight.w700)),
-                                    ]),
-                                    if (e.plot.isNotEmpty) ...[
-                                      const SizedBox(height: 4),
-                                      Text(e.plot, maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 12, color: kTextSoft, height: 1.35)),
-                                    ],
-                                  ]),
-                                ),
-                                IconButton(
-                                  icon: const Icon(Icons.download_outlined, color: kGold, size: 20),
-                                  tooltip: AppL10n.tr('download_episode'),
-                                  onPressed: () {
-                                    widget.state.media.startDownload(PlayItem(
-                                      title: '${it.name} S${activeSeason.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
-                                      url: e.url,
-                                      key: epKey,
-                                      kind: 'series',
-                                      poster: it.poster,
-                                      userAgent: ua,
-                                    ));
-                                    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('downloading_item', {'name': e.title}))));
-                                  },
-                                ),
-                              ]),
-                            ),
-                          );
-                        }),
-                      );
-                    }),
+                                );
+                              }),
+                            );
+                          }),
+                        ),
+                        const SizedBox(width: 8),
+                        Tooltip(
+                          message: AppL10n.tr('download_episode'),
+                          child: StatefulBuilder(builder: (dlCtx, setDlLocal) {
+                            return InkWell(
+                              borderRadius: BorderRadius.circular(12),
+                              onFocusChange: (_) => setDlLocal(() {}),
+                              onTap: () {
+                                widget.state.media.startDownload(PlayItem(
+                                  title: '${it.name} S${activeSeason.toString().padLeft(2, '0')}E${e.number.toString().padLeft(2, '0')}',
+                                  url: e.url,
+                                  key: epKey,
+                                  kind: 'series',
+                                  poster: it.poster,
+                                  userAgent: ua,
+                                ));
+                                ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppL10n.tr('downloading_item', {'name': e.title}))));
+                              },
+                              child: Builder(builder: (dlInnerCtx) {
+                                final dlFocused = Focus.of(dlInnerCtx).hasPrimaryFocus;
+                                return AnimatedContainer(
+                                  duration: const Duration(milliseconds: 110),
+                                  width: 48,
+                                  height: 48,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: dlFocused ? kGold : Colors.white.withValues(alpha: 0.06),
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: dlFocused ? Colors.white : Colors.white.withValues(alpha: 0.12),
+                                      width: dlFocused ? 2 : 1,
+                                    ),
+                                  ),
+                                  child: Icon(
+                                    Icons.download_outlined,
+                                    color: dlFocused ? Colors.black : kGold,
+                                    size: 20,
+                                  ),
+                                );
+                              }),
+                            );
+                          }),
+                        ),
+                      ],
+                    ),
                   );
                 },
               );
