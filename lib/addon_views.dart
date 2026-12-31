@@ -89,17 +89,24 @@ class _AddonsHubViewState extends State<AddonsHubView> {
                 ),
               ]),
               SizedBox(
-                width: 280,
+                width: kSearchBarWidth,
+                height: kSearchBarHeight,
                 child: TextField(
                   controller: _searchCtrl,
                   textInputAction: TextInputAction.search,
+                  style: const TextStyle(fontSize: kSearchBarFontSize),
                   decoration: InputDecoration(
                     isDense: true,
-                    prefixIcon: const Icon(Icons.search_rounded, size: 19),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: kSearchBarHeight),
+                    prefixIcon: const Icon(Icons.search_rounded, size: kSearchBarIconSize),
                     hintText: AppL10n.t(s.appLang, 'addons_search_hint'),
+                    hintStyle: const TextStyle(fontSize: kSearchBarFontSize),
+                    suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: kSearchBarHeight),
                     suffixIcon: _activeQuery.isNotEmpty
                         ? IconButton(
-                            icon: const Icon(Icons.clear_rounded, size: 17),
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(Icons.clear_rounded, size: kSearchBarIconSize),
                             onPressed: () {
                               _searchCtrl.clear();
                               _runSearch('');

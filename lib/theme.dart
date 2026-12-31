@@ -266,20 +266,22 @@ ThemeData buildTheme([String themeId = 'tvos_glass', int customAccentHex = 0, St
       shape: const StadiumBorder(),
     ),
     inputDecorationTheme: InputDecorationTheme(
+      isDense: true,
       filled: true,
       fillColor: s2,
-      hintStyle: const TextStyle(color: kTextMuted),
-      labelStyle: const TextStyle(color: kTextSoft),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      hintStyle: const TextStyle(color: kTextMuted, fontSize: kSearchBarFontSize),
+      labelStyle: const TextStyle(color: kTextSoft, fontSize: kSearchBarFontSize),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(kSearchBarRadius),
         borderSide: const BorderSide(color: kBorder),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(kSearchBarRadius),
         borderSide: const BorderSide(color: kBorderSoft),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(kSearchBarRadius),
         borderSide: BorderSide(color: accent, width: 1.4),
       ),
     ),
@@ -313,6 +315,12 @@ ThemeData buildTheme([String themeId = 'tvos_glass', int customAccentHex = 0, St
     ),
   );
 }
+
+const double kSearchBarHeight = 34.0;
+const double kSearchBarWidth = 260.0;
+const double kSearchBarRadius = 12.0;
+const double kSearchBarIconSize = 16.0;
+const double kSearchBarFontSize = 12.5;
 
 class LiveBadge extends StatelessWidget {
   final String? text;

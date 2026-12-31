@@ -121,47 +121,47 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     });
   }
 
-  Widget _topHeaderBar() {
+  Widget _topHeaderBar({bool compact = false}) {
     final now = DateTime.now();
     const dayKeys = ['day_mon', 'day_tue', 'day_wed', 'day_thu', 'day_fri', 'day_sat', 'day_sun'];
     const monKeys = ['mon_1', 'mon_2', 'mon_3', 'mon_4', 'mon_5', 'mon_6', 'mon_7', 'mon_8', 'mon_9', 'mon_10', 'mon_11', 'mon_12'];
     final timeStr = '${now.hour.toString().padLeft(2, '0')}:${now.minute.toString().padLeft(2, '0')}';
     final dateStr = '${AppL10n.t(s.appLang, dayKeys[now.weekday - 1])}, ${now.day} ${AppL10n.t(s.appLang, monKeys[now.month - 1])}';
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 14, 20, 10),
+      padding: EdgeInsets.fromLTRB(20, compact ? 8 : 14, 20, compact ? 4 : 10),
       child: Row(children: [
         Expanded(
           child: Align(
             alignment: Alignment.centerLeft,
             child: SizedBox(
-              width: 210,
+              width: kSearchBarWidth,
               child: StatefulBuilder(builder: (ctx, setLocal) {
                 return InkWell(
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(kSearchBarRadius),
                   onFocusChange: (_) => setLocal(() {}),
                   onTap: () => widget.onNavigateTab(1),
                   child: Builder(builder: (innerCtx) {
                     final focused = Focus.of(innerCtx).hasFocus;
                     return Container(
-                      height: 32,
-                      padding: const EdgeInsets.symmetric(horizontal: 12),
+                      height: kSearchBarHeight,
+                      padding: const EdgeInsets.symmetric(horizontal: 10),
                       decoration: BoxDecoration(
                         color: focused ? Colors.white.withValues(alpha: 0.16) : Colors.white.withValues(alpha: 0.08),
-                        borderRadius: BorderRadius.circular(20),
+                        borderRadius: BorderRadius.circular(kSearchBarRadius),
                         border: Border.all(
                           color: focused ? Colors.white : Colors.white.withValues(alpha: 0.18),
-                          width: focused ? 2.0 : 1.0,
+                          width: focused ? 1.8 : 1.0,
                         ),
                       ),
                       child: Row(children: [
-                        Icon(Icons.search_rounded, color: focused ? Colors.white : kTextSoft, size: 17),
-                        const SizedBox(width: 8),
+                        Icon(Icons.search_rounded, color: focused ? Colors.white : kTextSoft, size: kSearchBarIconSize),
+                        const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             AppL10n.t(s.appLang, 'search_hint'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: TextStyle(color: focused ? Colors.white : kTextSoft, fontSize: 12.5, fontWeight: FontWeight.w500),
+                            style: TextStyle(color: focused ? Colors.white : kTextSoft, fontSize: kSearchBarFontSize, fontWeight: FontWeight.w500),
                           ),
                         ),
                       ]),
@@ -174,14 +174,14 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
         ),
         const SizedBox(width: 14),
         Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-          Text(timeStr, style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800, color: kText)),
-          Text(dateStr, style: const TextStyle(fontSize: 11, color: kTextMuted)),
+          Text(timeStr, style: TextStyle(fontSize: compact ? 13.5 : 15, fontWeight: FontWeight.w800, color: kText)),
+          Text(dateStr, style: TextStyle(fontSize: compact ? 10 : 11, color: kTextMuted)),
         ]),
       ]),
     );
   }
 
-  Widget _quickCategoryCards() {
+  Widget _quickCategoryCards({required double maxWidth, required double height, bool compact = false}) {
     final cards = [
       (Icons.live_tv_rounded, AppL10n.t(s.appLang, 'live'), AppL10n.t(s.appLang, 'count_channels', {'n': '$_chanCount'}), const Color(0xFF9A5B13), const Color(0xFF281909), 2),
       (Icons.movie_outlined, AppL10n.t(s.appLang, 'movies'), AppL10n.t(s.appLang, 'count_movies', {'n': '$_movieCount'}), const Color(0xFF1D4ED8), const Color(0xFF0E1B3B), 4),
@@ -189,45 +189,47 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
       (Icons.favorite_border_rounded, AppL10n.t(s.appLang, 'favorites'), AppL10n.t(s.appLang, 'your_picks'), const Color(0xFFBE123C), const Color(0xFF330C17), 9),
       (Icons.bookmark_border_rounded, AppL10n.t(s.appLang, 'watchlist'), AppL10n.t(s.appLang, 'count_items', {'n': '$_watchCount'}), const Color(0xFF047857), const Color(0xFF082720), 6),
     ];
+    final gap = compact ? 8.0 : 10.0;
+    final cardW = ((maxWidth - 40 - gap * (cards.length - 1)) / cards.length).clamp(124.0, 178.0);
     return SizedBox(
-      height: 78,
+      height: height,
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+        padding: EdgeInsets.symmetric(horizontal: 20, vertical: compact ? 3 : 4),
         itemCount: cards.length,
-        separatorBuilder: (_, __) => const SizedBox(width: 10),
+        separatorBuilder: (_, __) => SizedBox(width: gap),
         itemBuilder: (_, i) {
           final c = cards[i];
           return StatefulBuilder(builder: (ctx, setLocal) {
             return InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(compact ? 12 : 14),
               onFocusChange: (_) => setLocal(() {}),
               onTap: () => widget.onNavigateTab(c.$6),
               child: Builder(builder: (innerCtx) {
                 final focused = Focus.of(innerCtx).hasFocus;
                 return Container(
-                  width: 176,
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                  width: cardW,
+                  padding: EdgeInsets.symmetric(horizontal: compact ? 10 : 14, vertical: compact ? 6 : 10),
                   decoration: BoxDecoration(
                     gradient: LinearGradient(colors: [c.$4.withValues(alpha: 0.72), c.$5], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(compact ? 12 : 14),
                     border: Border.all(color: focused ? Colors.white : c.$4.withValues(alpha: 0.55), width: focused ? 2 : 1),
                   ),
                   child: Row(children: [
-                    Icon(c.$1, color: Colors.white.withValues(alpha: 0.92), size: 22),
-                    const SizedBox(width: 10),
+                    Icon(c.$1, color: Colors.white.withValues(alpha: 0.92), size: compact ? 18 : 22),
+                    SizedBox(width: compact ? 8 : 10),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisAlignment: MainAxisAlignment.center,
                         children: [
-                          Text(c.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13.5)),
-                          const SizedBox(height: 2),
-                          Text(c.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: 11.5)),
+                          Text(c.$2, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: compact ? 12 : 13.5)),
+                          const SizedBox(height: 1),
+                          Text(c.$3, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: Colors.white.withValues(alpha: 0.78), fontSize: compact ? 10 : 11.5)),
                         ],
                       ),
                     ),
-                    Icon(Icons.chevron_right_rounded, color: Colors.white.withValues(alpha: 0.7), size: 18),
+                    Icon(Icons.chevron_right_rounded, color: Colors.white.withValues(alpha: 0.7), size: compact ? 15 : 18),
                   ]),
                 );
               }),
@@ -250,7 +252,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => page));
   }
 
-  Widget _heroSpotlight() {
+  Widget _heroSpotlight({double height = 228, bool compact = false}) {
     final activeHero = _focusedHero;
     final hasHistory = history.isNotEmpty && activeHero == null;
     final heroMovie = activeHero ?? (movies.isNotEmpty ? movies.first : (series.isNotEmpty ? series.first : null));
@@ -345,10 +347,10 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
 
     return RepaintBoundary(
       child: Container(
-        margin: const EdgeInsets.fromLTRB(20, 6, 20, 6),
-        height: 228,
+        margin: EdgeInsets.fromLTRB(20, compact ? 2 : 6, 20, compact ? 4 : 6),
+        height: height,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(isGlass ? 24 : 20),
+          borderRadius: BorderRadius.circular(isGlass ? 22 : (compact ? 16 : 20)),
           color: Theme.of(context).colorScheme.surface,
           border: Border.all(color: Colors.white.withValues(alpha: isGlass ? 0.18 : 0.10)),
         ),
@@ -388,7 +390,7 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
             ),
           ),
           Padding(
-            padding: const EdgeInsets.all(24),
+            padding: EdgeInsets.all(compact ? 14 : 24),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisAlignment: MainAxisAlignment.end,
@@ -398,36 +400,37 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                     const LiveBadge()
                   else
                     Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                      padding: EdgeInsets.symmetric(horizontal: compact ? 8 : 10, vertical: compact ? 2.5 : 4),
                       decoration: BoxDecoration(
                         color: Colors.white.withValues(alpha: 0.14),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(color: Colors.white.withValues(alpha: 0.22)),
                       ),
-                      child: Text(badge, style: const TextStyle(color: Colors.white, fontSize: 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
+                      child: Text(badge, style: TextStyle(color: Colors.white, fontSize: compact ? 9.5 : 10.5, fontWeight: FontWeight.w800, letterSpacing: 0.5)),
                     ),
                   if (s.active != null) ...[
                     const SizedBox(width: 8),
                     TagPill(s.active!.name),
                   ],
                 ]),
-                const SizedBox(height: 10),
-                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.6)),
+                SizedBox(height: compact ? 5 : 10),
+                Text(title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 22 : 28, fontWeight: FontWeight.w900, color: Colors.white, letterSpacing: -0.6, height: 1.1)),
                 if (subtitle.isNotEmpty) ...[
-                  const SizedBox(height: 4),
-                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kTextSoft, fontSize: 13.5)),
+                  SizedBox(height: compact ? 2 : 4),
+                  Text(subtitle, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(color: kTextSoft, fontSize: compact ? 12 : 13.5)),
                 ],
-                const SizedBox(height: 16),
-                Wrap(spacing: 10, runSpacing: 8, children: [
+                SizedBox(height: compact ? 10 : 16),
+                Wrap(spacing: 10, runSpacing: 6, children: [
                   FilledButton.icon(
                     style: FilledButton.styleFrom(
                       backgroundColor: Colors.white,
                       foregroundColor: const Color(0xFF0A0F1D),
-                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+                      visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+                      padding: EdgeInsets.symmetric(horizontal: compact ? 16 : 20, vertical: compact ? 8 : 12),
                     ),
                     onPressed: onPlay,
-                    icon: const Icon(Icons.play_arrow_rounded),
-                    label: Text(hasHistory ? AppL10n.t(s.appLang, 'lib_continue') : AppL10n.t(s.appLang, 'watch_btn'), style: const TextStyle(fontWeight: FontWeight.w800)),
+                    icon: Icon(Icons.play_arrow_rounded, size: compact ? 18 : 20),
+                    label: Text(hasHistory ? AppL10n.t(s.appLang, 'lib_continue') : AppL10n.t(s.appLang, 'watch_btn'), style: TextStyle(fontWeight: FontWeight.w800, fontSize: compact ? 12.5 : 14)),
                   ),
                   if (onWatchlist != null)
                     OutlinedButton.icon(
@@ -435,16 +438,20 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
                         backgroundColor: Colors.white.withValues(alpha: 0.12),
                         foregroundColor: Colors.white,
                         side: BorderSide(color: Colors.white.withValues(alpha: 0.25)),
-                        padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+                        visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+                        padding: EdgeInsets.symmetric(horizontal: compact ? 14 : 18, vertical: compact ? 8 : 12),
                       ),
                       onPressed: onWatchlist,
-                      icon: const Icon(Icons.add_rounded, size: 18),
-                      label: Text(AppL10n.t(s.appLang, 'watchlist'), style: const TextStyle(fontWeight: FontWeight.w700)),
+                      icon: Icon(Icons.add_rounded, size: compact ? 16 : 18),
+                      label: Text(AppL10n.t(s.appLang, 'watchlist'), style: TextStyle(fontWeight: FontWeight.w700, fontSize: compact ? 12.5 : 14)),
                     )
                   else
                     OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+                      ),
                       onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => MultiviewScreen(s))),
-                      icon: const Icon(Icons.grid_view_rounded, size: 18),
+                      icon: Icon(Icons.grid_view_rounded, size: compact ? 16 : 18),
                       label: Text(AppL10n.t(s.appLang, 'multiview')),
                     ),
                 ]),
@@ -527,15 +534,27 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     });
   }
 
-  Widget _sectionHeader(String title, {VoidCallback? onMore}) => Padding(
-        padding: const EdgeInsets.fromLTRB(20, 20, 16, 10),
+  Widget _sectionHeader(String title, {VoidCallback? onMore, bool compact = false}) => Padding(
+        padding: EdgeInsets.fromLTRB(20, compact ? 8 : 20, 16, compact ? 4 : 10),
         child: Row(children: [
-          Text(title, style: Theme.of(context).textTheme.titleMedium),
+          Text(
+            title,
+            style: compact
+                ? Theme.of(context).textTheme.titleMedium?.copyWith(fontSize: 14.5)
+                : Theme.of(context).textTheme.titleMedium,
+          ),
           const Spacer(),
           if (onMore != null)
             TextButton(
+              style: compact
+                  ? TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    )
+                  : null,
               onPressed: onMore,
-              child: Text(AppL10n.t(s.appLang, 'all'), style: const TextStyle(color: kCyan)),
+              child: Text(AppL10n.t(s.appLang, 'all'), style: TextStyle(color: kCyan, fontSize: compact ? 12.5 : 14)),
             ),
         ]),
       );
@@ -552,93 +571,101 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
     }
     if (s.simpleMode) return _simpleModeLauncher();
     final hidden = s.hiddenHomeRows;
-    return ListView(
-      padding: const EdgeInsets.only(bottom: 32),
-      children: [
-        if (s.sidebarSide != 'top') _topHeaderBar(),
-        _heroSpotlight(),
-        if (s.sidebarSide != 'top') _quickCategoryCards(),
-        if (!hidden.contains('continue') && history.isNotEmpty) ...[
-          _sectionHeader(AppL10n.t(s.appLang, 'continue_watching'), onMore: () => widget.onNavigateTab(6)),
-          SizedBox(
-            height: 224,
-            child: ListView.separated(
-              scrollDirection: Axis.horizontal,
-              addAutomaticKeepAlives: false,
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              itemCount: history.length,
-              separatorBuilder: (_, __) => const SizedBox(width: 12),
-              itemBuilder: (_, i) {
-                final h = history[i];
-                final prog = h.dur > 0 ? (h.pos / h.dur).clamp(0.0, 1.0) : 0.0;
-                final pct = (prog * 100).round();
-                return RepaintBoundary(
-                  child: StatefulBuilder(builder: (ctx, setLocal) {
-                    return InkWell(
-                      borderRadius: BorderRadius.circular(14),
-                      onFocusChange: (_) => setLocal(() {}),
-                      onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(s, h.toPlay()))),
-                      child: Builder(builder: (innerCtx) {
-                        final focused = Focus.of(innerCtx).hasFocus;
-                        return AnimatedScale(
-                          duration: const Duration(milliseconds: 120),
-                          scale: focused ? 1.04 : 1.0,
-                          child: Container(
-                            width: 132,
-                            decoration: BoxDecoration(
-                              color: kPanel,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(color: focused ? Colors.white : kBorder, width: focused ? 2.4 : 1),
-                              boxShadow: focused ? [BoxShadow(color: Colors.white.withValues(alpha: 0.25), blurRadius: 14)] : null,
-                            ),
-                            clipBehavior: Clip.antiAlias,
-                            child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                              Expanded(
-                                child: Stack(fit: StackFit.expand, children: [
-                                  h.poster.isEmpty
-                                      ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, color: kTextMuted, size: 32))
-                                      : Image.network(h.poster, fit: BoxFit.cover, alignment: Alignment.topCenter, cacheWidth: s.lowRamMode ? 200 : 280, filterQuality: FilterQuality.low,
-                                          errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined))),
-                                  const Center(
-                                    child: CircleAvatar(
-                                      radius: 18,
-                                      backgroundColor: Color(0xAA05060B),
-                                      child: Icon(Icons.play_arrow_rounded, color: kCyan),
-                                    ),
-                                  ),
-                                  if (pct > 0)
-                                    Positioned(
-                                      top: 6,
-                                      right: 6,
-                                      child: Container(
-                                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                                        decoration: BoxDecoration(color: const Color(0xCC05060B), borderRadius: BorderRadius.circular(6)),
-                                        child: Text('%$pct', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: kCyan)),
+    return LayoutBuilder(builder: (context, constraints) {
+      final vpH = constraints.maxHeight;
+      final vpW = constraints.maxWidth;
+      final compact = vpH < 660;
+      final heroH = (vpH * 0.30).clamp(146.0, 228.0);
+      final quickH = (vpH * 0.11).clamp(52.0, 74.0);
+      final continueH = (vpH * 0.36).clamp(164.0, 224.0);
+      final continueW = (continueH * 0.62).clamp(108.0, 136.0);
+      return ListView(
+        padding: const EdgeInsets.only(bottom: 32),
+        children: [
+          if (s.sidebarSide != 'top') _topHeaderBar(compact: compact),
+          _heroSpotlight(height: heroH, compact: compact),
+          if (s.sidebarSide != 'top') _quickCategoryCards(maxWidth: vpW, height: quickH, compact: compact),
+          if (!hidden.contains('continue') && history.isNotEmpty) ...[
+            _sectionHeader(AppL10n.t(s.appLang, 'continue_watching'), onMore: () => widget.onNavigateTab(6), compact: compact),
+            SizedBox(
+              height: continueH,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                addAutomaticKeepAlives: false,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 4),
+                itemCount: history.length,
+                separatorBuilder: (_, __) => const SizedBox(width: 12),
+                itemBuilder: (_, i) {
+                  final h = history[i];
+                  final prog = h.dur > 0 ? (h.pos / h.dur).clamp(0.0, 1.0) : 0.0;
+                  final pct = (prog * 100).round();
+                  return RepaintBoundary(
+                    child: StatefulBuilder(builder: (ctx, setLocal) {
+                      return InkWell(
+                        borderRadius: BorderRadius.circular(14),
+                        onFocusChange: (_) => setLocal(() {}),
+                        onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => PlayerScreen(s, h.toPlay()))),
+                        child: Builder(builder: (innerCtx) {
+                          final focused = Focus.of(innerCtx).hasFocus;
+                          return AnimatedScale(
+                            duration: const Duration(milliseconds: 120),
+                            scale: focused ? 1.04 : 1.0,
+                            child: Container(
+                              width: continueW,
+                              decoration: BoxDecoration(
+                                color: kPanel,
+                                borderRadius: BorderRadius.circular(14),
+                                border: Border.all(color: focused ? Colors.white : kBorder, width: focused ? 2.4 : 1),
+                                boxShadow: focused ? [BoxShadow(color: Colors.white.withValues(alpha: 0.25), blurRadius: 14)] : null,
+                              ),
+                              clipBehavior: Clip.antiAlias,
+                              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                                Expanded(
+                                  child: Stack(fit: StackFit.expand, children: [
+                                    h.poster.isEmpty
+                                        ? Container(color: kSurface2, child: const Icon(Icons.movie_outlined, color: kTextMuted, size: 32))
+                                        : Image.network(h.poster, fit: BoxFit.cover, alignment: Alignment.topCenter, cacheWidth: s.lowRamMode ? 200 : 280, filterQuality: FilterQuality.low,
+                                            errorBuilder: (_, __, ___) => Container(color: kSurface2, child: const Icon(Icons.movie_outlined))),
+                                    Center(
+                                      child: CircleAvatar(
+                                        radius: compact ? 15 : 18,
+                                        backgroundColor: const Color(0xAA05060B),
+                                        child: Icon(Icons.play_arrow_rounded, color: kCyan, size: compact ? 20 : 24),
                                       ),
                                     ),
-                                  Positioned(
-                                    left: 0,
-                                    right: 0,
-                                    bottom: 0,
-                                    child: LinearProgressIndicator(value: prog, minHeight: 3.5, color: kCyan, backgroundColor: Colors.black54),
-                                  ),
-                                ]),
-                              ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 7),
-                                child: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11.5, fontWeight: FontWeight.w600)),
-                              ),
-                            ]),
-                          ),
-                        );
-                      }),
-                    );
-                  }),
-                );
-              },
+                                    if (pct > 0)
+                                      Positioned(
+                                        top: 6,
+                                        right: 6,
+                                        child: Container(
+                                          padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(color: const Color(0xCC05060B), borderRadius: BorderRadius.circular(6)),
+                                          child: Text('%$pct', style: const TextStyle(fontSize: 10, fontWeight: FontWeight.w700, color: kCyan)),
+                                        ),
+                                      ),
+                                    Positioned(
+                                      left: 0,
+                                      right: 0,
+                                      bottom: 0,
+                                      child: LinearProgressIndicator(value: prog, minHeight: 3.5, color: kCyan, backgroundColor: Colors.black54),
+                                    ),
+                                  ]),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 8, vertical: compact ? 5 : 7),
+                                  child: Text(h.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: compact ? 11 : 11.5, fontWeight: FontWeight.w600)),
+                                ),
+                              ]),
+                            ),
+                          );
+                        }),
+                      );
+                    }),
+                  );
+                },
+              ),
             ),
-          ),
-        ],
+          ],
         if (!hidden.contains('top10') && top10.isNotEmpty) ...[
           _sectionHeader(AppL10n.t(s.appLang, 'featured_top10'), onMore: () => widget.onNavigateTab(4)),
           _posterRail(top10, showRank: true),
@@ -708,23 +735,24 @@ class _HomeDashboardViewState extends State<HomeDashboardView> {
           ),
         ],
         if (!hidden.contains('because') && recommended.isNotEmpty) ...[
-          _sectionHeader(AppL10n.t(s.appLang, 'recommended_for_you'), onMore: () => widget.onNavigateTab(4)),
-          _posterRail(recommended),
+          _sectionHeader(AppL10n.t(s.appLang, 'recommended_for_you'), onMore: () => widget.onNavigateTab(4), compact: compact),
+          _posterRail(recommended, height: continueH),
         ],
         if (!hidden.contains('movies') && movies.isNotEmpty) ...[
-          _sectionHeader(AppL10n.t(s.appLang, 'movies'), onMore: () => widget.onNavigateTab(4)),
-          _posterRail(movies),
+          _sectionHeader(AppL10n.t(s.appLang, 'movies'), onMore: () => widget.onNavigateTab(4), compact: compact),
+          _posterRail(movies, height: continueH),
         ],
         if (!hidden.contains('series') && series.isNotEmpty) ...[
-          _sectionHeader(AppL10n.t(s.appLang, 'series'), onMore: () => widget.onNavigateTab(5)),
-          _posterRail(series),
+          _sectionHeader(AppL10n.t(s.appLang, 'series'), onMore: () => widget.onNavigateTab(5), compact: compact),
+          _posterRail(series, height: continueH),
         ],
       ],
     );
+    });
   }
 
-  Widget _posterRail(List<MediaItem> list, {bool showRank = false}) => SizedBox(
-        height: 218,
+  Widget _posterRail(List<MediaItem> list, {bool showRank = false, double height = 218}) => SizedBox(
+        height: height,
         child: ListView.separated(
           scrollDirection: Axis.horizontal,
           addAutomaticKeepAlives: false,
@@ -998,56 +1026,71 @@ class _GlobalSearchViewState extends State<GlobalSearchView> {
     final hero = _focusedVod;
     return Column(children: [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 14, 20, 8),
+        padding: const EdgeInsets.fromLTRB(20, 10, 20, 6),
         child: Row(children: [
-          Expanded(
-            child: TextField(
-              controller: _ctrl,
-              autofocus: false,
-              decoration: InputDecoration(
-                prefixIcon: const Icon(Icons.search_rounded, color: kCyan),
-                hintText: AppL10n.t(s.appLang, 'search_all_hint'),
-                suffixIcon: _ctrl.text.isNotEmpty
-                    ? IconButton(
-                        icon: const Icon(Icons.clear_rounded, size: 18),
-                        onPressed: () {
-                          _ctrl.clear();
-                          _search('');
-                          setState(() {});
-                        },
-                      )
-                    : null,
+          Flexible(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: kSearchBarWidth),
+              child: SizedBox(
+                height: kSearchBarHeight,
+                child: TextField(
+                  controller: _ctrl,
+                  autofocus: false,
+                  style: const TextStyle(fontSize: kSearchBarFontSize),
+                  decoration: InputDecoration(
+                    isDense: true,
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                    prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: kSearchBarHeight),
+                    prefixIcon: const Icon(Icons.search_rounded, color: kCyan, size: kSearchBarIconSize),
+                    hintText: AppL10n.t(s.appLang, 'search_all_hint'),
+                    hintStyle: const TextStyle(fontSize: kSearchBarFontSize),
+                    suffixIconConstraints: const BoxConstraints(minWidth: 32, minHeight: kSearchBarHeight),
+                    suffixIcon: _ctrl.text.isNotEmpty
+                        ? IconButton(
+                            padding: EdgeInsets.zero,
+                            icon: const Icon(Icons.clear_rounded, size: kSearchBarIconSize),
+                            onPressed: () {
+                              _ctrl.clear();
+                              _search('');
+                              setState(() {});
+                            },
+                          )
+                        : null,
+                  ),
+                  onChanged: (v) {
+                    setState(() {});
+                    _deb?.cancel();
+                    _deb = Timer(const Duration(milliseconds: 240), () => _search(v));
+                  },
+                ),
               ),
-              onChanged: (v) {
-                setState(() {});
-                _deb?.cancel();
-                _deb = Timer(const Duration(milliseconds: 240), () => _search(v));
-              },
             ),
           ),
-          const SizedBox(width: 10),
+          const SizedBox(width: 8),
           StatefulBuilder(builder: (ctx, setBtn) {
             final accent = Theme.of(ctx).colorScheme.primary;
             return InkWell(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(kSearchBarRadius),
               onFocusChange: (_) => setBtn(() {}),
               onTap: () => setState(() => _showTvPad = !_showTvPad),
               child: Builder(builder: (inner) {
                 final foc = Focus.of(inner).hasFocus;
                 return Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  height: kSearchBarHeight,
+                  padding: const EdgeInsets.symmetric(horizontal: 10),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: foc ? Colors.white : (_showTvPad ? accent.withValues(alpha: 0.24) : kSurface2),
-                    borderRadius: BorderRadius.circular(14),
-                    border: Border.all(color: foc ? accent : (_showTvPad ? accent : kBorder), width: foc ? 2.2 : 1),
+                    borderRadius: BorderRadius.circular(kSearchBarRadius),
+                    border: Border.all(color: foc ? accent : (_showTvPad ? accent : kBorder), width: foc ? 2.0 : 1),
                   ),
                   child: Row(mainAxisSize: MainAxisSize.min, children: [
-                    Icon(Icons.keyboard_alt_outlined, size: 18, color: foc ? const Color(0xFF0A0F1D) : Colors.white),
-                    const SizedBox(width: 8),
+                    Icon(Icons.keyboard_alt_outlined, size: kSearchBarIconSize, color: foc ? const Color(0xFF0A0F1D) : Colors.white),
+                    const SizedBox(width: 6),
                     Text(
                       _showTvPad ? AppL10n.t(s.appLang, 'pad_hide') : AppL10n.t(s.appLang, 'pad_show'),
                       style: TextStyle(
-                        fontSize: 12.5,
+                        fontSize: kSearchBarFontSize - 1,
                         fontWeight: FontWeight.w800,
                         color: foc ? const Color(0xFF0A0F1D) : Colors.white,
                       ),

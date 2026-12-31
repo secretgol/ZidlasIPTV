@@ -109,14 +109,17 @@ class ChannelLogo extends StatelessWidget {
 }
 
 InputDecoration searchDecoration(String hint) => InputDecoration(
-      prefixIcon: const Icon(Icons.search, color: kCyan),
+      isDense: true,
+      prefixIconConstraints: const BoxConstraints(minWidth: 34, minHeight: kSearchBarHeight),
+      prefixIcon: const Icon(Icons.search, color: kCyan, size: kSearchBarIconSize),
       hintText: hint,
+      hintStyle: const TextStyle(fontSize: kSearchBarFontSize),
       filled: true,
       fillColor: kSurface2,
-      border: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: kBorderSoft)),
-      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: kBorderSoft)),
-      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(24), borderSide: const BorderSide(color: kCyan)),
-      contentPadding: EdgeInsets.zero,
+      border: OutlineInputBorder(borderRadius: BorderRadius.circular(kSearchBarRadius), borderSide: const BorderSide(color: kBorderSoft)),
+      enabledBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(kSearchBarRadius), borderSide: const BorderSide(color: kBorderSoft)),
+      focusedBorder: OutlineInputBorder(borderRadius: BorderRadius.circular(kSearchBarRadius), borderSide: const BorderSide(color: kCyan)),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
     );
 
 /// Geniş ekranda (Windows / tablet) aşağı-yukarı kaydırılabilir, sürükleyerek genişletilip daraltılabilir kategori paneli.
