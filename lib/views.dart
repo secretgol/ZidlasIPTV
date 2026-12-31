@@ -1496,106 +1496,145 @@ class _ChannelsViewState extends State<ChannelsView> {
     final panelBg = Theme.of(context).colorScheme.surface;
     final isLiveCompact = widget.mode == ViewMode.live;
     final isPreviewing = isLiveCompact && _previewChannel?.url == c.url;
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: isLiveCompact ? 8 : 10, vertical: isLiveCompact ? 2 : 4),
-      child: StatefulBuilder(builder: (ctx, setLocal) {
+
+    Widget smallActionBtn({
+      required IconData icon,
+      required Color color,
+      required VoidCallback onTap,
+    }) {
+      return StatefulBuilder(builder: (bCtx, setBtn) {
         return InkWell(
-          borderRadius: BorderRadius.circular(isLiveCompact ? 10 : 14),
-          focusColor: accent.withValues(alpha: 0.22),
-          onFocusChange: (f) {
-            setLocal(() {});
-            if (f && _focusedChannel?.url != c.url && mounted) {
-              setState(() => _focusedChannel = c);
-            }
-          },
-          onTap: () => _open(c, i),
-          onLongPress: isLiveCompact ? () => _channelActions(c) : null,
-          child: Builder(builder: (innerCtx) {
-            final focused = Focus.of(innerCtx).hasFocus;
-            final isLiquid = isLiquidGlassTheme(s.themeId);
+          borderRadius: BorderRadius.circular(7),
+          onFocusChange: (_) => setBtn(() {}),
+          onTap: onTap,
+          child: Builder(builder: (bInner) {
+            final bf = Focus.of(bInner).hasPrimaryFocus;
             return Container(
-              padding: EdgeInsets.symmetric(horizontal: isLiveCompact ? 8 : 12, vertical: isLiveCompact ? 4 : 10),
-              decoration: isLiquid
-                  ? liquidGlassBox(radius: isLiveCompact ? 10 : 14, focused: focused, accent: accent, fillAlpha: focused ? 0.68 : 0.44)
-                  : BoxDecoration(
-                      color: focused
-                          ? accent.withValues(alpha: 0.24)
-                          : (isPreviewing ? accent.withValues(alpha: 0.14) : panelBg),
-                      borderRadius: BorderRadius.circular(isLiveCompact ? 10 : 14),
-                      border: Border.all(
-                        color: focused ? Colors.white : (isPreviewing ? accent : kBorderSoft),
-                        width: focused ? 2.0 : (isPreviewing ? 1.4 : 1),
-                      ),
-                      boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 8)] : null,
-                    ),
-              child: Row(children: [
-                ChannelLogo(
-                  c.logo,
-                  name: c.displayName,
-                  width: isLiveCompact ? 32 : 50,
-                  height: isLiveCompact ? 24 : 38,
+              width: isLiveCompact ? 26 : 34,
+              height: isLiveCompact ? 26 : 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: bf ? Colors.white : Colors.white.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(7),
+                border: Border.all(
+                  color: bf ? accent : Colors.white.withValues(alpha: 0.10),
+                  width: bf ? 1.8 : 0.8,
                 ),
-                SizedBox(width: isLiveCompact ? 8 : 12),
-                Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                    Row(children: [
-                      if (isPreviewing) ...[
-                        Icon(Icons.play_arrow_rounded, size: 14, color: accent),
-                        const SizedBox(width: 3),
-                      ],
-                      Flexible(
-                        child: Text(
-                          c.displayName,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: isLiveCompact ? 12.5 : 14.5,
-                            fontWeight: FontWeight.w700,
-                            color: kText,
-                            height: 1.15,
-                          ),
-                        ),
-                      ),
-                      if (c.qualityTag.isNotEmpty) ...[
-                        const SizedBox(width: 5),
-                        TagPill(c.qualityTag, color: accent.withValues(alpha: 0.18), textColor: accent),
-                      ] else if (c.variants.length > 1) ...[
-                        const SizedBox(width: 5),
-                        TagPill(AppL10n.tr('sources_count', {'n': '${c.variants.length}'}), color: accent.withValues(alpha: 0.18), textColor: accent),
-                      ],
-                    ]),
-                    SizedBox(height: isLiveCompact ? 1 : 3),
-                    Text(
-                      c.nowTitle.isNotEmpty ? c.nowTitle : c.group,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(color: kTextMuted, fontSize: isLiveCompact ? 10.5 : 12, height: 1.15),
-                    ),
-                  ]),
-                ),
-                IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: isLiveCompact ? const BoxConstraints(minWidth: 28, minHeight: 28) : null,
-                  visualDensity: VisualDensity.compact,
-                  icon: Icon(c.fav ? Icons.favorite : Icons.favorite_border, size: isLiveCompact ? 15 : 19, color: c.fav ? accent : kTextMuted),
-                  onPressed: () {
-                    setState(() => c.fav = !c.fav);
-                    s.toggleFav(c.url);
-                  },
-                ),
-                if (isLiveCompact)
-                  IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
-                    visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.more_vert, size: 15, color: kTextMuted),
-                    onPressed: () => _channelActions(c),
-                  ),
-              ]),
+              ),
+              child: Icon(icon, size: isLiveCompact ? 13 : 17, color: bf ? const Color(0xFF0A0F1D) : color),
             );
           }),
         );
-      }),
+      });
+    }
+
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: isLiveCompact ? 6 : 10, vertical: isLiveCompact ? 1.5 : 4),
+      child: Row(
+        children: [
+          Expanded(
+            child: StatefulBuilder(builder: (ctx, setLocal) {
+              return InkWell(
+                borderRadius: BorderRadius.circular(isLiveCompact ? 8 : 14),
+                focusColor: accent.withValues(alpha: 0.22),
+                onFocusChange: (f) {
+                  setLocal(() {});
+                  if (f && _focusedChannel?.url != c.url && mounted) {
+                    setState(() => _focusedChannel = c);
+                  }
+                },
+                onTap: () => _open(c, i),
+                onLongPress: isLiveCompact ? () => _channelActions(c) : null,
+                child: Builder(builder: (innerCtx) {
+                  final focused = Focus.of(innerCtx).hasPrimaryFocus;
+                  final isLiquid = isLiquidGlassTheme(s.themeId);
+                  return Container(
+                    padding: EdgeInsets.symmetric(horizontal: isLiveCompact ? 6 : 12, vertical: isLiveCompact ? 3 : 10),
+                    decoration: isLiquid
+                        ? liquidGlassBox(radius: isLiveCompact ? 8 : 14, focused: focused, accent: accent, fillAlpha: focused ? 0.68 : 0.44)
+                        : BoxDecoration(
+                            color: focused
+                                ? accent.withValues(alpha: 0.28)
+                                : (isPreviewing ? accent.withValues(alpha: 0.14) : panelBg),
+                            borderRadius: BorderRadius.circular(isLiveCompact ? 8 : 14),
+                            border: Border.all(
+                              color: focused ? Colors.white : (isPreviewing ? accent : kBorderSoft),
+                              width: focused ? 2.0 : (isPreviewing ? 1.2 : 0.8),
+                            ),
+                            boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.4), blurRadius: 6)] : null,
+                          ),
+                    child: Row(children: [
+                      ChannelLogo(
+                        c.logo,
+                        name: c.displayName,
+                        width: isLiveCompact ? 24 : 50,
+                        height: isLiveCompact ? 18 : 38,
+                      ),
+                      SizedBox(width: isLiveCompact ? 6 : 12),
+                      Expanded(
+                        child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                          Row(children: [
+                            if (isPreviewing) ...[
+                              Icon(Icons.play_arrow_rounded, size: 12, color: accent),
+                              const SizedBox(width: 2),
+                            ],
+                            Flexible(
+                              child: Text(
+                                c.displayName,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: isLiveCompact ? 11 : 14.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: kText,
+                                  height: 1.1,
+                                ),
+                              ),
+                            ),
+                            if (c.qualityTag.isNotEmpty) ...[
+                              const SizedBox(width: 4),
+                              TagPill(c.qualityTag, color: accent.withValues(alpha: 0.18), textColor: accent),
+                            ] else if (c.variants.length > 1) ...[
+                              const SizedBox(width: 4),
+                              TagPill(AppL10n.tr('sources_count', {'n': '${c.variants.length}'}), color: accent.withValues(alpha: 0.18), textColor: accent),
+                            ],
+                          ]),
+                          if (c.nowTitle.isNotEmpty || !isLiveCompact) ...[
+                            SizedBox(height: isLiveCompact ? 1 : 3),
+                            Text(
+                              c.nowTitle.isNotEmpty ? c.nowTitle : c.group,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(color: kTextMuted, fontSize: isLiveCompact ? 9.2 : 12, height: 1.1),
+                            ),
+                          ],
+                        ]),
+                      ),
+                    ]),
+                  );
+                }),
+              );
+            }),
+          ),
+          const SizedBox(width: 4),
+          smallActionBtn(
+            icon: c.fav ? Icons.favorite : Icons.favorite_border,
+            color: c.fav ? accent : kTextMuted,
+            onTap: () {
+              setState(() => c.fav = !c.fav);
+              s.toggleFav(c.url);
+            },
+          ),
+          if (isLiveCompact) ...[
+            const SizedBox(width: 3),
+            smallActionBtn(
+              icon: Icons.more_vert,
+              color: kTextMuted,
+              onTap: () => _channelActions(c),
+            ),
+          ],
+        ],
+      ),
     );
   }
 
@@ -1690,34 +1729,34 @@ class _ChannelsViewState extends State<ChannelsView> {
             );
           }),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 8),
         Text(
           displayChan.displayName,
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kText, letterSpacing: -0.3),
+          style: const TextStyle(fontSize: 13.5, fontWeight: FontWeight.w800, color: kText, letterSpacing: -0.2),
         ),
-        const SizedBox(height: 6),
+        const SizedBox(height: 4),
         if (displayChan.nowTitle.isNotEmpty) ...[
           Text(
             '${hm(displayChan.nowStart)} · ${displayChan.nowTitle}',
             maxLines: 2,
             overflow: TextOverflow.ellipsis,
-            style: const TextStyle(color: kTextSoft, fontSize: 12.5, fontWeight: FontWeight.w600),
+            style: const TextStyle(color: kTextSoft, fontSize: 11.5, fontWeight: FontWeight.w600),
           ),
-          const SizedBox(height: 6),
-          LinearProgressIndicator(value: prog, minHeight: 3.5, color: accent, borderRadius: BorderRadius.circular(2)),
+          const SizedBox(height: 5),
+          LinearProgressIndicator(value: prog, minHeight: 3, color: accent, borderRadius: BorderRadius.circular(2)),
           if (displayChan.nextTitle.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 5),
             Text(
               AppL10n.tr('next_prog', {'title': displayChan.nextTitle}),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
-              style: const TextStyle(color: kTextMuted, fontSize: 11.5),
+              style: const TextStyle(color: kTextMuted, fontSize: 10.5),
             ),
           ],
         ] else
-          Text(AppL10n.tr('no_epg_for_chan'), style: const TextStyle(color: kTextMuted, fontSize: 12)),
+          Text(AppL10n.tr('no_epg_for_chan'), style: const TextStyle(color: kTextMuted, fontSize: 11)),
       ]),
     );
   }
@@ -1808,7 +1847,7 @@ class _ChannelsViewState extends State<ChannelsView> {
                 '$_currentCategoryLabel · ${items.length}${more ? '+' : ''}',
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+                style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800, color: Colors.white),
               ),
             ),
           ),
