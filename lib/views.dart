@@ -2375,7 +2375,7 @@ class _VodViewState extends State<VodView> {
     final accent = Theme.of(context).colorScheme.primary;
     return StatefulBuilder(builder: (ctx, setLocal) {
       return InkWell(
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(10),
         onFocusChange: (_) => setLocal(() {}),
         onTap: onTap,
         child: Builder(builder: (innerCtx) {
@@ -2383,37 +2383,46 @@ class _VodViewState extends State<VodView> {
           final isBright = selected || focused;
           return AnimatedContainer(
             duration: const Duration(milliseconds: 110),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
             decoration: BoxDecoration(
               color: selected ? Colors.white : (focused ? Colors.white.withValues(alpha: 0.22) : const Color(0xAA161B28)),
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(10),
               border: Border.all(
                 color: focused ? Colors.white : (selected ? Colors.white : Colors.white12),
-                width: focused ? 2.2 : 1,
+                width: focused ? 2.0 : 1,
               ),
-              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
+              boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 8)] : null,
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
-              Icon(icon, size: 17, color: selected ? const Color(0xFF0B0E17) : (isBright ? Colors.white : kTextSoft)),
-              const SizedBox(width: 9),
-              Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
-                Text(
-                  value,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w800,
-                    color: selected ? const Color(0xFF0B0E17) : Colors.white,
+              Icon(icon, size: 14, color: selected ? const Color(0xFF0B0E17) : (isBright ? Colors.white : kTextSoft)),
+              const SizedBox(width: 6),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 116),
+                child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
+                  Text(
+                    value,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      height: 1.15,
+                      fontWeight: FontWeight.w800,
+                      color: selected ? const Color(0xFF0B0E17) : Colors.white,
+                    ),
                   ),
-                ),
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 10.5,
-                    fontWeight: FontWeight.w600,
-                    color: selected ? const Color(0xFF334155) : kTextMuted,
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      height: 1.15,
+                      fontWeight: FontWeight.w600,
+                      color: selected ? const Color(0xFF334155) : kTextMuted,
+                    ),
                   ),
-                ),
-              ]),
+                ]),
+              ),
             ]),
           );
         }),
@@ -2509,7 +2518,7 @@ class _VodViewState extends State<VodView> {
             label: Text(AppL10n.tr(hero.watch ? 'in_watchlist' : 'watchlist'), style: const TextStyle(fontWeight: FontWeight.w700)),
           ),
         ]),
-        const SizedBox(height: 12),
+        const SizedBox(height: 10),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: Row(children: [
@@ -2529,7 +2538,7 @@ class _VodViewState extends State<VodView> {
                 _filterChanged();
               },
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _filterTile(
               icon: Icons.tune_rounded,
               value: AppL10n.tr(_hasAdvFilter ? 'filter_active' : 'filter_btn'),
@@ -2539,7 +2548,7 @@ class _VodViewState extends State<VodView> {
               selected: _hasAdvFilter,
               onTap: _showAdvancedFilterDialog,
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _filterTile(
               icon: Icons.grid_view_rounded,
               value: '${visibleCats.length}',
@@ -2559,7 +2568,7 @@ class _VodViewState extends State<VodView> {
                 }
               },
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _filterTile(
               icon: Icons.star_rounded,
               value: AppL10n.tr('sort_rating'),
@@ -2570,7 +2579,7 @@ class _VodViewState extends State<VodView> {
                 _filterChanged();
               },
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _filterTile(
               icon: Icons.sort_by_alpha_rounded,
               value: AppL10n.tr('sort_az'),
@@ -2581,7 +2590,7 @@ class _VodViewState extends State<VodView> {
                 _filterChanged();
               },
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _filterTile(
               icon: _rowMode ? Icons.view_carousel_rounded : Icons.apps_outlined,
               value: AppL10n.tr(_rowMode ? 'view_cinema' : 'view_grid'),
@@ -2592,7 +2601,7 @@ class _VodViewState extends State<VodView> {
                 _filterChanged();
               },
             ),
-            const SizedBox(width: 8),
+            const SizedBox(width: 6),
             _filterTile(
               icon: Icons.search_rounded,
               value: query.isEmpty ? AppL10n.tr('search') : query,
