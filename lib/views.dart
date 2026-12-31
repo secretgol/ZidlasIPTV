@@ -41,7 +41,9 @@ PlayItem channelItem(
 class ChannelLogo extends StatelessWidget {
   final String url;
   final String name;
-  const ChannelLogo(this.url, {this.name = '', super.key});
+  final double width;
+  final double height;
+  const ChannelLogo(this.url, {this.name = '', this.width = 50, this.height = 38, super.key});
 
   static const _badgeColors = [
     Color(0xFF0D9488),
@@ -87,12 +89,12 @@ class ChannelLogo extends StatelessWidget {
             errorBuilder: (_, __, ___) => _monogram(),
           );
     return Container(
-      width: 50,
-      height: 38,
-      padding: const EdgeInsets.all(4),
+      width: width,
+      height: height,
+      padding: EdgeInsets.all(height < 30 ? 2 : 4),
       decoration: BoxDecoration(
         color: kSurface2,
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(height < 30 ? 6 : 8),
         border: Border.all(color: kBorderSoft),
       ),
       child: url.isEmpty
@@ -887,6 +889,12 @@ class _ChannelsViewState extends State<ChannelsView> {
   String query = '', group = '', smartGroup = '', customGroupId = '';
   bool more = true, busy = false, _mobileShowChannels = false;
   Channel? _focusedChannel;
+  Channel? _previewChannel;
+  int _previewIndex = -1;
+  Player? _previewPlayer;
+  VideoController? _previewCtrl;
+  bool _previewLoading = false;
+  int _previewGen = 0;
   int gen = 0, ver = -1, favVer = -1;
   Timer? deb;
 
@@ -915,10 +923,60 @@ class _ChannelsViewState extends State<ChannelsView> {
 
   @override
   void dispose() {
+    _stopPreview();
     s.removeListener(_onState);
     deb?.cancel();
     scroll.dispose();
     super.dispose();
+  }
+
+  Future<void> _startPreview(Channel c, int idx) async {
+    final myGen = ++_previewGen;
+    setState(() {
+      _previewChannel = c;
+      _previewIndex = idx;
+      _focusedChannel = c;
+      _previewLoading = true;
+    });
+    try {
+      if (_previewPlayer == null) {
+        final p = Player();
+        final native = p.platform;
+        if (native is NativePlayer) {
+          await native.setProperty('user-agent', s.active?.effectiveUa ?? kUa);
+          await native.setProperty('ytdl', 'no');
+          await native.setProperty('load-unsafe-playlists', 'yes');
+          await native.setProperty('tls-verify', 'no');
+          await native.setProperty('demuxer-lavf-o', 'reconnect=1,reconnect_streamed=1,reconnect_delay_max=5');
+        }
+        final vc = VideoController(p);
+        if (!mounted || myGen != _previewGen) {
+          p.dispose();
+          return;
+        }
+        _previewPlayer = p;
+        _previewCtrl = vc;
+      }
+      if (mounted && myGen == _previewGen) setState(() {});
+      await _previewPlayer!.open(Media(c.url));
+    } catch (_) {
+      // ignore preview errors; user can still open fullscreen
+    } finally {
+      if (mounted && myGen == _previewGen) {
+        setState(() => _previewLoading = false);
+      }
+    }
+  }
+
+  void _stopPreview() {
+    _previewGen++;
+    final p = _previewPlayer;
+    _previewPlayer = null;
+    _previewCtrl = null;
+    _previewChannel = null;
+    _previewIndex = -1;
+    _previewLoading = false;
+    p?.dispose();
   }
 
   void _onState() {
@@ -1015,10 +1073,32 @@ class _ChannelsViewState extends State<ChannelsView> {
   }
 
   void _open(Channel c, int idx) {
-    final page = widget.mode == ViewMode.guide
-        ? ProgrammesScreen(s, c)
-        : PlayerScreen(s, channelItem(c, ua: s.active?.effectiveUa ?? kUa, zapList: items, zapIndex: idx));
-    Navigator.push(context, MaterialPageRoute(builder: (_) => page));
+    if (widget.mode == ViewMode.guide) {
+      Navigator.push(context, MaterialPageRoute(builder: (_) => ProgrammesScreen(s, c)));
+      return;
+    }
+    final w = MediaQuery.of(context).size.width;
+    final usePreview = widget.mode == ViewMode.live && w >= 760;
+    if (usePreview) {
+      if (_previewChannel?.url == c.url) {
+        _openFullscreen(c, idx);
+      } else {
+        _startPreview(c, idx);
+      }
+      return;
+    }
+    _openFullscreen(c, idx);
+  }
+
+  void _openFullscreen(Channel c, int idx) {
+    if (_previewPlayer != null) {
+      _stopPreview();
+      if (mounted) setState(() {});
+    }
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => PlayerScreen(s, channelItem(c, ua: s.active?.effectiveUa ?? kUa, zapList: items, zapIndex: idx))),
+    );
   }
 
   Future<void> _createCustomGroup() async {
@@ -1414,11 +1494,13 @@ class _ChannelsViewState extends State<ChannelsView> {
   Widget _buildChannelCard(Channel c, int i) {
     final accent = Theme.of(context).colorScheme.primary;
     final panelBg = Theme.of(context).colorScheme.surface;
+    final isLiveCompact = widget.mode == ViewMode.live;
+    final isPreviewing = isLiveCompact && _previewChannel?.url == c.url;
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+      padding: EdgeInsets.symmetric(horizontal: isLiveCompact ? 8 : 10, vertical: isLiveCompact ? 2 : 4),
       child: StatefulBuilder(builder: (ctx, setLocal) {
         return InkWell(
-          borderRadius: BorderRadius.circular(14),
+          borderRadius: BorderRadius.circular(isLiveCompact ? 10 : 14),
           focusColor: accent.withValues(alpha: 0.22),
           onFocusChange: (f) {
             setLocal(() {});
@@ -1427,66 +1509,86 @@ class _ChannelsViewState extends State<ChannelsView> {
             }
           },
           onTap: () => _open(c, i),
-          onLongPress: widget.mode == ViewMode.live ? () => _channelActions(c) : null,
+          onLongPress: isLiveCompact ? () => _channelActions(c) : null,
           child: Builder(builder: (innerCtx) {
             final focused = Focus.of(innerCtx).hasFocus;
             final isLiquid = isLiquidGlassTheme(s.themeId);
             return Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              padding: EdgeInsets.symmetric(horizontal: isLiveCompact ? 8 : 12, vertical: isLiveCompact ? 4 : 10),
               decoration: isLiquid
-                  ? liquidGlassBox(radius: 14, focused: focused, accent: accent, fillAlpha: focused ? 0.68 : 0.44)
+                  ? liquidGlassBox(radius: isLiveCompact ? 10 : 14, focused: focused, accent: accent, fillAlpha: focused ? 0.68 : 0.44)
                   : BoxDecoration(
-                      color: focused ? accent.withValues(alpha: 0.24) : panelBg,
-                      borderRadius: BorderRadius.circular(14),
+                      color: focused
+                          ? accent.withValues(alpha: 0.24)
+                          : (isPreviewing ? accent.withValues(alpha: 0.14) : panelBg),
+                      borderRadius: BorderRadius.circular(isLiveCompact ? 10 : 14),
                       border: Border.all(
-                        color: focused ? Colors.white : kBorderSoft,
-                        width: focused ? 2.4 : 1,
+                        color: focused ? Colors.white : (isPreviewing ? accent : kBorderSoft),
+                        width: focused ? 2.0 : (isPreviewing ? 1.4 : 1),
                       ),
-                      boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 10)] : null,
+                      boxShadow: focused ? [BoxShadow(color: accent.withValues(alpha: 0.45), blurRadius: 8)] : null,
                     ),
               child: Row(children: [
-                ChannelLogo(c.logo, name: c.displayName),
-                const SizedBox(width: 12),
+                ChannelLogo(
+                  c.logo,
+                  name: c.displayName,
+                  width: isLiveCompact ? 32 : 50,
+                  height: isLiveCompact ? 24 : 38,
+                ),
+                SizedBox(width: isLiveCompact ? 8 : 12),
                 Expanded(
-                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  child: Column(crossAxisAlignment: CrossAxisAlignment.start, mainAxisSize: MainAxisSize.min, children: [
                     Row(children: [
+                      if (isPreviewing) ...[
+                        Icon(Icons.play_arrow_rounded, size: 14, color: accent),
+                        const SizedBox(width: 3),
+                      ],
                       Flexible(
                         child: Text(
                           c.displayName,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700, color: kText),
+                          style: TextStyle(
+                            fontSize: isLiveCompact ? 12.5 : 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: kText,
+                            height: 1.15,
+                          ),
                         ),
                       ),
                       if (c.qualityTag.isNotEmpty) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         TagPill(c.qualityTag, color: accent.withValues(alpha: 0.18), textColor: accent),
                       ] else if (c.variants.length > 1) ...[
-                        const SizedBox(width: 6),
+                        const SizedBox(width: 5),
                         TagPill(AppL10n.tr('sources_count', {'n': '${c.variants.length}'}), color: accent.withValues(alpha: 0.18), textColor: accent),
                       ],
                     ]),
-                    const SizedBox(height: 3),
+                    SizedBox(height: isLiveCompact ? 1 : 3),
                     Text(
                       c.nowTitle.isNotEmpty ? c.nowTitle : c.group,
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(color: kTextMuted, fontSize: 12),
+                      style: TextStyle(color: kTextMuted, fontSize: isLiveCompact ? 10.5 : 12, height: 1.15),
                     ),
                   ]),
                 ),
                 IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: isLiveCompact ? const BoxConstraints(minWidth: 28, minHeight: 28) : null,
                   visualDensity: VisualDensity.compact,
-                  icon: Icon(c.fav ? Icons.favorite : Icons.favorite_border, size: 19, color: c.fav ? accent : kTextMuted),
+                  icon: Icon(c.fav ? Icons.favorite : Icons.favorite_border, size: isLiveCompact ? 15 : 19, color: c.fav ? accent : kTextMuted),
                   onPressed: () {
                     setState(() => c.fav = !c.fav);
                     s.toggleFav(c.url);
                   },
                 ),
-                if (widget.mode == ViewMode.live)
+                if (isLiveCompact)
                   IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
                     visualDensity: VisualDensity.compact,
-                    icon: const Icon(Icons.more_vert, size: 19, color: kTextMuted),
+                    icon: const Icon(Icons.more_vert, size: 15, color: kTextMuted),
                     onPressed: () => _channelActions(c),
                   ),
               ]),
@@ -1498,33 +1600,124 @@ class _ChannelsViewState extends State<ChannelsView> {
   }
 
   Widget _buildRightInfoPanel(Channel? c) {
-    if (c == null) return const SizedBox.shrink();
+    final displayChan = _previewChannel ?? c;
+    if (displayChan == null) return const SizedBox.shrink();
     final accent = Theme.of(context).colorScheme.primary;
     final now = DateTime.now().millisecondsSinceEpoch ~/ 1000;
-    final prog = c.nowStop > c.nowStart ? ((now - c.nowStart) / (c.nowStop - c.nowStart)).clamp(0.0, 1.0).toDouble() : 0.0;
+    final prog = displayChan.nowStop > displayChan.nowStart
+        ? ((now - displayChan.nowStart) / (displayChan.nowStop - displayChan.nowStart)).clamp(0.0, 1.0).toDouble()
+        : 0.0;
+    final hasPreview = _previewCtrl != null && _previewChannel != null;
+    final previewIdx = _previewIndex >= 0 ? _previewIndex : items.indexWhere((x) => x.url == displayChan.url);
+
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 40, 20, 20),
+      padding: const EdgeInsets.fromLTRB(10, 8, 16, 12),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          const LiveBadge(),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(c.displayName, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: kTextSoft, fontSize: 13, fontWeight: FontWeight.w600)),
-          ),
-        ]),
-        const SizedBox(height: 14),
-        Text(c.displayName, style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800, color: kText, letterSpacing: -0.5)),
+        AspectRatio(
+          aspectRatio: 16 / 9,
+          child: StatefulBuilder(builder: (ctx, setLocal) {
+            return InkWell(
+              borderRadius: BorderRadius.circular(14),
+              onFocusChange: (_) => setLocal(() {}),
+              onTap: () {
+                if (hasPreview) {
+                  _openFullscreen(_previewChannel!, previewIdx >= 0 ? previewIdx : 0);
+                } else {
+                  _startPreview(displayChan, previewIdx >= 0 ? previewIdx : 0);
+                }
+              },
+              child: Builder(builder: (innerCtx) {
+                final focused = Focus.of(innerCtx).hasFocus;
+                return Container(
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF070A12),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: focused ? Colors.white : (hasPreview ? accent.withValues(alpha: 0.7) : kBorderSoft),
+                      width: focused ? 2.2 : 1.2,
+                    ),
+                  ),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(fit: StackFit.expand, children: [
+                    if (hasPreview)
+                      Video(controller: _previewCtrl!, controls: NoVideoControls, fit: BoxFit.contain)
+                    else
+                      Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+                        ChannelLogo(displayChan.logo, name: displayChan.displayName, width: 64, height: 48),
+                        const SizedBox(height: 10),
+                        Icon(Icons.play_circle_outline_rounded, color: accent, size: 34),
+                        const SizedBox(height: 4),
+                        Text(
+                          displayChan.displayName,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(color: Colors.white, fontSize: 12.5, fontWeight: FontWeight.w700),
+                        ),
+                      ]),
+                    if (_previewLoading)
+                      Container(
+                        color: Colors.black54,
+                        child: Center(child: CircularProgressIndicator(color: accent, strokeWidth: 2.5)),
+                      ),
+                    Positioned(
+                      left: 8,
+                      top: 8,
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        const LiveBadge(),
+                        if (hasPreview) ...[
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(6)),
+                            child: const Text('Tam ekran: OK', style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w700)),
+                          ),
+                        ],
+                      ]),
+                    ),
+                    if (hasPreview)
+                      Positioned(
+                        right: 8,
+                        bottom: 8,
+                        child: Container(
+                          padding: const EdgeInsets.all(4),
+                          decoration: BoxDecoration(color: Colors.black.withValues(alpha: 0.65), borderRadius: BorderRadius.circular(6)),
+                          child: const Icon(Icons.fullscreen_rounded, color: Colors.white, size: 16),
+                        ),
+                      ),
+                  ]),
+                );
+              }),
+            );
+          }),
+        ),
         const SizedBox(height: 10),
-        if (c.nowTitle.isNotEmpty) ...[
-          Text('${hm(c.nowStart)} · ${c.nowTitle}', style: const TextStyle(color: kTextSoft, fontSize: 14, fontWeight: FontWeight.w600)),
-          const SizedBox(height: 8),
-          LinearProgressIndicator(value: prog, minHeight: 4, color: accent, borderRadius: BorderRadius.circular(2)),
-          if (c.nextTitle.isNotEmpty) ...[
-            const SizedBox(height: 8),
-            Text(AppL10n.tr('next_prog', {'title': c.nextTitle}), style: const TextStyle(color: kTextMuted, fontSize: 12.5)),
+        Text(
+          displayChan.displayName,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800, color: kText, letterSpacing: -0.3),
+        ),
+        const SizedBox(height: 6),
+        if (displayChan.nowTitle.isNotEmpty) ...[
+          Text(
+            '${hm(displayChan.nowStart)} · ${displayChan.nowTitle}',
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(color: kTextSoft, fontSize: 12.5, fontWeight: FontWeight.w600),
+          ),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: prog, minHeight: 3.5, color: accent, borderRadius: BorderRadius.circular(2)),
+          if (displayChan.nextTitle.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              AppL10n.tr('next_prog', {'title': displayChan.nextTitle}),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(color: kTextMuted, fontSize: 11.5),
+            ),
           ],
         ] else
-          Text(AppL10n.tr('no_epg_for_chan'), style: const TextStyle(color: kTextMuted, fontSize: 13.5)),
+          Text(AppL10n.tr('no_epg_for_chan'), style: const TextStyle(color: kTextMuted, fontSize: 12)),
       ]),
     );
   }
@@ -1534,7 +1727,7 @@ class _ChannelsViewState extends State<ChannelsView> {
     if (s.sources.isEmpty) return Center(child: Text(AppL10n.tr('add_playlist_hint')));
     final w = MediaQuery.of(context).size.width;
     final wide = w >= 760 && widget.mode == ViewMode.live;
-    final showRightInfo = w >= 920 && widget.mode == ViewMode.live;
+    final showRightInfo = w >= 760 && widget.mode == ViewMode.live;
     final visibleGroups = [for (final g in groupCounts) if (!s.hiddenCats.contains('live|${g.name}')) g];
     final accent = Theme.of(context).colorScheme.primary;
 
@@ -1650,10 +1843,10 @@ class _ChannelsViewState extends State<ChannelsView> {
       return channelListCol;
     }
 
-    // TV / Windows (>= 760dp): Dar 186dp kategori menüsü + Başlangıç kartları veya 3 sütunlu Canlı TV
+    // TV / Windows (>= 760dp): Dar 156dp kategori menüsü + Başlangıç kartları veya 3 sütunlu Canlı TV (Mini Önizleme)
     return Row(children: [
       SizedBox(
-        width: 186,
+        width: 156,
         child: FocusTraversalGroup(child: _buildCategoryColumn(visibleGroups, false)),
       ),
       if (_showStartCards && widget.mode == ViewMode.live)
