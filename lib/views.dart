@@ -1902,13 +1902,12 @@ class _ChannelsViewState extends State<ChannelsView> {
           ]),
         )
       else ...[
-        Expanded(
-          flex: 4,
-          child: FocusTraversalGroup(child: channelListCol),
-        ),
-        if (showRightInfo)
+        if (showRightInfo) ...[
+          SizedBox(
+            width: 268,
+            child: FocusTraversalGroup(child: channelListCol),
+          ),
           Expanded(
-            flex: 6,
             child: FocusTraversalGroup(
               child: Column(children: [
                 Padding(
@@ -1921,6 +1920,10 @@ class _ChannelsViewState extends State<ChannelsView> {
                 Expanded(child: _buildRightInfoPanel(_focusedChannel ?? (items.isNotEmpty ? items.first : null))),
               ]),
             ),
+          ),
+        ] else
+          Expanded(
+            child: FocusTraversalGroup(child: channelListCol),
           ),
       ],
     ]);
